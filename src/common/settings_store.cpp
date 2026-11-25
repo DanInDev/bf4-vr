@@ -9,6 +9,7 @@
 #include "common/config.hpp"
 #include "common/log.hpp"
 #include "input/button_map.hpp"
+#include "weapon/armory.hpp"
 #include "weapon/crate_guns.hpp"
 
 namespace bfvr::settings
@@ -156,7 +157,13 @@ namespace bfvr::settings
 			{ "gun_pose", kind::choice, 0, 0, 0, "aim", "aim|animated", "research: where the drawn gun points: along the controller ray, or the game's hip pose turned by the controller" },
 			{ "pin_volume", kind::real, 0.0f, 1.0f, 0.05f, "0.35", "", "loudness of the grenade pin pull, 0 = silent, 1 = full (#82; 0.35 is about a third of the old ping)" },
 			{ "crate_primary", kind::choice, 0, 0, 0, "keep", weapon::crate::values, "own crate (#80): pick a gun and it goes into the primary slot and into your hand about a second after you stop stepping, no game menu needed (keep: no change)" },
+			{ "crate_primary_scope", kind::choice, 0, 0, 0, "none", weapon::armory::scope_values, "Armory: the primary gun's scope or red dot, from what that gun has (or the gun in your hands with keep); it is given again with it a second after you stop stepping" },
+			{ "crate_primary_magnifier", kind::choice, 0, 0, 0, "none", weapon::armory::magnifier_values, "Armory: the primary gun's flip magnifier, where it has one" },
+			{ "crate_primary_accessory", kind::choice, 0, 0, 0, "none", weapon::armory::accessory_values, "Armory: the primary gun's accessory: laser, light, canted irons, rangefinder" },
 			{ "crate_secondary", kind::choice, 0, 0, 0, "keep", weapon::crate::values, "own crate (#80): the same for the secondary slot" },
+			{ "crate_secondary_scope", kind::choice, 0, 0, 0, "none", weapon::armory::scope_values, "Armory: the second gun's scope or red dot" },
+			{ "crate_secondary_magnifier", kind::choice, 0, 0, 0, "none", weapon::armory::magnifier_values, "Armory: the second gun's flip magnifier" },
+			{ "crate_secondary_accessory", kind::choice, 0, 0, 0, "none", weapon::armory::accessory_values, "Armory: the second gun's accessory" },
 			{ "unlock_all_weapons", kind::boolean, 0, 0, 0, "1", "", "every gun in the campaign weapon crate can be picked (the game's own all-unlocked switch, held while a campaign level runs; memory only, nothing is saved or sent)" },
 			{ "hip_accuracy", kind::real, 0.0f, 1.0f, 0.1f, "1", "", "hip-fire spread of your weapons: 1 = as tight as aiming down sights (sights work without the game's aim), 0 = the game's 3-7 degree hip cone" },
 			{ "scope_eye_box", kind::real, 0.5f, 5.0f, 0.5f, "1.5", "", "#139 (owner 2026-11-24): a magnifying optic shows its whole picture while your eye is within this many cm of its sight line, then darkens from the edge over 1.5 times that" },

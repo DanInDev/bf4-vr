@@ -1,12 +1,17 @@
 #include "common/setting_catalog.hpp"
 
+#include <atomic>
+
 #include "input/button_map.hpp"
+#include "weapon/armory.hpp"
 #include "weapon/crate_guns.hpp"
 
 namespace bfvr::settings
 {
 	namespace
 	{
+		std::atomic<choice_filter> filter{};
+
 		constexpr std::string_view pages[] = { "Start-up", "View", "Body", "Weapon", "HUD", "Controls", "Skeleton", "Advanced" };
 
 		constexpr presentation entries[] = {
@@ -69,8 +74,14 @@ namespace bfvr::settings
 
 			// Weapon
 			// #80 (owner 2026-11-24): the Armory: any crate gun, without attachments, into your hands in the normal campaign.
-			{ "crate_primary", "Weapon", "Armory", "Primary gun", "Bare, no attachments: in your hand a second after you stop", weapon::crate::choices },
-			{ "crate_secondary", "Weapon", "Armory", "Second gun", "Bare, no attachments: into the second slot", weapon::crate::choices },
+			{ "crate_primary", "Weapon", "Armory", "Primary gun", "In your hand a second after you stop; then its attachments below", weapon::crate::choices },
+			{ "crate_primary_scope", "Weapon", "Armory", "Its scope", "Only what this gun has; Keep: the gun in your hands", weapon::armory::scope_choices },
+			{ "crate_primary_magnifier", "Weapon", "Armory", "Its magnifier", "Flips behind a red dot", weapon::armory::magnifier_choices },
+			{ "crate_primary_accessory", "Weapon", "Armory", "Its accessory", "Laser, light, canted irons", weapon::armory::accessory_choices },
+			{ "crate_secondary", "Weapon", "Armory", "Second gun", "Into the second slot; then its attachments below", weapon::crate::choices },
+			{ "crate_secondary_scope", "Weapon", "Armory", "Its scope", "Only what this gun has", weapon::armory::scope_choices },
+			{ "crate_secondary_magnifier", "Weapon", "Armory", "Its magnifier", "Flips behind a red dot", weapon::armory::magnifier_choices },
+			{ "crate_secondary_accessory", "Weapon", "Armory", "Its accessory", "Laser, light, canted irons", weapon::armory::accessory_choices },
 			{ "unlock_all_weapons", "Weapon", "Armory", "All crate weapons", "Every gun in the game's weapon crates can be picked too", "" },
 			{ "hip_accuracy", "Weapon", "Aiming", "Hip-fire accuracy", "1 = as accurate as aiming, 0 = the game's", "" },
 			{ "scope_eye_box", "Weapon", "Aiming", "Scope eye box", "cm off the sight line the whole picture stays", "" },
@@ -237,5 +248,16 @@ namespace bfvr::settings
 			}
 		}
 		return std::string(value);
+	}
+
+	void set_choice_filter(choice_filter next)
+	{
+		filter = next;
+	}
+
+	bool choice_offered(std::string_view setting, std::string_view value, const registry& store)
+	{
+		const choice_filter current = filter.load();
+		return !current || current(setting, value, store);
 	}
 }

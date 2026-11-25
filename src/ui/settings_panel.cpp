@@ -297,6 +297,7 @@ namespace bfvr::ui
 		{
 			return result;
 		}
+		const std::string current = store.text(name);
 		std::vector<std::string> values;
 		std::string_view rest = setting->choices;
 		while (!rest.empty())
@@ -314,7 +315,7 @@ namespace bfvr::ui
 				const std::size_t bar_at = listed.find('|');
 				const std::string_view item = listed.substr(0, bar_at);
 				const std::string value(item.substr(0, item.find('=')));
-				if (std::find(values.begin(), values.end(), value) != values.end())
+				if (std::find(values.begin(), values.end(), value) != values.end() && (value == current || settings::choice_offered(name, value, store)))
 				{
 					result.emplace_back(value, settings::choice_label(name, value));
 				}
@@ -324,7 +325,7 @@ namespace bfvr::ui
 		for (const std::string& value : values)
 		{
 			const bool known = std::any_of(result.begin(), result.end(), [&](const auto& option) { return option.first == value; });
-			if (!known)
+			if (!known && (value == current || settings::choice_offered(name, value, store)))
 			{
 				result.emplace_back(value, settings::choice_label(name, value));
 			}

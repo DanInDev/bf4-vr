@@ -390,7 +390,19 @@ unlock_all_weapons = 1
 # Own crate (#80): pick a gun on the VR panel (Weapon > Weapons) and it goes into that slot and into your hand about a second
 # after you stop stepping, without the game's weapon crate. keep = no change; a value here is not applied at start, only a change is.
 crate_primary = keep
+# The Armory's attachments for the gun above (or, with keep, the gun in your hands): only what that gun
+# really has is offered on the panel. Shanghai has scopes and accessories loaded, no grips or muzzles.
+# scope: none | rx01 | coyote | kobra | pkas | holo | trubrite | cp1 | m145 | pka | acog | pso1 | compact4x
+#        | cl6x | visionking | variable | rifle | pks07 | ballistic | irnv | thor
+# magnifier: none | magnifier; accessory: none | laser | greenlaser | flashlight | tribeam | peq15 | combo
+#        | canted | rangefinder
+crate_primary_scope = none
+crate_primary_magnifier = none
+crate_primary_accessory = none
 crate_secondary = keep
+crate_secondary_scope = none
+crate_secondary_magnifier = none
+crate_secondary_accessory = none
 # Hip-fire spread of your weapons (standing, crouched, prone; still and moving): 1 = as tight as aiming
 # down sights, so a sight is accurate without the game's aim; 0 = the game's (3-7 degrees at the hip,
 # 0.2-1.7 aiming). Patches the weapons' GunSwayData in memory; enemies carrying the same gun model may

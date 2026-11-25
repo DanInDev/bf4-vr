@@ -225,6 +225,7 @@ add_library(bfvr_runtime STATIC
 	src/weapon/hip_accuracy.cpp
 	src/weapon/hip_accuracy_math.cpp
 	src/weapon/unlock_all.cpp
+	src/weapon/armory.cpp
 	src/weapon/own_crate.cpp
 	src/weapon/pin_sound.cpp
 	src/weapon/death_watch.cpp
@@ -320,6 +321,8 @@ if(BFVR_BUILD_TESTS)
 	target_link_libraries(bfvr_gun_traits_test PRIVATE bfvr_common)
 	add_executable(bfvr_pin_sound_test tests/pin_sound_test.cpp src/weapon/pin_sound.cpp)
 	target_link_libraries(bfvr_pin_sound_test PRIVATE bfvr_common)
+	add_executable(bfvr_armory_test tests/armory_test.cpp src/weapon/armory.cpp src/weapon/optics.cpp)
+	target_link_libraries(bfvr_armory_test PRIVATE bfvr_common)
 	add_executable(bfvr_crate_guns_test tests/crate_guns_test.cpp)
 	target_link_libraries(bfvr_crate_guns_test PRIVATE bfvr_common)
 	# Trigger press/release latch (a resting finger never fires).
@@ -474,6 +477,7 @@ if(BFVR_BUILD_TESTS)
 	add_test(NAME move_steer COMMAND bfvr_move_steer_test)
 	add_test(NAME drive_wheel COMMAND bfvr_drive_wheel_test)
 	add_test(NAME trigger_latch COMMAND bfvr_trigger_latch_test)
+	add_test(NAME armory COMMAND bfvr_armory_test)
 	add_test(NAME crate_guns COMMAND bfvr_crate_guns_test)
 	add_test(NAME pin_sound COMMAND bfvr_pin_sound_test)
 	add_test(NAME gun_traits COMMAND bfvr_gun_traits_test)

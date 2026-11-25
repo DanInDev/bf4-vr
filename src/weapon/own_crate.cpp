@@ -15,8 +15,11 @@
 #include <vector>
 
 #include "common/log.hpp"
+#include "common/setting_catalog.hpp"
 #include "common/settings_store.hpp"
+#include "weapon/armory.hpp"
 #include "weapon/crate_guns.hpp"
+#include "weapon/sight_state.hpp"
 #include "weapon/server_soldier.hpp"
 
 namespace bfvr::weapon
@@ -128,7 +131,62 @@ namespace bfvr::weapon
 		std::mutex lock;
 		std::vector<give_call*> queue;
 		std::atomic<int> pending{};
-		crate::change_watch primary_watch, secondary_watch;
+		crate::change_watch slot_watch[2];
+		// The gun in hand (sight_state's unlock name), read twice a second on the game thread: "keep" with attachments
+		// gives it again with them, and the panel's attachment rows offer what it has.
+		std::mutex hand_lock;
+		std::string gun_in_hand;
+		std::uint64_t hand_read_at{};
+
+		std::string hand_gun()
+		{
+			const std::lock_guard guard(hand_lock);
+			return gun_in_hand;
+		}
+
+		bool armory_filter(std::string_view setting, std::string_view value, const settings::registry& store)
+		{
+			const std::string_view row = armory::gun_row_of(setting);
+			return row.empty() || armory::choice_allowed(setting, value, store.text(row, "keep"), hand_gun());
+		}
+
+		// Finds each attachment unlock by its id in one heap pass; the ids not found come back in missing.
+		std::vector<std::uintptr_t> find_attachments(const std::vector<std::string>& ids, std::string& missing)
+		{
+			std::vector<std::uintptr_t> found(ids.size());
+			std::size_t left = ids.size();
+			if (left)
+			{
+				scan_heap(attachment_asset_vtable, [&](std::uintptr_t asset) {
+					char id[96]{};
+					if (read_text(asset + 0x20, id))
+					{
+						for (std::size_t i = 0; i < ids.size(); ++i)
+						{
+							if (!found[i] && ids[i] == id)
+							{
+								found[i] = asset;
+								--left;
+							}
+						}
+					}
+					return left > 0;
+				});
+			}
+			std::vector<std::uintptr_t> assets;
+			for (std::size_t i = 0; i < ids.size(); ++i)
+			{
+				if (found[i])
+				{
+					assets.push_back(found[i]);
+				}
+				else
+				{
+					missing += " " + ids[i];
+				}
+			}
+			return assets;
+		}
 
 		bool verified()
 		{
@@ -256,7 +314,7 @@ namespace bfvr::weapon
 		}
 
 		// False when it cannot run now (no player soldier): the caller offers the pick again later.
-		bool give_later(std::string id, std::uint32_t slot)
+		bool give_later(std::string id, std::uint32_t slot, std::vector<std::string> attachment_ids = {})
 		{
 			if (!player_server_soldier())
 			{
@@ -264,11 +322,20 @@ namespace bfvr::weapon
 				return false;
 			}
 			++pending;
-			std::thread([id, slot] {
+			std::thread([id, slot, attachment_ids] {
 				auto* call = new give_call;
 				call->slot = slot;
 				call->owned = true;
-				const std::string error = prepare(*call, id);
+				std::string error = prepare(*call, id);
+				if (error.empty())
+				{
+					std::string missing;
+					call->attachments = find_attachments(attachment_ids, missing);
+					if (!missing.empty())
+					{
+						log::write("own crate: %s: attachments not in memory, given without them:%s", id.c_str(), missing.c_str());
+					}
+				}
 				if (!error.empty())
 				{
 					log::write("own crate: %s for slot %u: %s", id.c_str(), slot, error.c_str());
@@ -276,7 +343,7 @@ namespace bfvr::weapon
 					--pending;
 					return;
 				}
-				log::write("own crate: %s for slot %u queued", id.c_str(), slot);
+				log::write("own crate: %s for slot %u queued with %zu attachment(s)", id.c_str(), slot, call->attachments.size());
 				const std::lock_guard guard(lock);
 				queue.push_back(call);
 			}).detach();
@@ -284,16 +351,36 @@ namespace bfvr::weapon
 		}
 	}
 
-	void own_crate_settings(std::string_view primary, std::string_view secondary)
+	void own_crate_settings(const settings::registry& store)
 	{
+		static constexpr const char* rows[2][4] = {
+			{ "crate_primary", "crate_primary_scope", "crate_primary_magnifier", "crate_primary_accessory" },
+			{ "crate_secondary", "crate_secondary_scope", "crate_secondary_magnifier", "crate_secondary_accessory" },
+		};
 		const std::uint64_t now = GetTickCount64();
-		if (const std::string gun = primary_watch.update(primary, now, pending.load() > 0); !gun.empty() && !give_later(gun, 0))
+		for (std::uint32_t slot = 0; slot < 2; ++slot)
 		{
-			primary_watch.retry(now);
-		}
-		if (const std::string gun = secondary_watch.update(secondary, now, pending.load() > 0); !gun.empty() && !give_later(gun, 1))
-		{
-			secondary_watch.retry(now);
+			const std::string gun = store.text(rows[slot][0], "keep");
+			const std::string scope = store.text(rows[slot][1], "none");
+			const std::string magnifier = store.text(rows[slot][2], "none");
+			const std::string accessory = store.text(rows[slot][3], "none");
+			const bool bare = scope == "none" && magnifier == "none" && accessory == "none";
+			// One value per slot: a new gun or any attachment row starts the give once all of them have settled.
+			const std::string pick = gun == "keep" && bare ? std::string("keep") : gun + "|" + scope + "|" + magnifier + "|" + accessory;
+			if (slot_watch[slot].update(pick, now, pending.load() > 0).empty())
+			{
+				continue;
+			}
+			const std::string target = gun == "keep" ? hand_gun() : gun;
+			if (target.empty())
+			{
+				log::write("own crate: attachments for slot %u, but no gun in hand to fit them to", slot);
+				continue;
+			}
+			if (!give_later(target, slot, armory::kit(target, scope, magnifier, accessory)))
+			{
+				slot_watch[slot].retry(now);
+			}
 		}
 	}
 
@@ -383,7 +470,20 @@ namespace bfvr::weapon
 	void own_crate_on_game_thread()
 	{
 		// Every frame (settings are applied only when they change, and a pick must settle first).
-		own_crate_settings(settings::global().text("crate_primary", "keep"), settings::global().text("crate_secondary", "keep"));
+		static bool filter_set = false;
+		if (!filter_set)
+		{
+			settings::set_choice_filter(&armory_filter);
+			filter_set = true;
+		}
+		if (const std::uint64_t now = GetTickCount64(); now - hand_read_at >= 500)
+		{
+			hand_read_at = now;
+			const sight_state sight = read_sight_state();
+			const std::lock_guard guard(hand_lock);
+			gun_in_hand = sight.valid ? sight.weapon : "";
+		}
+		own_crate_settings(settings::global());
 		const std::lock_guard guard(lock);
 		for (give_call* call : queue)
 		{
@@ -398,7 +498,7 @@ namespace bfvr::weapon
 		queue.clear();
 	}
 #else
-	void own_crate_settings(std::string_view, std::string_view) {}
+	void own_crate_settings(const settings::registry&) {}
 	std::string give_gun_pipe_command(const std::string&) { return "error: x64 only"; }
 	std::string unlock_find_pipe_command(const std::string&) { return "error: x64 only"; }
 	void own_crate_on_game_thread() {}
