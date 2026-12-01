@@ -40,7 +40,7 @@ written down in `re/notes/`.
 - **The dropped gun** (free hands, `weapon/free_hands`) lies at `weapon_points.floor_y`, the rig's AITrajectory
   height: a flat plane under the soldier, wrong on stairs and slopes.
 
-## The reference: the BF3 single-player VR mod (`..\BF3-VR-code-and-notes-2026-11-13`)
+## The reference: the BF3 single-player VR mod (`..\bf3-vr\BF3-VR-code-and-notes-2026-11-13`)
 
 **Its maintainer allows copying its code (owner, 2026-11-16); credit it.** It is a 32-bit BF3 mod, so its addresses mean nothing here. Its user
 confirmed it in the headset ("it works really well", "the 40 mm casing shells do stay on the ground").
@@ -96,7 +96,7 @@ confirmed it in the headset ("it works really well", "the 40 mm casing shells do
 - Engine-free logic gets a unit test.
 - One branch per task from `main`, merged only when the owner asks; never push unasked.
 - **Don't change your main checkout or the sights work:**
-  - The owner's main checkout (`C:\Users\dnlni\Desktop\hobby\bf-vr`) is on a headset test build; work in a worktree.
+  - The owner's main checkout (`C:\Users\dnlni\Desktop\hobby\bf4-vr`) is on a headset test build; work in a worktree.
   - Do not touch `fix/sights-in-frame` or the `test/headset-*` branches.
 - **Testing without a headset:**
   - `pipe fakehead 0.064`; `fakehand` positions are in OpenXR LOCAL, turned against the game's camera by the body's

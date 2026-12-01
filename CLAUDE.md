@@ -9,7 +9,8 @@ Read those instead of reconstructing history.
 - `README.md` status and controls; `docs/architecture/` the technical notes: `overview.md` modules, start-up and the frame flow;
   `engine.md` how the mod handles the engine (start there for any engine question);
   `docs/TOOLING.md` all tools.
-- Battlefield 3 and multiplayer (Venice Unleashed) live in the sibling repository `..\bf3-vr`; BF4's own
+- Battlefield 3 and multiplayer (Venice Unleashed) live in the sibling folder `..\bf3-vr`: active BF3 work is the
+  Great Destroyer fork `..\bf3-vr\bf3-vr-gd` (since 2026-12-01; `bf3-vr\bf3-vr` and `bf3-vr\bf3-vr-vu` are outdated). BF4's own
   multiplayer research ended in `re/notes/server.md` (code on the branch `re/local-server`).
 - `re/notes/camera.md` camera hook (BF4 build 179547 addresses), `stereo.md`, `gamepad.md`.
 - `re/notes/typeinfo.md` engine type registry: `tools/typeinfo_dump.py` names classes, fields and
@@ -106,7 +107,7 @@ branch; green branches are collected on `night/<date>`; three failed attempts pa
 - New engine-free logic gets a unit test under `tests/` (ctest runs them for both presets).
 - Each feature that needs the headset gets a row in `docs/HEADSET-TESTS.md`; post monitor results on its issue.
 - Report in plain language: what changed, what was verified on the monitor, what still needs the headset.
-- The user's main checkout is `C:\Users\dnlni\Desktop\hobby\bf-vr`. After a merge, rebuild there so its
+- The user's main checkout is `C:\Users\dnlni\Desktop\hobby\bf4-vr` (named `bf-vr` until 2026-12-01). After a merge, rebuild there so its
   `bfvr_launcher.exe` and the `dinput8.dll` beside it match `dev` (its **Update mod** installs that DLL), in Debug
   and Release (`cmake --build build\bf4 --config Release --target bfvr_loader bfvr_launcher`).
 

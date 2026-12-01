@@ -28,7 +28,7 @@ belongs in `re/notes/`, and every verified address in `re/symbols/`.
 ## Repository layout
 
 ```
-bf-vr/
+bf4-vr/
 ├─ assets/          launcher icon and wallpaper (and their sources)
 ├─ docs/            safety, setup, tooling, headset tests, task briefs; architecture/ (this folder)
 ├─ re/              reverse-engineering notes and symbols (dumps and projects are git-ignored)

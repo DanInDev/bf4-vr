@@ -18,7 +18,7 @@ runs only with Battlefield 4 closed, and never while Battlefield 6 or an EasyAnt
    `UI/Static/`, `UI/Flow/`, anything with `HUD`, `Loading`, `Frontend`, `Icons`). Open textures
    to preview them.
 4. **Export candidates** (right click, Export, PNG or DDS) to
-   `C:\Users\dnlni\Desktop\hobby\bf-vr\re\assets\bf4-ui\`, one subfolder per kind (`backgrounds`, `frames`,
+   `C:\Users\dnlni\Desktop\hobby\bf4-vr\re\assets\bf4-ui\`, one subfolder per kind (`backgrounds`, `frames`,
    `icons`, `fonts`). For each export, keep Frosty's asset path: export into a folder named after it
    or note it in `re/assets/bf4-ui/paths.txt`. The mod will need that path to find the asset later.
 5. Tell the agent the folder is filled.
