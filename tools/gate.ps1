@@ -1,7 +1,7 @@
 # The gate: what must hold before any task is called done (docs/UNATTENDED.md).
 #   tools\gate.ps1            forbidden files, both presets build warning-free, all unit tests, Python tools compile
 #   tools\gate.ps1 -Status    show the last result and whether it still matches the sources
-# Run it from the repository to check (bf-vr, or bf3-vr as ..\bf-vr\tools\gate.ps1).
+# Run it from the repository root (bf4-vr). The BF3 fork (..\bf3-vr\bf3-vr-gd) has its own tools\gate.ps1.
 # Exit code 0 = green. The result is stamped in .claude\gate.json; the stop hook reads that stamp.
 
 param([switch]$Status)
