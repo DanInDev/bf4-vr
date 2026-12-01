@@ -42,8 +42,18 @@ jobs:
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File tools\package.ps1 -NoBuild -Version $env:VERSION
 
+      # The notes are the version's section of CHANGELOG.md (from its "## <version>" heading to the next one);
+      # GitHub's generated notes only when there is none.
       - name: Publish
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" "build/package/bf-vr-$env:VERSION.zip" --title "bf-vr $env:VERSION" --generate-notes
+        run: |
+          $text = Get-Content CHANGELOG.md -Raw
+          $heading = '(?ms)^## ' + [regex]::Escape($env:VERSION) + '\b[^\n]*\n(.*?)(?=^## |\z)'
+          if ($text -match $heading) {
+            Set-Content -Path build/package/notes.md -Value $Matches[1].Trim() -Encoding utf8
+            gh release create "${{ github.ref_name }}" "build/package/bf-vr-$env:VERSION.zip" --title "bf-vr $env:VERSION" --notes-file build/package/notes.md
+          } else {
+            gh release create "${{ github.ref_name }}" "build/package/bf-vr-$env:VERSION.zip" --title "bf-vr $env:VERSION" --generate-notes
+          }

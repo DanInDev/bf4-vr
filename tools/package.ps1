@@ -49,6 +49,7 @@ $contents = [ordered]@{
 	'quest3-controls.svg' = Join-Path $root 'docs\img\quest3-controls.svg'
 	'grab-zones.svg'    = Join-Path $root 'docs\img\grab-zones.svg'
 	'LICENSE.txt'       = Join-Path $root 'tools\package\LICENSE.txt'
+	'CHANGELOG.md'      = Join-Path $root 'CHANGELOG.md'
 }
 $notices = [ordered]@{
 	'MinHook (statically linked; BSD 2-Clause)'                        = Join-Path $deps 'minhook-src\LICENSE.txt'
