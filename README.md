@@ -88,12 +88,72 @@ VR, or something that does not work there yet.
 | Tashgar | Not tested |
 | Suez | Not tested |
 
-**Weapons tested in the headset:** 2 of the 51 guns in the campaign's weapon crate, the **SCAR-H** and the
-**AK-12** (physical reload, charging handle, two-handed hold, sights); the **M67 grenade** and the **knife**.
-Being worked on: the **C4** (thrown along the hand, checked on the monitor) and the **M320** grenade launcher
-(reloaded by hand). The other guns get the generic rifle handling (an AR- or AK-style reload) and the other
-gadgets the game's own; none of them has been tested yet. How each gun should handle is planned in
-[docs/tasks/all-weapons.md](docs/tasks/all-weapons.md).
+### Weapons
+
+The 51 guns of the campaign's weapon crate and the gadgets, with what the headset has confirmed so far. The guns' data
+are in [docs/weapons.md](docs/weapons.md); how each should handle in [docs/tasks/all-weapons.md](docs/tasks/all-weapons.md).
+
+<!-- weapon-checklist:begin (tools/weapon_checklist.py) -->
+🟢 implemented, fully done in VR | 🟡 usable, with gaps | ⚪ not checked in the headset yet. Every crate gun has its own handling built (the mechanism below, checked on the monitor); the mark says what the headset has confirmed.
+
+| Class | Gun | In VR | Handling |
+| --- | --- | --- | --- |
+| Sidearm | MP412 Rex | 🟡 ([#132](https://github.com/DanInDev/bf4-vr/issues/132)) | cylinder, speedloader, lever, double action |
+| PDW | CBJ-MS | ⚪ | box magazine, release button |
+| PDW | CZ-3A1 | ⚪ | box magazine, release button |
+| PDW | JS2 | ⚪ | box magazine, release button |
+| PDW | MX4 | 🟡 ([#112](https://github.com/DanInDev/bf4-vr/issues/112)) | box magazine, release button |
+| PDW | P90 | ⚪ | top magazine |
+| PDW | PDW-R | 🟡 no red dot ([#143](https://github.com/DanInDev/bf4-vr/issues/143)) | box magazine, release button |
+| PDW | PP-2000 | ⚪ | box magazine, release button |
+| PDW | UMP-45 | 🟡 no red dot in its RX01 ([#143](https://github.com/DanInDev/bf4-vr/issues/143)) | box magazine |
+| Shotgun | 870 MCS | ⚪ | tube, shell by shell, pump |
+| Shotgun | Hawk 12G | ⚪ | box magazine, release button, pump |
+| Shotgun | M1014 | ⚪ | tube, shell by shell |
+| Shotgun | QBS-09 | ⚪ | tube, shell by shell |
+| Shotgun | Saiga 12K | ⚪ | rock-in magazine |
+| Shotgun | SPAS-12 | ⚪ | tube, shell by shell, pump |
+| Shotgun | USAS-12 | ⚪ | drum, release button |
+| Shotgun | UTS-15 | ⚪ | tube, shell by shell, pump |
+| Carbine | A-91 | ⚪ | rock-in magazine |
+| Carbine | ACE 52 CQB | 🟡 magazine in the hand ([#141](https://github.com/DanInDev/bf4-vr/issues/141)) | rock-in magazine |
+| Carbine | AK 5C | 🟡 ([#100](https://github.com/DanInDev/bf4-vr/issues/100)) | box magazine, release button |
+| Carbine | G36C | ⚪ | box magazine |
+| Carbine | M4 | ⚪ | box magazine, release button |
+| Carbine | SG553 | ⚪ | box magazine |
+| Assault rifle | AEK-971 | ⚪ | rock-in magazine |
+| Assault rifle | AK-12 | 🟢 | rock-in magazine |
+| Assault rifle | AUG A3 | ⚪ | box magazine |
+| Assault rifle | CZ-805 | ⚪ | box magazine, release button |
+| Assault rifle | FAMAS | ⚪ | box magazine, release button |
+| Assault rifle | M16A4 | ⚪ | box magazine, release button |
+| Assault rifle | M416 | 🟡 reflex sight works | box magazine, release button |
+| Assault rifle | QBZ-95-1 | ⚪ | box magazine |
+| Assault rifle | SAR-21 | ⚪ | box magazine, release button |
+| Assault rifle | SCAR-H | 🟡 reload and palming: retest | box magazine, release button |
+| LMG | M240B | ⚪ | belt and feed cover, lever |
+| LMG | M249 | ⚪ | belt and feed cover, lever |
+| LMG | MG4 | ⚪ | belt and feed cover, lever |
+| LMG | PKP Pecheneg | ⚪ | belt and feed cover, lever |
+| LMG | QBB-95-1 | ⚪ | drum |
+| LMG | Type 88 LMG | 🟡 PKA picture lost after a switch ([#164](https://github.com/DanInDev/bf4-vr/issues/164)) | belt and feed cover, lever |
+| LMG | U-100 MK5 | ⚪ | box magazine, release button |
+| DMR | MK11 MOD 0 | 🟡 ([#129](https://github.com/DanInDev/bf4-vr/issues/129)) | box magazine, release button |
+| DMR | M39 EMR | ⚪ | rock-in magazine |
+| DMR | QBU-88 | ⚪ | box magazine |
+| DMR | RFB | ⚪ | rock-in magazine |
+| DMR | SCAR-H SV | ⚪ | box magazine, release button |
+| DMR | SVD-12 | ⚪ | rock-in magazine |
+| Sniper | SRR-61 | ⚪ | box magazine, release button, bolt action |
+| Sniper | FY-JS | ⚪ | box magazine, release button, bolt action |
+| Sniper | M82A3 | ⚪ | box magazine, release button |
+| Sniper | Scout Elite | ⚪ | box magazine, release button, bolt action |
+| Sniper | SV-98 | 🟡 ([#131](https://github.com/DanInDev/bf4-vr/issues/131)) | box magazine, release button, bolt action |
+| Gadget | M67 grenade | 🟡 thrown by hand; taking it from the belt is fiddly ([#84](https://github.com/DanInDev/bf4-vr/issues/84)) |  |
+| Gadget | Knife | 🟡 held and stabbed by hand; the attack twirls it ([#76](https://github.com/DanInDev/bf4-vr/issues/76)) |  |
+| Gadget | C4 | 🟡 placed and thrown by hand; wonky |  |
+| Gadget | M320 | ⚪ reloaded by hand; headset check open |  |
+<!-- weapon-checklist:end -->
 
 Progress and plans are tracked in the [roadmap issue](https://github.com/DanInDev/bf4-vr/issues/21); headset test
 results are in [docs/HEADSET-TESTS.md](docs/HEADSET-TESTS.md).
