@@ -10,6 +10,7 @@
 #include <mutex>
 
 #include "body/arm_pose.hpp"
+#include "common/log.hpp"
 #include "common/settings_store.hpp"
 #include "input/vr_controls.hpp"
 #include "stereo/eye_pass.hpp"
@@ -20,6 +21,7 @@
 #include "stereo/scope_math.hpp"
 #include "weapon/optic_catalog.hpp"
 #include "weapon/sight_state.hpp"
+#include "weapon/zoom_mesh.hpp"
 
 namespace bfvr::stereo
 {
@@ -137,6 +139,29 @@ namespace bfvr::stereo
 			: sight.valid && sight.selected > 0 ? learned.lookup(sight.weapon, sight.selected, unlearned) : 1.0f;
 		const bool at_hip = !aiming && hip_zoom >= min_magnification;
 		optic_power = sight.valid && sight.selected > 0 ? hip_zoom : 0.0f;
+		// The drawn gun and its optic, whatever level is selected: the arm code keeps its sight line per kit. Not published
+		// while the sight state or the attachments are unreadable (they drop out for a frame now and then: a 0 or a kit
+		// without its optic between two readings of the same gun forgot its line).
+		if (sight.valid && sight.weapon[0] && sight.attachments_known)
+		{
+			std::uint64_t kit = 1469598103934665603ull;
+			for (const char* c = sight.weapon; *c; ++c)
+			{
+				kit = (kit ^ static_cast<unsigned char>(*c)) * 1099511628211ull;
+			}
+			kit = (kit ^ 0x2Fu) * 1099511628211ull;
+			for (const char* c = sight.optic; *c; ++c)
+			{
+				kit = (kit ^ static_cast<unsigned char>(*c)) * 1099511628211ull;
+			}
+			static std::uint64_t logged_kit = 0;
+			if (kit != logged_kit)
+			{
+				log::write("scope: gun kit %s + %s (%016llx)", sight.weapon, sight.optic, static_cast<unsigned long long>(kit));
+				logged_kit = kit;
+			}
+			body::set_gun_kit(kit);
+		}
 		optic_level_fov = sight.valid ? reticle_level_fov(sight.level_fov, sight.levels, static_cast<int>(std::size(sight.level_fov)), sight.selected, magnifier) : 0.0f;
 		if (sight.valid && sight.selected > 0)
 		{
@@ -150,6 +175,13 @@ namespace bfvr::stereo
 			for (const char* c = sight.optic; *c; ++c)
 			{
 				key = (key ^ static_cast<unsigned char>(*c)) * 1099511628211ull;
+			}
+			// The finder measures round the sight line and keeps the result in the gun's frame: a reading on the hip estimate
+			// is no reading of the game's aim line (the M40A5's estimate ran 10 cm below its CL6X, through the action, and its
+			// "eyepiece" there outlived the line's correction). One memory per line source.
+			if (body::latest_weapon_points().sight_from_ads)
+			{
+				key = (key ^ 0xADu) * 1099511628211ull;
 			}
 			optic_key = key;
 		}
@@ -182,6 +214,10 @@ namespace bfvr::stereo
 		const weapon::optic_record* record = magnifier ? weapon::optic_by_key("magnifier") : (sight.valid && sight.optic[0] ? weapon::find_optic(sight.optic) : nullptr);
 		optic_field = record ? record->field : 0.38f;
 		optic_exit_pupil = record ? record->exit_pupil : 0.004f;
+		if (sight.valid && sight.attachments_known)
+		{
+			weapon::set_zoom_mesh_card(record && record->zoom_card); // kept through a frame the sight state drops out
+		}
 		optic_eye_relief = record ? record->eye_relief : 0.0f;
 		const bool eyepiece_known = record && record->eyepiece_known != weapon::known::open && record->eyepiece > 0.0f && record->eyepiece_radius > 0.0f;
 		optic_eyepiece = eyepiece_known ? record->eyepiece : default_eyepiece;

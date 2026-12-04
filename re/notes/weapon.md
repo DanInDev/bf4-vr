@@ -2183,3 +2183,38 @@ the game's eye point (scratch press series, `eyeshot2` at each step).
   front is bare), so no art reaches the glass (`glass_arts=0`) and `ps_glass` draws the mod's fallback aim point. The
   CZ-805 with `U_CZ805_EOTech U_CZ805_Magnifier` (both in the Prologue): `glass_arts=1`, `art_size=0.038`, the EOTech's
   ring, four ticks and centre dot magnified in the glass. Test magnifiers with a reflex sight given alongside.
+
+## Rifle scopes on bolt guns: the zoom card, the aim line and the finder (2026-12-04, monitor, Release, Prologue)
+
+The owner asked for the 6x, 7x and 8x scopes on the bolt guns. Tested on the M40A5 with the CL6X (6x), PKS-07 (7x) and
+Rifle_Scope (8x), also Ballistic_Scope, VisionKing, VariableZoom and M145; eye moved along the sight line by fake hands.
+
+- **The zoom model of a rifle scope is a black card with a hole** (the game's own flat aim view, in 3D): CL6X, PKS-07,
+  Rifle_Scope, Ballistic_Scope and VisionKing. The mod showed the zoom mesh whenever a gun is held (`sight_lens`,
+  `set_zoom_mesh_always`), so in the headset these scopes were a black rectangle in front of the eye with the picture in
+  its hole, the scope's body gone. The M145's zoom model is the optic itself; VariableZoom drew no scope at this level
+  (O6). Fix: the catalog's `zoom_card` (docs/optics.md column "Zoom model"); `weapon/zoom_mesh` never forces the zoom
+  mesh for such an optic (`zoommesh` reports `card=`), the hip model, the real scope, is drawn.
+- **The sight line ran 10 cm below the scope, through the action.** Until the game's aim is seen the line is the
+  optic bone plus (0, 3.5, -15) cm (assault-rifle optics). During the game's aim the M40A5 CL6X's camera sits
+  (0, 13.9, -37.2) cm from Wep_Scope1; `ads_eye_behind_optic` took at most 8 cm up, so all 378 samples were refused.
+  Now 16 cm (unit test `two_hand`). Pipe `gunlook` reports `ads_sight= candidates= last_eye_from_optic= taken=`.
+- **Samples were forgotten by the game's own animation.** A grip that moved more than 1 cm in the gun's frame counted as a
+  gun swap; the bolt cycle takes the right hand 15 cm to the bolt, and the melee gesture brings the knife for 0.4 s
+  (fake hands teleported 20 cm read as a strike). Now the swap is the **gun kit** (stereo/scope: the gun's and optic's
+  unlock names, `set_gun_kit`; kept through frames the sight state drops out), and each kit's samples (sight line,
+  magwell, handguard) are remembered and come back with it (`gunlook` `resets= kit= restored=`). The grip rule remains
+  only while no kit is known. bfvr.log `scope: gun kit <gun> + <optic>` at each change.
+- **The finder measured on the wrong line and kept it.** Its readings are stored in the gun's frame; readings taken on the
+  hip estimate (through the action: "eyepiece" 3.6 cm ahead, radius 0.8-0.9 cm) outlived the line's correction. The finder
+  key now includes the line source (estimate or the game's aim). On the aim line: CL6X eyepiece 21.1 cm ahead of the eye
+  point, radius 1.82 cm (catalog, measured).
+- Approach series with the hip model (M40A5 CL6X, the first `eyeshot2` of each pair): the real scope centred from 24 cm
+  back, its eyepiece filled with the magnified picture from 12 cm back to the exit pupil (9 cm behind the eyepiece),
+  black 4 cm past it, as a real scope pressed too close.
+- **Open: the crosshair.** A rifle scope's reticle is a quad of its zoom model (`scope_art_for_draw`); with the hip model
+  drawn it is never seen (`glass_arts=0`), and the glass shows the mod's fallback dot.
+- Test tools: pipe `holster zones off` (research) stops the holster zones until `zones on`, through settings changes;
+  the line of a scoped bolt gun needs the game's aim once first (`setting set ads_trigger 1`, `pad 0 0 0 0 4000 0000 1 0`,
+  then `ads_trigger 0`); the second `eyeshot2` of a pair often holds the second-eye stray (the whole gun shifted right,
+  O5): judge from the first.

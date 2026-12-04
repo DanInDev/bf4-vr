@@ -131,6 +131,7 @@ namespace bfvr::weapon
 		}
 
 		std::atomic<bool> enabled{ true };
+		std::atomic<bool> zones_paused{}; // research (pipe holster zones off): kept through settings changes
 		std::atomic<body::body_size> body_size_now{ body::body_size{} }; // #46, #50
 		std::atomic<bool> grip_claimed{};
 		std::atomic<bool> off_grip_claimed{};
@@ -888,7 +889,7 @@ namespace bfvr::weapon
 			}
 		}
 		// #136: no holsters while the game has taken the weapons (its unarmed item): nothing to draw, no grip claimed.
-		if (!enabled.load(std::memory_order_relaxed) || unarmed)
+		if (!enabled.load(std::memory_order_relaxed) || zones_paused.load(std::memory_order_relaxed) || unarmed)
 		{
 			zones.reset();
 			grip_claimed = false;
@@ -1205,6 +1206,12 @@ namespace bfvr::weapon
 				give_order(GetTickCount64());
 				return "squad order sent (Q); orders " + std::to_string(orders);
 			}
+			if (argument == "zones on" || argument == "zones off")
+			{
+				// Tests that move the held gun far back (an eye pressed to a scope) otherwise reach a holster zone.
+				zones_paused = argument == "zones off";
+				return std::string("holster zones ") + (zones_paused ? "off" : "on");
+			}
 			if (argument == "slingtest on" || argument == "slingtest off")
 			{
 				sling_test_show = argument == "slingtest on";
@@ -1220,7 +1227,7 @@ namespace bfvr::weapon
 			}
 			if (which == holster::none)
 			{
-				return "error: usage: holster [primary|secondary|knife|gadget1|gadget2|order|slingtest on|slingtest off]";
+				return "error: usage: holster [primary|secondary|knife|gadget1|gadget2|order|zones on|zones off|slingtest on|slingtest off]";
 			}
 			request(which, GetTickCount64());
 		}
@@ -1229,7 +1236,7 @@ namespace bfvr::weapon
 		std::snprintf(text, sizeof(text),
 			"holsters=%d slot=%d in_hand=%d weapon=%s zone=%s pending=%s switches=%llu failed=%llu last=%s body_yaw=%.2f\nsquad_signal=%d raised=%d orders=%llu\nmelee_gesture=%d strikes=%llu forward_speed=%.2f\n"
 			"use_reach=%d reaching=%d using=%d uses=%llu palm_forward=%.2f side=%.2f up=%.2f\nfree_hands=%d dropped=%d unarmed=%d in_off_hand=%d in_off_grip=%d drops=%llu pickups=%llu hand_overs=%llu floor_y=%.2f grip=(%.3f,%.3f,%.3f) grip_in_reach=%d slung=%d at=(%.3f,%.3f,%.3f)",
-			enabled ? 1 : 0, slot.current, in_hand_slot.load(), slot.name, holster_name(last_zone), holster_name(pending), static_cast<unsigned long long>(switches),
+			enabled && !zones_paused ? 1 : 0, slot.current, in_hand_slot.load(), slot.name, holster_name(last_zone), holster_name(pending), static_cast<unsigned long long>(switches),
 			static_cast<unsigned long long>(failed), last_result, zones.body_yaw(), signal_enabled ? 1 : 0, signal_raised ? 1 : 0,
 			static_cast<unsigned long long>(orders), melee_enabled ? 1 : 0, static_cast<unsigned long long>(strikes), melee.forward_speed(),
 			use_enabled ? 1 : 0, use_reaching ? 1 : 0, use_down ? 1 : 0, static_cast<unsigned long long>(uses), use_offset[0], use_offset[1], use_offset[2],

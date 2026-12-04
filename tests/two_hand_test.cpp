@@ -413,6 +413,7 @@ namespace
 		using bfvr::body::ik::ads_eye_behind_optic;
 		expect(ads_eye_behind_optic({ 0.001f, 0.035f, -0.159f }), "the AK-12's measured ADS eye point");
 		expect(ads_eye_behind_optic({ 0.001f, 0.036f, -0.141f }), "the SCAR-H's measured ADS eye point");
+		expect(ads_eye_behind_optic({ 0.0f, 0.139f, -0.372f }), "the M40A5 CL6X's aim camera, high above its scope bone (2026-12-04)");
 		expect(!ads_eye_behind_optic({ 0.076f, 0.050f, -0.223f }), "the hip pose's camera (7.6 cm to the side) is no sight");
 		expect(!ads_eye_behind_optic({ 0.0f, 0.035f, 0.05f }), "in front of the optic is no eye point");
 	}

@@ -37,6 +37,10 @@ namespace bfvr::weapon
 		known eyepiece_known{ known::open };
 		const char* glass{ "" };  // how the eye render shows its glass: the game's lens draws found on the line
 		known glass_known{ known::open };
+		// The game's zoom model of it (its own flat aim view) is a black card with a hole: the mod draws the hip model, the
+		// real scope, instead (weapon/zoom_mesh). The rifle scopes (M40A5, Prologue 2026-12-04).
+		bool zoom_card{};
+		known zoom_card_known{ known::open };
 		const char* evidence{ "" };
 	};
 
