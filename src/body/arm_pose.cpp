@@ -491,6 +491,8 @@ namespace bfvr::body
 		bool c4_pack_placed{};    // rig_lock: placed in the drawn left hand this frame
 		std::atomic<bool> gun_hand_empty{};        // #136: no weapon at all (the game's unarmed item): free fingers
 		std::atomic<float> empty_hand_turn{ 80.0f }; // #136: setting empty_hand_turn, degrees the empty wrists turn in
+		std::atomic<float> empty_hand_yaw{};         // settings empty_hand_yaw, _pitch: the empty wrists' other two turns
+		std::atomic<float> empty_hand_pitch{};
 		std::atomic<float> forearm_twist{ 0.8f };    // #160: setting forearm_twist, the roll bone's share of a wrist turn
 		float twist_memory[2]{};                     // #160: each arm's last wrist twist (ik::arm_goal::twist_memory)
 		std::atomic<int> empty_hands_forced{ -1 };   // pipe arms emptyhands 0|1|off: test the empty hands with a gun out
@@ -1393,9 +1395,9 @@ namespace bfvr::body
 				const bool empty_hands = forced >= 0 ? forced != 0 : gun_hand_empty.load(std::memory_order_relaxed);
 				// #136 (owner 2026-11-24): empty, the pistol-grip hold kept the thumbs on top; the wrists turn in about the
 				// controller's ray (setting empty_hand_turn), thumbs towards the torso: the right hand anticlockwise as seen
-				// from behind, the left (mirrored) clockwise.
-				const float turn_half = 0.5f * 0.017453293f * (empty_hands ? empty_hand_turn.load(std::memory_order_relaxed) : 0.0f);
-				const ik::quat turn_in{ 0, 0, std::sin(hand == 1 ? turn_half : -turn_half), std::cos(turn_half) };
+				// from behind, the left (mirrored) clockwise. Owner 2026-12-04: also yaw and pitch (empty_hand_yaw, _pitch).
+				const ik::quat turn_in = empty_hands ? hand_rules::empty_wrist(hand, empty_hand_yaw.load(std::memory_order_relaxed),
+					empty_hand_pitch.load(std::memory_order_relaxed), empty_hand_turn.load(std::memory_order_relaxed)) : ik::quat{};
 				if (hand == 0 && carrier == 1 && off_hand_neutral.load(std::memory_order_relaxed) && (has_gun_hand_in_aim || empty_hands))
 				{
 					goal.hand = frame * ik::normalize(aim) * turn_in * fingers::mirrored_hand(grip_in_aim());
@@ -3578,9 +3580,11 @@ namespace bfvr::body
 		gun_hand_empty = empty;
 	}
 
-	void set_empty_hand_turn(float degrees)
+	void set_empty_hand_turn(float roll_degrees, float yaw_degrees, float pitch_degrees)
 	{
-		empty_hand_turn = std::isfinite(degrees) ? degrees : 0.0f;
+		empty_hand_turn = std::isfinite(roll_degrees) ? roll_degrees : 0.0f;
+		empty_hand_yaw = std::isfinite(yaw_degrees) ? yaw_degrees : 0.0f;
+		empty_hand_pitch = std::isfinite(pitch_degrees) ? pitch_degrees : 0.0f;
 	}
 
 	void set_forearm_twist(float share)
