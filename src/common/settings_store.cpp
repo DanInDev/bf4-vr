@@ -302,7 +302,7 @@ namespace bfvr::settings
 		constexpr const char* missing = "\x01";
 		const auto warnings = store.load([&](const std::string& name) -> std::optional<std::string>
 		{
-			if (is_fixed(name))
+			if (is_fixed(name) || starts_off(name))
 			{
 				return std::nullopt; // #150: an old bfvr.ini line does not switch a VR feature off any more
 			}
@@ -366,6 +366,11 @@ namespace bfvr::settings
 			}
 		}
 		return false;
+	}
+
+	bool starts_off(std::string_view name)
+	{
+		return name == "zone_edit";
 	}
 
 	std::span<const definition> startup_definitions()

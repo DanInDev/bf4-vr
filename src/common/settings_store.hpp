@@ -30,4 +30,7 @@ namespace bfvr::settings
 	// from bfvr.ini, not on the panel and not in the launcher (not in live_definitions).
 	std::span<const definition> fixed_definitions();
 	bool is_fixed(std::string_view name);
+	// Tools for one session (the grab-zone tuner): every start begins with them off, whatever bfvr.ini says. A tuner
+	// saved as on kept the grab rings around the waist with "Show grab zones" off (owner, 2026-12-04).
+	bool starts_off(std::string_view name);
 }
