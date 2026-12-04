@@ -121,6 +121,32 @@ int main()
 		expect(near(replaced.centre[0], 0.14f, 1e-5f) && !replaced.confirmed, "three strays in a row start again");
 		expect(lookup(m, 8) == nullptr && observe(m, 8, a, 0.011f).key == 8 && lookup(m, 7) != nullptr, "keys apart");
 	}
+	// O3: the eyepiece disc in clip space: its outline where the eye sees the rim, its depth 3 mm nearer on the same ray.
+	{
+		const projection p{ 0.9324f, 1.125f, -1.0f, -0.06f };
+		const float centre[3]{ 0.004f, -0.03f, -0.17f }, along[3]{ 0.0f, 0.1f, -2.0f }, right[3]{ 1.0f, 0.0f, 0.3f };
+		float clip[disc_points][4]{};
+		expect(disc_clip(centre, along, right, 0.011f, p, 0.003f, clip), "a disc ahead of the eye");
+		bool on_rim = true, nearer = true, square = true;
+		const float length = std::sqrt(0.01f + 4.0f);
+		for (const auto& c : clip)
+		{
+			// Back to view space from the outline (x / w and y / w are the projected point, w its distance).
+			const float v[3]{ c[0] / c[3] / p.sx * c[3], c[1] / c[3] / p.sy * c[3], -c[3] };
+			const float d[3]{ v[0] - centre[0], v[1] - centre[1], v[2] - centre[2] };
+			on_rim = on_rim && near(std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), 0.011f, 1e-5f);
+			square = square && near((d[1] * along[1] + d[2] * along[2]) / length, 0.0f, 1e-5f);
+			nearer = nearer && near(depth_distance(p, c[2] / c[3]), c[3] - 0.003f, 2e-5f);
+		}
+		expect(on_rim, "the outline on the eyepiece's rim");
+		expect(square, "the disc square to the sight line");
+		expect(nearer, "its depth 3 mm nearer");
+		expect(near(depth_distance(p, 1.0f - 0.06f / 0.2f), 0.2f, 1e-5f), "depth back to distance");
+		const float behind[3]{ 0.0f, 0.0f, 0.002f };
+		expect(!disc_clip(behind, along, right, 0.011f, p, 0.003f, clip), "a disc at the eye is not drawn");
+		const float parallel[3]{ 0.0f, 0.05f, -1.0f };
+		expect(!disc_clip(centre, parallel, parallel, 0.011f, p, 0.003f, clip), "right along the line is no axis");
+	}
 
 	if (failures == 0)
 	{

@@ -99,7 +99,13 @@ eyepiece at the catalog's eyepiece for every magnifying optic (AIM-29).
 **State 2026-12-04 (`optics/eyepiece-census`):** the eyepiece census is done for the ACOG, PSO-1, PKA, CP1, M145 and Compact4X
 (the eye render's depth-stencil at a lens draw, `depthprobe optic`; `re/notes/weapon.md` "Eyepiece census"); the distance is
 the gun's mount's, so a live finder (`stereo/eyepiece_finder`) measures each gun's own and the virtual eyepiece sits on it
-(AIM-30). Open: the rifle scopes' eyepieces (the fake hold of a bolt gun puts the glove before the eye). Next: O3 (the
+(AIM-30). Open: the rifle scopes' eyepieces (the fake hold of a bolt gun puts the glove before the eye).
+
+**State 2026-12-04 (`optics/o3-glass`):** O3 done for every optic with a known eyepiece: the glass is a disc at the
+eyepiece drawn into the mask with the eye render's depth (`draw_eyepiece_disc`, setting `eyepiece_glass`), so the gun,
+hands and tube wall cover it; the AUG magnifier shows its 1.73x in the Prologue; the M39 ACOG sweep fades in with no
+switch (AIM-31). The lens-draw search, the open-glass latch and the depth-free virtual eyepiece remain only for optics
+with no known eyepiece (the rifle scopes) and for an eye render with no lens draw. Next: O4 (the
 glass drawn from the catalog, depth-tested), and O5, whose strays were in most second-eye shots of this run.
 
 ## Settings

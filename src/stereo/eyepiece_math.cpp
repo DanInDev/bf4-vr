@@ -269,4 +269,50 @@ namespace bfvr::stereo::eyepiece_math
 		}
 		return nullptr;
 	}
+
+	bool disc_clip(const float (&centre)[3], const float (&along)[3], const float (&right)[3], float radius, const projection& p, float nearer,
+		float (&clip)[disc_points][4])
+	{
+		const float length = std::sqrt(dot(along, along));
+		if (!(length > 1e-4f) || !(radius > 0.0f) || !(p.sx > 0.0f && p.sy > 0.0f) || p.b == 0.0f)
+		{
+			return false;
+		}
+		const float a[3]{ along[0] / length, along[1] / length, along[2] / length };
+		// The disc's own axes, square to the line: right made square to it, up = along x right.
+		const float along_right = dot(right, a);
+		float r[3]{ right[0] - a[0] * along_right, right[1] - a[1] * along_right, right[2] - a[2] * along_right };
+		const float r_length = std::sqrt(dot(r, r));
+		if (!(r_length > 1e-4f))
+		{
+			return false;
+		}
+		for (float& v : r)
+		{
+			v /= r_length;
+		}
+		const float u[3]{ a[1] * r[2] - a[2] * r[1], a[2] * r[0] - a[0] * r[2], a[0] * r[1] - a[1] * r[0] };
+		for (int k = 0; k < disc_points; ++k)
+		{
+			const float angle = 2.0f * pi * static_cast<float>(k) / static_cast<float>(disc_points);
+			const float c = std::cos(angle) * radius, s = std::sin(angle) * radius;
+			const float v[3]{ centre[0] + r[0] * c + u[0] * s, centre[1] + r[1] * c + u[1] * s, centre[2] + r[2] * c + u[2] * s };
+			const float distance = -v[2];
+			const float depth_distance = distance - nearer;
+			if (!(depth_distance > 0.001f))
+			{
+				return false;
+			}
+			clip[k][0] = p.sx * v[0];
+			clip[k][1] = p.sy * v[1];
+			clip[k][2] = (p.b / depth_distance - p.a) * distance; // z / w is the depth of the nearer point on the same ray
+			clip[k][3] = distance;
+		}
+		return true;
+	}
+
+	float depth_distance(const projection& p, float depth)
+	{
+		return depth + p.a != 0.0f ? p.b / (depth + p.a) : -1.0f;
+	}
 }

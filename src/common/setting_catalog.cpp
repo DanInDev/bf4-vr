@@ -87,6 +87,7 @@ namespace bfvr::settings
 			{ "unlock_all_weapons", "Weapon", "Armory", "All crate weapons", "Every gun in the game's weapon crates can be picked too", "" },
 			{ "hip_accuracy", "Weapon", "Aiming", "Hip-fire accuracy", "1 = as accurate as aiming, 0 = the game's", "" },
 			{ "eyepiece_finder", "Weapon", "Aiming", "Fit eyepiece to gun", "Measures where each gun's optic sits, so its view fills the housing", "" },
+			{ "eyepiece_glass", "Weapon", "Aiming", "Glass at eyepiece", "The optic's view sits in its eyepiece, behind your hands and its rim", "" },
 			{ "scope_eye_box", "Weapon", "Aiming", "Scope eye box", "the optic's exit pupil, cm: larger is more forgiving", "" },
 			{ "sight_lens_cone", "Weapon", "Aiming", "Clear lens angle", "Degrees off the sight line the lens stays clear", "", true },
 			{ "sight_lens_fov", "Weapon", "Aiming", "Reticle size", "Aiming view it is sized for (0 = the optic's own)", "" },
