@@ -48,6 +48,8 @@ namespace bfvr::stereo
 	std::uint64_t gun_kit_now();
 	bool optic_zoom_card_now();
 	bool optic_is_magnifier_now();
+	// #166: the held optic's weapon::optic_vision (0 day, 1 night vision, 2 thermal). Any thread.
+	int optic_vision_now();
 	// O1/O2: the held optic's field stop (slope) and exit pupil (radius, metres) from its catalog record (weapon/optic_catalog).
 	float optic_field_now();
 	float optic_exit_pupil_now();

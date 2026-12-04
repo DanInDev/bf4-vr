@@ -437,6 +437,9 @@ gun_depth_clamp = 1
 # crosshair is read once per gun and scope (the scope's zoom parts hidden for a few frames) and drawn in the glass.
 # 0 = a plain dot in their glass.
 scope_reticle_capture = 1
+# Night-vision (IRNV) and thermal (ATN Thor) sights: their picture shows in their own glass only, as a real one does
+# (green intensified light with grain; white-hot), and the rest of the view stays normal. 0 = their glass shows the day picture.
+scope_vision = 1
 # Magnifying sights (the AK-12's flip magnifier): while the game aims through one, the world is
 # rendered once more from the sight with the lens's narrow view and shown on the lens, with a red dot
 # on the sight line. Costs one extra world render while aiming. scope_zoom multiplies the game's own

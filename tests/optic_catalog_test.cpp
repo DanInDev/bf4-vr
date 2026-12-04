@@ -35,6 +35,10 @@ int main()
 	expect(is("U_AK12_PK-AS", "pkas") && is("U_Type88_PKA", "pka"), "PK-AS (red dot) and PKA (3.4x) are different records");
 	expect(is("U_CS-LR4_Ballistic_Scope", "ballistic") && is("U_SRS_Rifle_Scope", "scope") && is("U_M200_RIfle_Scope", "scope"), "scopes by the part before _Scope");
 	expect(is("U_CZ805_ATN_Thor", "atnthor") && is("U_CZ805_ATN-Thor", "atnthor") && is("U_CZ805_IRNV", "irnv"), "night vision and thermal have records");
+	// #166: their picture in their own glass (no game aim), with its look; every other optic shows the day picture.
+	expect(find_optic("U_CZ805_IRNV")->kind == optic_kind::magnified && find_optic("U_CZ805_IRNV")->vision == optic_vision::night, "IRNV: night vision in its glass");
+	expect(find_optic("U_CZ805_ATN-Thor")->kind == optic_kind::magnified && find_optic("U_CZ805_ATN-Thor")->vision == optic_vision::thermal, "ATN Thor: thermal in its glass");
+	expect(find_optic("U_CZ805_ACOG")->vision == optic_vision::day && find_optic("U_SRS_Rifle_Scope")->vision == optic_vision::day, "day optics stay day");
 	expect(find_optic("U_AK12_Foregrip_Folding") == nullptr && find_optic("U_AK12") == nullptr && find_optic(nullptr) == nullptr && find_optic("") == nullptr,
 		"grips, bare guns and no name are no optic");
 	expect(optic_by_key("magnifier") && optic_by_key("magnifier")->kind == optic_kind::magnifier && optic_by_key("nothing") == nullptr, "by key");
@@ -47,7 +51,7 @@ int main()
 		const optic_record& r = all[i];
 		expect(r.key && r.key[0] && r.name && r.name[0], "a key and a name");
 		expect(r.field > 0.1f && r.field < 1.0f && r.exit_pupil > 0.0005f && r.exit_pupil <= 0.03f, "the optic model's numbers are usable");
-		expect(r.power >= 1.0f && (r.kind != optic_kind::magnified || r.power > 1.25f), "a magnified optic magnifies");
+		expect(r.power >= 1.0f && (r.kind != optic_kind::magnified || r.power > 1.25f || r.vision != optic_vision::day), "a magnified optic magnifies (a night-vision sight may be 1x)");
 		expect(r.sp_power == 0.0f || r.sp_power >= 1.0f, "a measured power is a power");
 		expect((r.eyepiece == 0.0f) == (r.eyepiece_known == known::open), "an eyepiece is given exactly when it is known");
 		// O4: every magnifying optic has its real eye relief (30-100 mm), and it is inside the census's eyepiece distance.

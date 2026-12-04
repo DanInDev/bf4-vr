@@ -18,6 +18,15 @@ namespace bfvr::weapon
 		measured = 2, // measured in the game (the evidence names where)
 	};
 
+	// O6 (#166): what the optic's glass shows. A night-vision or thermal sight shows its picture in the eyepiece only; the
+	// rest of the view stays as the eye sees it (the game's own aim through one turns the whole screen green).
+	enum class optic_vision : int
+	{
+		day = 0,
+		night = 1,   // image intensifier: amplified light on a green phosphor, grain in the dark
+		thermal = 2, // white-hot thermal imager
+	};
+
 	struct optic_record
 	{
 		const char* key{};        // the unlock name's optic part, lowercase letters and digits ("pkas" for PK-AS), a prefix
@@ -42,6 +51,7 @@ namespace bfvr::weapon
 		bool zoom_card{};
 		known zoom_card_known{ known::open };
 		const char* evidence{ "" };
+		optic_vision vision{ optic_vision::day };
 	};
 
 	// Every record, in match order (reflex names before the magnified names they start with: "pkas" before "pka").

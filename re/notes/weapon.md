@@ -2230,3 +2230,24 @@ Rifle_Scope (8x), also Ballistic_Scope, VisionKing, VariableZoom and M145; eye m
   the line of a scoped bolt gun needs the game's aim once first (`setting set ads_trigger 1`, `pad 0 0 0 0 4000 0000 1 0`,
   then `ads_trigger 0`); the second `eyeshot2` of a pair often holds the second-eye stray (the whole gun shifted right,
   O5): judge from the first.
+
+## Night vision and thermal in the glass (2026-12-04, monitor, Release, Prologue, #166, O6)
+
+`unlockfind IRNV` lists 55 guns' IRNV in the Prologue, `unlockfind Thor` 62 ATN Thors (`U_M416_IRNV`, `U_M416_ATN_Thor`).
+The game's zoom data for the selected level: IRNV level FOV 40 against the hip's 45 (`level_power` 1: a 1x sight, below
+`min_optic_power`), the Thor 26.6 (1.75x; BF4's own name for it is "FLIR 2x"). Both were iron sights to the mod, so the
+game aimed: the whole view green and the gun hidden. Now `kind=2` with the catalog's `vision`; `stereo/scope` wants the
+picture at the hip at any power for them, and every glass gate in `eye_pass` goes through `glass_power()` (1.25x, or a
+vision optic at 1x). `optic` on the M416 + IRNV: `power=1.000 ... picture=1`, glass composed; eye shots: green in the
+glass, the housing and the world round it as before; `setting set scope_vision 0` gives the plain picture back.
+First try: a fixed gain of 5 saturated a daylight scene to flat green; the mean of nine points across the picture now
+sets the gain (an intensifier's automatic brightness control; the Thor's automatic gain the same way). The first
+`eyeshot2` after a pipe command was black twice (the known pair-render first shot); judge from the second.
+
+**Real heat, not done.** The Thor's white-hot is the picture's light. Leads for the game's own thermal: typeinfo
+`RegularCameraViewData +0x44` and `AlternateCameraViewData +0x129` `FLIREnabled` (vehicle camera views turn FLIR on per
+view), `SoldierEntityData +0x158 FLIRValue` / `+0xE0 FLIRKeyColor` and the same on `VehicleEntityData` (+0x28C / +0x110):
+each entity's heat. If the render view carries a FLIR flag, setting it in the scope render's view block alone
+(`render_scope` already swaps the view blocks) would render the scope's world in the game's thermal with no effect on the
+eyes. Not traced: which renderer flag `FLIREnabled` sets.
+
