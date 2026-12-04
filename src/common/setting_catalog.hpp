@@ -28,4 +28,11 @@ namespace bfvr::settings
 	std::span<const std::string_view> catalog_pages();
 	// A choice value's readable name ("pair" -> "Both eyes per frame"); the value itself when unknown.
 	std::string choice_label(std::string_view name, std::string_view value);
+
+	class registry;
+	// Whether a choice value is offered now (the Armory's attachment rows offer only what the picked gun has). The game
+	// side registers the filter; without one every value is offered.
+	using choice_filter = bool (*)(std::string_view setting, std::string_view value, const registry& store);
+	void set_choice_filter(choice_filter filter);
+	bool choice_offered(std::string_view setting, std::string_view value, const registry& store);
 }

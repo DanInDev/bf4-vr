@@ -29,6 +29,7 @@ namespace bfvr::weapon
 			{ "coyote", optic_kind::reflex, 1.0f },
 			{ "hd33", optic_kind::reflex, 1.0f },
 			{ "mini", optic_kind::reflex, 1.0f },
+			{ "trubrite", optic_kind::reflex, 1.0f }, // the Armory's lists (2026-11-25): CZ-805, M416, sniper rifles
 			{ "acog", optic_kind::magnified, 4.0f },
 			{ "pso", optic_kind::magnified, 4.0f },
 			{ "pka", optic_kind::magnified, 3.4f },
@@ -37,6 +38,11 @@ namespace bfvr::weapon
 			{ "jgm4", optic_kind::magnified, 4.0f },
 			{ "compact4x", optic_kind::magnified, 4.0f }, // #165: these two fell through to iron sights
 			{ "pks", optic_kind::magnified, 7.0f },
+			// Sniper scopes from the Armory's lists (2026-11-25); their power comes from the game's zoom data, these are
+			// only the fallback before it is read (CL6X by its name, the other two estimates).
+			{ "cl6x", optic_kind::magnified, 6.0f },
+			{ "visionking", optic_kind::magnified, 8.0f },
+			{ "variablezoom", optic_kind::magnified, 8.0f },
 			{ "hunter", optic_kind::magnified, 6.0f },
 			{ "ballistic", optic_kind::magnified, 14.0f },
 			{ "scope", optic_kind::magnified, 6.0f },
