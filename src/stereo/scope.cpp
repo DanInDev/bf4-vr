@@ -1,5 +1,6 @@
 #include "stereo/scope.hpp"
 
+#include <algorithm>
 #include <atomic>
 
 #include <windows.h>
@@ -13,8 +14,10 @@
 #include "input/vr_controls.hpp"
 #include "stereo/eye_pass.hpp"
 #include "stereo/lens_math.hpp"
+#include "stereo/optic_model.hpp"
 #include "stereo/scope_compose.hpp"
 #include "stereo/scope_math.hpp"
+#include "weapon/optic_catalog.hpp"
 #include "weapon/sight_state.hpp"
 
 namespace bfvr::stereo
@@ -40,7 +43,10 @@ namespace bfvr::stereo
 		// while the game last aimed through it (the AK-12 magnifier's measured 1.73x until then), for an
 		// eye within this far of the sight line.
 		constexpr float magnifier_default = 1.73f;
-		constexpr float hip_scope_reach = 0.03f;
+		// O2: at the hip the picture is rendered while the optic model says light could come through to the eye
+		// (optic_model::reach), from this far outside that reach, so the picture is ready before the first light (the
+		// glass shows dark until then). It replaced a fixed 3 cm off the line, where the picture switched on.
+		constexpr float hip_picture_margin = 0.02f;
 
 		std::mutex lock;
 		scope_request request;
@@ -54,7 +60,17 @@ namespace bfvr::stereo
 		std::atomic<float> optic_level_fov{};
 		std::atomic<std::uint64_t> optic_id{};
 		std::atomic<bool> optic_magnifier{};
+		std::atomic<float> optic_field{ 0.38f };
+		std::atomic<float> optic_exit_pupil{ 0.004f };
+		constexpr float default_eyepiece = 0.148f, default_eyepiece_radius = 0.02f;
+		std::atomic<float> optic_eyepiece{ default_eyepiece };
+		std::atomic<float> optic_eyepiece_radius{ default_eyepiece_radius };
 		bool last_at_hip{};
+		// The pipe "optic" report: the held optic's record and the sighting eye in its frame.
+		const weapon::optic_record* last_record{};
+		optic_model::eye_place last_place{};
+		float last_reach{ -1.0f };
+		bool last_place_valid{};
 
 		float perpendicular(const pose& eye, const float (&point)[3], const float (&direction)[3])
 		{
@@ -132,6 +148,15 @@ namespace bfvr::stereo
 			optic_id = 0;
 		}
 		optic_magnifier = magnifier;
+		// O1: the held optic's record (the magnifier's when it is flipped in) gives the optic model its field and exit pupil.
+		const weapon::optic_record* record = magnifier ? weapon::optic_by_key("magnifier") : (sight.valid && sight.optic[0] ? weapon::find_optic(sight.optic) : nullptr);
+		optic_field = record ? record->field : 0.38f;
+		optic_exit_pupil = record ? record->exit_pupil : 0.004f;
+		const bool eyepiece_known = record && record->eyepiece_known != weapon::known::open && record->eyepiece > 0.0f && record->eyepiece_radius > 0.0f;
+		optic_eyepiece = eyepiece_known ? record->eyepiece : default_eyepiece;
+		optic_eyepiece_radius = eyepiece_known ? record->eyepiece_radius : default_eyepiece_radius;
+		last_record = record;
+		last_place_valid = false;
 		if (at_hip)
 		{
 			zoom = hip_zoom;
@@ -155,7 +180,14 @@ namespace bfvr::stereo
 			// With the glass on, the picture is read by angle (the optic's glass or a virtual eyepiece): the wide render.
 			const scope_math::lens& optic = store.boolean("scope_glass", true) ? glass_lens : magnifier_lens;
 			const scope_math::plan plan = scope_math::plan_scope(eye, points.sight_eye, points.root_rotation, points.sight_direction, next.magnification, optic);
-			if (plan.valid && (!at_hip || off[sighting] <= hip_scope_reach))
+			// O2: the sighting eye in the optic's frame (off the line, and back from the eye point along it).
+			const float to_point[3]{ points.sight_eye[0] - eye.position[0], points.sight_eye[1] - eye.position[1], points.sight_eye[2] - eye.position[2] };
+			const optic_model::eye_place place{ off[sighting], 0.0f, to_point[0] * direction[0] + to_point[1] * direction[1] + to_point[2] * direction[2] };
+			const optic_model::optic model{ next.magnification, optic_field.load(), (std::max)(optic_exit_pupil.load(), 0.01f * store.real("scope_eye_box", 1.5f)) };
+			last_place = place;
+			last_reach = optic_model::reach(model, place);
+			last_place_valid = true;
+			if (plan.valid && (!at_hip || last_reach > -hip_picture_margin))
 			{
 				next.active = true;
 				next.relative = scope_math::relative_pose(rendered_eye, plan.camera);
@@ -205,6 +237,57 @@ namespace bfvr::stereo
 	bool optic_is_magnifier_now()
 	{
 		return optic_magnifier.load(std::memory_order_relaxed);
+	}
+
+	float optic_field_now()
+	{
+		return optic_field.load(std::memory_order_relaxed);
+	}
+
+	float optic_exit_pupil_now()
+	{
+		return optic_exit_pupil.load(std::memory_order_relaxed);
+	}
+
+	void optic_eyepiece_now(float& distance, float& radius)
+	{
+		distance = optic_eyepiece.load(std::memory_order_relaxed);
+		radius = optic_eyepiece_radius.load(std::memory_order_relaxed);
+	}
+
+	std::string optic_report()
+	{
+		const weapon::optic_record* record{};
+		optic_model::eye_place place{};
+		float reach_now{};
+		bool place_valid{};
+		weapon::sight_state sight;
+		scope_request r;
+		{
+			const std::lock_guard guard(lock);
+			record = last_record;
+			place = last_place;
+			reach_now = last_reach;
+			place_valid = last_place_valid;
+			sight = last_sight;
+			r = request;
+		}
+		const char* status[]{ "open", "assumed", "measured" };
+		char text[3000];
+		if (!record)
+		{
+			std::snprintf(text, sizeof(text), "optic none weapon=%s optic=%s selected=%d power=%.3f\n%s", sight.weapon, sight.optic[0] ? sight.optic : "none", sight.selected,
+				optic_power_now(), lens_report().c_str());
+			return text;
+		}
+		std::snprintf(text, sizeof(text),
+			"optic %s (%s) kind=%d weapon=%s selected=%d power=%.3f nominal=%.2f/%s sp=%.2f field=%.3f exit_pupil=%.4f eyepiece=%.3f/%.4f/%s glass=%s/\"%s\""
+			"\neye valid=%d off=%.4f behind=%.4f reach=%.4f picture=%d (margin %.3f)\n%s",
+			record->key, record->name, static_cast<int>(record->kind), sight.weapon, sight.selected, optic_power_now(), record->power,
+			status[static_cast<int>(record->power_known)], record->sp_power, record->field, record->exit_pupil, record->eyepiece, record->eyepiece_radius,
+			status[static_cast<int>(record->eyepiece_known)], status[static_cast<int>(record->glass_known)], record->glass, place_valid ? 1 : 0, place.right,
+			place.behind, reach_now, r.active ? 1 : 0, hip_picture_margin, lens_report().c_str());
+		return text;
 	}
 
 	scope_request latest_scope_request()

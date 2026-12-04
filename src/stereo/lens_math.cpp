@@ -271,6 +271,107 @@ namespace bfvr::stereo
 		return 0;
 	}
 
+	bool same_draw(const glass_key& a, const glass_key& b)
+	{
+		return a.buffer == b.buffer && a.count == b.count && a.start == b.start && a.base == b.base;
+	}
+
+	unsigned glass_on_line_bits(const std::uint64_t* area, const std::uint64_t* on_line, int draws)
+	{
+		const int n = draws < 0 ? 0 : (draws > glass_max_draws ? glass_max_draws : draws);
+		unsigned bits = 0;
+		for (int k = 0; k < n; ++k)
+		{
+			if (on_line[k] > 0 && area[k] > 0)
+			{
+				bits |= 1u << k;
+			}
+		}
+		return bits;
+	}
+
+	unsigned remember_glass(glass_memory& memory, std::uint64_t optic, const glass_key* keys, int draws, unsigned on_line_bits, bool learn, int confirm)
+	{
+		const int n = draws < 0 ? 0 : (draws > glass_max_draws ? glass_max_draws : draws);
+		on_line_bits &= n >= 32 ? ~0u : ((1u << n) - 1u);
+		if (optic == 0 || !keys)
+		{
+			return on_line_bits;
+		}
+		glass_memory::entry* found = nullptr;
+		for (glass_memory::entry& e : memory.optics)
+		{
+			if (e.optic == optic)
+			{
+				found = &e;
+			}
+		}
+		if (!found)
+		{
+			found = &memory.optics[memory.next++ % glass_memory_optics];
+			*found = {};
+			found->optic = optic;
+		}
+		glass_memory::entry& e = *found;
+		const auto contains = [](const glass_key* list, int count, const glass_key& key) {
+			for (int i = 0; i < count; ++i)
+			{
+				if (same_draw(list[i], key))
+				{
+					return true;
+				}
+			}
+			return false;
+		};
+		if (learn && on_line_bits)
+		{
+			glass_key now[glass_max_draws];
+			int now_count = 0;
+			for (int k = 0; k < n; ++k)
+			{
+				if (on_line_bits & (1u << k))
+				{
+					now[now_count++] = keys[k];
+				}
+			}
+			bool same = now_count == e.pending_count;
+			for (int i = 0; same && i < now_count; ++i)
+			{
+				same = contains(e.pending, e.pending_count, now[i]);
+			}
+			e.run = same ? e.run + 1 : 1;
+			e.pending_count = now_count;
+			for (int i = 0; i < now_count; ++i)
+			{
+				e.pending[i] = now[i];
+			}
+			if (e.run >= confirm)
+			{
+				for (int i = 0; i < now_count; ++i)
+				{
+					if (!contains(e.keys, e.count, now[i]) && e.count < glass_max_draws)
+					{
+						e.keys[e.count++] = now[i];
+					}
+				}
+			}
+		}
+		else if (learn)
+		{
+			e.run = 0;
+			e.pending_count = 0;
+		}
+		unsigned bits = on_line_bits;
+		for (int k = 0; k < n; ++k)
+		{
+			if (contains(e.keys, e.count, keys[k]))
+			{
+				bits |= 1u << k;
+			}
+		}
+		return bits;
+	}
+
 	float glass_field_stop(float eye_off_line_metres, float eye_box)
 	{
 		const float box = std::isfinite(eye_box) && eye_box > 0.001f ? eye_box : glass_eye_box;

@@ -56,6 +56,13 @@ if (Get-ChildItem (Join-Path $root 'tools') -Filter *.py -ErrorAction SilentlyCo
 	}
 }
 
+if (Test-Path (Join-Path $root 'tools\optics_doc.py')) {
+	Step 'docs/optics.md matches the optic catalog' {
+		$output = & python -E -P (Join-Path $root 'tools\optics_doc.py') --check 2>&1 | ForEach-Object { "$_" }
+		if ($LASTEXITCODE -ne 0) { $output | Select-Object -First 4 }
+	}
+}
+
 $result = if ($failed.Count) { 'fail' } else { 'pass' }
 New-Item -ItemType Directory -Force (Split-Path $stampPath) | Out-Null
 [pscustomobject]@{ result = $result; failed = @($failed); state = (Get-SourceState $root); time = (Get-Date).ToString('s') } |

@@ -2062,3 +2062,27 @@ constants failing for whole draws now and then.
 eye 0.1-0.2 cm off the line from 16 cm behind to 1.5 cm: `on_line=0/0/0`, `areas=0/0/0`, `glass_composed` does not
 move; the eye sees the world at 1x through the magnifier's tube (no picture). It worked on 2026-11-24 in Shanghai
 (1.72x). Not investigated further yet; the optics architecture brief (`docs/tasks/optics-architecture.md`) takes it.
+
+## The optic model, the glass memory and the virtual eyepiece (2026-12-04, monitor, Release, Prologue, O1/O2)
+
+`docs/optics.md` has the model and the catalog. What the monitor showed on the way (sweep: the right eye found on the line,
+then along it from 30 cm back, on a diagonal from 8 cm aside and 24 cm back, and sideways at 4 cm back; pipe `optic`):
+
+- **Light now changes continuously with the eye's place.** M39 EBR + ACOG: light on the line 0, 0.25, 0.97, 1 at 30, 20, 14,
+  10 cm back; 1, 0.98, 0.41, 0 at 0.5, 1, 1.5, 2 cm aside. AUG + magnifier: 0.03, 0.60, 1 at 30, 20, 14 cm back. Before,
+  the scope render started at 3 cm off the line and the field closed by an eye box: a switch.
+- **In the Prologue no lens draw of either optic covers the sight line** (`on_line=0`): the AUG magnifier's lens draws reach
+  43 pixels here (5,800 in Shanghai's night). The M39's ACOG then got the virtual eyepiece; the magnifier, excluded from it
+  since #145, got nothing: the 2026-12-04 "no glass" finding. The virtual eyepiece is now allowed for every magnifying optic,
+  is a disc square to the line at the catalog's eyepiece (it was a cone round the line's direction, which slid off the
+  optic as the eye moved), and is see-through where no light comes through. AUG magnifier after: its picture and red dot
+  in its housing at 10 cm back. The M39's ACOG eyepiece is not in the catalog yet: its disc (the 14.8 cm stand-in) does
+  not sit on the ACOG.
+- **With the game's own aim on, the M39's ACOG (zoom model) is a magnifying lens of BF4's own**: its glass shows the scene
+  behind it enlarged (left eye, `scope_glass 0`, which forces the game's aim). The game's eye point then moves: 22.1 cm
+  behind Wep_Scope1 (`twohand` `eye_from_optic`), against the hip estimate.
+- **The second-eye stray was frequent on this run**: about 5 of 8 right-eye shots of the AUG sweep and most of the M39's
+  draw the whole gun twice (a second receiver and optic beside the real one), only one of them with the picture.
+- Dead end of the session: `ps_glass` used `pass` as a variable (an HLSL keyword); the lens pipeline failed to build for
+  the session and nothing composed, which looked like a geometry bug for three runs. `optic` now prints `exit=` (the line
+  of `draw_lens_picture`'s last early return) and `bfvr.log` has "lens shader failed".

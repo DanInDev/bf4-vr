@@ -90,6 +90,13 @@ that saves a contact sheet per optic and records pass or fail in `docs/optics.md
 
 Each step: gate green, the monitor sweep's contact sheet, a headset row; the catalog's status column is the checklist.
 
+**State 2026-12-04 (`optics/model-catalog`):** O1 started: `weapon/optic_catalog` (28 records, status per field, the unlock
+classifier reads it), `docs/optics.md` generated from it (`tools/optics_doc.py`, checked by the gate), pipe `optic`. The
+census tool itself (eyepiece per optic) is still to do. O2 done: `stereo/optic_model` (tests), the glass lit by it, the scope
+render planned by its reach, the glass dark without a picture, the glass draws remembered by identity, the virtual
+eyepiece at the catalog's eyepiece for every magnifying optic (AIM-29). Next: the eyepiece per optic (census), then O3 (the
+glass drawn from the catalog, depth-tested), and O5, whose strays were in most second-eye shots of this run.
+
 ## Settings
 
 The optic features stay on the existing panel rows (Weapon > Aiming): `scope`, `scope_glass`, `scope_eye_box` (goes
