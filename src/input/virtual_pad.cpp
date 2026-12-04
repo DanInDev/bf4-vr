@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstring>
 #include <mutex>
+#include <string>
 
 #include <MinHook.h>
 
@@ -32,6 +33,26 @@ namespace bfvr::input
 		bool is_fake(REFGUID guid)
 		{
 			return IsEqualGUID(guid, fake_instance) || IsEqualGUID(guid, fake_product);
+		}
+
+		HMODULE module_of(const void* address)
+		{
+			HMODULE module{};
+			GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<LPCWSTR>(address), &module);
+			return module;
+		}
+
+		// For the log: the file name of the module an address lies in.
+		std::string module_name(const void* address)
+		{
+			const HMODULE module = module_of(address);
+			char path[MAX_PATH]{};
+			if (!module || !GetModuleFileNameA(module, path, MAX_PATH))
+			{
+				return "?";
+			}
+			const char* slash = std::strrchr(path, '\\');
+			return slash ? slash + 1 : path;
 		}
 
 		bool enabled()
@@ -226,6 +247,14 @@ namespace bfvr::input
 				{
 					return real_->EnumDevices(type, callback, context, flags);
 				}
+				// #167: only the game's own enumeration (its callback in the executable) gets the fake device; whoever
+				// called DirectInput8Create (the game, or an overlay's hook in between) does not matter.
+				if (module_of(reinterpret_cast<const void*>(callback)) != GetModuleHandleW(nullptr))
+				{
+					log::write("virtual pad: EnumDevices(game controllers) with a callback in %s, not the game's: forwarded only",
+						module_name(reinterpret_cast<const void*>(callback)).c_str());
+					return real_->EnumDevices(type, callback, context, flags);
+				}
 
 				const bool hooked = ensure_is_xinput_hook();
 				enum_forward forward{ callback, context };
@@ -294,17 +323,12 @@ namespace bfvr::input
 			return;
 		}
 
-		HMODULE caller_module{};
-		GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-			static_cast<LPCWSTR>(caller), &caller_module);
-		if (caller_module != GetModuleHandleW(nullptr))
-		{
-			log::write("virtual pad: DirectInput8Create from %p (module %p) is not the game's; not wrapped", caller, caller_module);
-			return;
-		}
-
+		// #167: wrapped whoever the immediate caller is. The Steam overlay hooks DirectInput8Create, which in the game's
+		// folder is this proxy's export: the game's call then comes through the overlay's detour, and a check of the
+		// return address refused it (no virtual pad: the VR sticks never reached the game, only the keyboard moved).
+		// EnumDevices offers the fake device only to the game's own callback.
 		*output = static_cast<IDirectInput8A*>(new direct_input8a(static_cast<IDirectInput8A*>(*output)));
-		log::write("virtual pad: wrapped the game's IDirectInput8A (caller %p)", caller);
+		log::write("virtual pad: wrapped an IDirectInput8A (caller %p in %s)", caller, module_name(caller).c_str());
 	}
 
 	virtual_pad_stats virtual_pad_counts()

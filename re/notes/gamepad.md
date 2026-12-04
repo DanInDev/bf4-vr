@@ -62,3 +62,16 @@ wraps the interface but never offers the device). Live check: `bfvr.log` lines s
 `virtual pad:`, and `pipe status` → `virtual_pad_offered=1 virtual_pad_xinput=1` and non-zero
 `get_capabilities_calls` without a physical pad. Smoke-tested outside the game (wrapper forwarding,
 ref counting, `CreateDevice` refusal); the offer path needs the game.
+
+## An overlay between the game and the proxy (#167, 2026-12-04)
+
+A player on the Steam version (Quest 3) could grab the gun, but moving stayed on WASD: the VR sticks never reached the
+game. Likely cause (not reproduced here, no Steam copy): the Steam overlay hooks `DirectInput8Create`, which in the
+game's folder is this proxy's own export. The game's call then arrives through the overlay's detour, the return address
+lies in the overlay's DLL, and the old check ("caller in the game executable") refused to wrap it, so no virtual pad was
+offered and BF4 never polled XInput. Now every `IDirectInput8A` is wrapped (the caller is only logged, with its module's
+name), and `EnumDevices(DI8DEVCLASS_GAMECTRL)` offers the fake device only when its **callback** lies in the game
+executable (the game's `0x140946690`); another module's enumeration is forwarded untouched (logged). EA app build,
+2026-12-04: `wrapped an IDirectInput8A (caller 0000000140949C42 in bf4.exe)`, offered, the game polls XInput as before.
+To confirm on Steam: `bfvr.log` lines `DirectInput8Create` and `virtual pad:` (the caller's module name shows who sits
+in between).
