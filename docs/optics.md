@@ -44,7 +44,9 @@ light could come through (`optic_model::reach`), and the glass shows dark until 
 
 - **Rifle scopes (zoom card):** the game's zoom model of the CL6X, PKS-07, Rifle_Scope, Ballistic_Scope and VisionKing is a
   black card with a hole (its flat aim view); for an optic the catalog marks `zoom_card` the zoom mesh is never forced and
-  the hip model, the real scope, is drawn. Their reticle is a quad of that zoom model, so it is not seen (open).
+  the hip model, the real scope, is drawn. Their reticle is a quad of that zoom model: it is captured once per gun and
+  scope (the zoom model forced for a few frames, its parts the hip model does not draw hidden) and drawn in the glass
+  (setting `scope_reticle_capture`, pipe `scopecapture`).
 - **The finder keeps one memory per line source** (the hip estimate, the game's aim line): a reading on an estimate that
   misses the optic (a bolt gun's, 10 cm low) never stands for the aim line.
 

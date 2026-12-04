@@ -2212,8 +2212,20 @@ Rifle_Scope (8x), also Ballistic_Scope, VisionKing, VariableZoom and M145; eye m
 - Approach series with the hip model (M40A5 CL6X, the first `eyeshot2` of each pair): the real scope centred from 24 cm
   back, its eyepiece filled with the magnified picture from 12 cm back to the exit pupil (9 cm behind the eyepiece),
   black 4 cm past it, as a real scope pressed too close.
-- **Open: the crosshair.** A rifle scope's reticle is a quad of its zoom model (`scope_art_for_draw`); with the hip model
-  drawn it is never seen (`glass_arts=0`), and the glass shows the mod's fallback dot.
+- **The crosshair is captured once per gun and scope** (2026-12-04). A rifle scope's reticle is a quad of its zoom model
+  (`scope_art_for_draw`); with the hip model drawn it never came (`glass_arts=0`, the glass showed the mod's fallback dot).
+  Now (stereo/eye_pass, setting `scope_reticle_capture`): once the kit has stood 60 eye renders (the kit is published as
+  the gun is given, before it is drawn: learned at once, the whole new gun counted as zoom model and vanished), the
+  stencilled draws (first person: stencil 32 replaced; lens: stencil 2) of 3 eye renders are learned as the hip model's,
+  the zoom model is forced (`weapon::set_zoom_mesh_capture`), every stencilled draw not learned is left out (the card, the
+  zoom model's parts), and the reticle quad among them is read: its texture view (kept alive by the cache) and art. Then
+  the zoom model is released and the hiding goes on 12 renders while the hip model comes back. The glass takes the cached
+  art when no art came in its render (`cached_glass_art`). Measured (M40A5, Prologue, release build): the zoom model forced
+  to read in 12 ms, done 90 ms later, 40 draws hidden per capture; only the scope's body is missing in those frames (the
+  gun stays). All five card scopes captured: CL6X (aspect 1.03, anchor centre), PKS-07 (aspect 1.79, anchor (0.50, 0.03):
+  the chevron at the art's top), Rifle_Scope, VisionKing, Ballistic_Scope; each shows its own reticle in the glass.
+  Pipe `scopecapture [clear|hold 0|1]` (research `hold 1`: stays forced and hidden: what the eye sees during a capture),
+  `optic` line `reticle_capture=`; bfvr.log `scope reticle capture` / `captured` / `done`.
 - Test tools: pipe `holster zones off` (research) stops the holster zones until `zones on`, through settings changes;
   the line of a scoped bolt gun needs the game's aim once first (`setting set ads_trigger 1`, `pad 0 0 0 0 4000 0000 1 0`,
   then `ads_trigger 0`); the second `eyeshot2` of a pair often holds the second-eye stray (the whole gun shifted right,

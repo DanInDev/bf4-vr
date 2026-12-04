@@ -40,6 +40,7 @@
 #include "stereo/foveation.hpp"
 #include "stereo/lens_math.hpp"
 #include "stereo/optic_model.hpp"
+#include "weapon/zoom_mesh.hpp"
 
 using Microsoft::WRL::ComPtr;
 
@@ -1463,6 +1464,265 @@ namespace bfvr::stereo
 			slot.anchor[0] = art.anchor[0];
 			slot.anchor[1] = art.anchor[1];
 		}
+
+		// Rifle scopes (the catalog's zoom_card): the zoom model is a black card with a hole, so the hip model (the real
+		// scope) is drawn and the reticle quad, a part of the zoom model, never comes. Its art is read once per gun and
+		// optic: the eye render's stencilled draws of the hip model are learned in one render, the zoom model is forced
+		// (weapon/zoom_mesh) and every stencilled draw not learned (the card, the zoom model's parts) is hidden until the
+		// reticle quad has been read and the hip model is back. The texture is kept alive by its view. Render thread.
+		std::atomic<bool> reticle_capture_on{ true };
+		struct cached_scope_art
+		{
+			std::uint64_t kit{};
+			ComPtr<ID3D11ShaderResourceView> view;
+			reticle_material art;
+		};
+		constexpr int scope_art_cache_size = 8;
+		cached_scope_art scope_art_cache[scope_art_cache_size];
+		unsigned scope_art_cache_next{};
+		std::uint64_t capture_failed[scope_art_cache_size]{};
+		unsigned capture_failed_next{};
+		enum class capture_step
+		{
+			idle,
+			learn,    // these eye-0 renders: note the hip model's stencilled draws
+			forcing,  // the zoom model is wanted: unlearned stencilled draws hidden, the reticle quad read
+			settling, // released: still hiding while the hip model comes back
+		};
+		capture_step capture{};
+		std::uint64_t capture_kit{};
+		int capture_renders{};
+		bool capture_learning{}; // this render
+		bool capture_hiding{};   // this render
+		std::vector<std::uint64_t> capture_learned;
+		ID3D11DepthStencilState* capture_state_seen{};
+		UINT capture_reference_seen{};
+		bool capture_state_stencilled{};
+		std::atomic<int> capture_step_seen{};
+		std::atomic<std::uint64_t> captures_done{};
+		std::atomic<std::uint64_t> captures_failed{};
+		std::atomic<std::uint64_t> capture_hidden{};
+		std::atomic<std::uint64_t> capture_quads{};
+		std::atomic<std::uint64_t> cached_arts_used{};
+		std::atomic<bool> capture_held{};  // research (pipe scopecapture hold 1)
+		std::atomic<bool> capture_clear{}; // pipe scopecapture clear: done at the next eye-0 render
+		constexpr int capture_force_renders = 60;  // eye-0 renders the zoom model is waited for before the kit counts as failed
+		constexpr int capture_settle_renders = 12; // eye-0 renders still hidden after the release (the game's factor lags)
+		constexpr int capture_steady_renders = 60; // eye-0 renders the kit stands before its draws are learned (the gun is drawn)
+		constexpr int capture_learn_renders = 3;   // eye-0 renders whose stencilled draws are the hip model's
+
+		const cached_scope_art* cached_art_for(std::uint64_t kit)
+		{
+			for (const cached_scope_art& entry : scope_art_cache)
+			{
+				if (kit && entry.kit == kit && entry.view)
+				{
+					return &entry;
+				}
+			}
+			return nullptr;
+		}
+
+		bool capture_has_failed(std::uint64_t kit)
+		{
+			return std::find(std::begin(capture_failed), std::end(capture_failed), kit) != std::end(capture_failed);
+		}
+
+		// The first-person gun and arms (stencil 32 replaced) and the lens draws (stencil 2): the draws a zoom model has.
+		bool stencilled_draw(ID3D11DeviceContext* c)
+		{
+			ComPtr<ID3D11DepthStencilState> state;
+			UINT reference = 0;
+			c->OMGetDepthStencilState(&state, &reference);
+			if (!state)
+			{
+				return false;
+			}
+			if (state.Get() != capture_state_seen || reference != capture_reference_seen)
+			{
+				D3D11_DEPTH_STENCIL_DESC d{};
+				state->GetDesc(&d);
+				capture_state_seen = state.Get();
+				capture_reference_seen = reference;
+				capture_state_stencilled = d.StencilEnable
+					&& ((reference == 32 && (d.StencilWriteMask & 0x20) != 0 && d.FrontFace.StencilFunc == D3D11_COMPARISON_ALWAYS
+							&& d.FrontFace.StencilPassOp == D3D11_STENCIL_OP_REPLACE)
+						|| reference == reticle_stencil);
+			}
+			return capture_state_stencilled;
+		}
+
+		std::uint64_t capture_draw_key(ID3D11DeviceContext* c, UINT count, UINT start, INT base)
+		{
+			ComPtr<ID3D11PixelShader> shader;
+			c->PSGetShader(&shader, nullptr, nullptr);
+			std::uint64_t key = reinterpret_cast<std::uintptr_t>(shader.Get());
+			key = (key ^ count) * 1099511628211ull;
+			key = (key ^ start) * 1099511628211ull;
+			key = (key ^ static_cast<std::uint32_t>(base)) * 1099511628211ull;
+			return key;
+		}
+
+		void finish_capture(bool done)
+		{
+			weapon::set_zoom_mesh_capture(false);
+			if (!done && capture_kit)
+			{
+				capture_failed[capture_failed_next++ % scope_art_cache_size] = capture_kit;
+				++captures_failed;
+				log::write("eye pass: scope reticle not captured (%016llx)", static_cast<unsigned long long>(capture_kit));
+			}
+			capture = capture_step::settling;
+			capture_renders = 0;
+		}
+
+		// Each eye render's start.
+		void reticle_capture_begin_eye(int eye)
+		{
+			if (eye == 0)
+			{
+				if (capture_clear.exchange(false))
+				{
+					for (cached_scope_art& entry : scope_art_cache)
+					{
+						entry = {};
+					}
+					std::fill(std::begin(capture_failed), std::end(capture_failed), 0);
+				}
+				const std::uint64_t kit = gun_kit_now();
+				const bool wanted = reticle_capture_on.load(std::memory_order_relaxed) && scope_glass_on.load(std::memory_order_relaxed)
+					&& !safety::mod_disabled() && kit && optic_zoom_card_now() && optic_power_now() >= glass_min_power && !cached_art_for(kit)
+					&& !capture_has_failed(kit);
+				switch (capture)
+				{
+				case capture_step::idle:
+					// The kit is published as the gun is given, before it is drawn: learned then, the whole new gun would
+					// count as zoom model and vanish during the capture. So the kit must stand a while first.
+					if (!wanted || kit != capture_kit)
+					{
+						capture_kit = wanted ? kit : 0;
+						capture_renders = 0;
+					}
+					else if (++capture_renders >= capture_steady_renders)
+					{
+						capture = capture_step::learn;
+						capture_learned.clear();
+						capture_renders = 0;
+					}
+					break;
+				case capture_step::learn:
+					if (kit != capture_kit)
+					{
+						capture = capture_step::idle;
+						capture_kit = 0;
+					}
+					else if (++capture_renders >= capture_learn_renders)
+					{
+						std::sort(capture_learned.begin(), capture_learned.end());
+						capture_learned.erase(std::unique(capture_learned.begin(), capture_learned.end()), capture_learned.end());
+						capture = capture_step::forcing;
+						capture_renders = 0;
+						weapon::set_zoom_mesh_capture(true);
+						log::write("eye pass: scope reticle capture (%016llx): %zu hip draws learned, zoom model forced", static_cast<unsigned long long>(capture_kit),
+							capture_learned.size());
+					}
+					break;
+				case capture_step::forcing:
+					if (kit != capture_kit || !reticle_capture_on.load(std::memory_order_relaxed))
+					{
+						capture_kit = 0; // another gun now: no failure of this one
+						finish_capture(false);
+					}
+					else if (cached_art_for(capture_kit) && !capture_held.load(std::memory_order_relaxed))
+					{
+						finish_capture(true); // a research hold let go
+					}
+					else if (++capture_renders > capture_force_renders && !capture_held.load(std::memory_order_relaxed))
+					{
+						finish_capture(false);
+					}
+					break;
+				case capture_step::settling:
+					if (++capture_renders > capture_settle_renders)
+					{
+						log::write("eye pass: scope reticle capture: done, %llu draws hidden in all", static_cast<unsigned long long>(capture_hidden.load()));
+						capture = capture_step::idle;
+					}
+					break;
+				}
+				capture_step_seen = static_cast<int>(capture);
+			}
+			capture_learning = eye == 0 && capture == capture_step::learn;
+			capture_hiding = capture == capture_step::forcing || capture == capture_step::settling;
+		}
+
+		// Draw-time, in an eye render: true when the draw is to be left out (a zoom model part while capturing).
+		bool reticle_capture_draw(ID3D11DeviceContext* c, UINT count, UINT start, INT base)
+		{
+			if ((!capture_learning && !capture_hiding) || !in_eye_render || scope_rendering || !stencilled_draw(c))
+			{
+				return false;
+			}
+			const std::uint64_t key = capture_draw_key(c, count, start, base);
+			if (capture_learning)
+			{
+				if (capture_learned.size() < 4096)
+				{
+					capture_learned.push_back(key);
+				}
+				return false;
+			}
+			if (std::binary_search(capture_learned.begin(), capture_learned.end(), key))
+			{
+				return false;
+			}
+			if (capture == capture_step::forcing && count == reticle_indices && !cached_art_for(capture_kit))
+			{
+				reticle_material art;
+				ComPtr<ID3D11ShaderResourceView> view;
+				c->PSGetShaderResources(3, 1, &view);
+				if (scope_art_for_draw(c, count, start, base, art) && view)
+				{
+					++capture_quads;
+					cached_scope_art& entry = scope_art_cache[scope_art_cache_next++ % scope_art_cache_size];
+					entry.kit = capture_kit;
+					entry.view = view;
+					entry.art = art;
+					++captures_done;
+					log::write("eye pass: scope reticle captured (%016llx): aspect %.3f anchor (%.3f %.3f)", static_cast<unsigned long long>(capture_kit), art.aspect,
+						art.anchor[0], art.anchor[1]);
+					if (!capture_held.load(std::memory_order_relaxed))
+					{
+						finish_capture(true);
+					}
+				}
+			}
+			++capture_hidden;
+			return true;
+		}
+
+		// Compose time: a rifle scope's glass with no art drawn this render takes its captured one.
+		void cached_glass_art(int eye)
+		{
+			if (glass_art_count[eye] != 0 || !optic_zoom_card_now())
+			{
+				return;
+			}
+			const cached_scope_art* entry = cached_art_for(gun_kit_now());
+			const float power = optic_power_now();
+			if (!entry || power < glass_min_power)
+			{
+				return;
+			}
+			const float level_fov = optic_level_fov_now();
+			glass_art& slot = glass_arts[eye][glass_art_count[eye]++];
+			slot.view = entry->view;
+			slot.span = glass_reticle_span(scope_art_span(entry->art.aspect, level_fov > 0.5f ? level_fov : 10.0f), power);
+			slot.aspect = entry->art.aspect;
+			slot.anchor[0] = entry->art.anchor[0];
+			slot.anchor[1] = entry->art.anchor[1];
+			++cached_arts_used;
+		}
 		struct lens_reticle_resources
 		{
 			ComPtr<ID3D11Device> device;
@@ -2028,6 +2288,7 @@ float4 ps_glass(v2p i) : SV_Target
 				glass_field_seen = field;
 				const float width = static_cast<float>(target_desc.Width), height = static_cast<float>(target_desc.Height);
 				const int art_eye = which == 1 ? 1 : 0;
+				cached_glass_art(art_eye);
 				const int arts = glass_art_count[art_eye];
 				glass_arts_seen = arts;
 				// #158: the picture's axes in this eye's view (both eyes share the orientation).
@@ -3507,6 +3768,10 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 				extra_mesh::after_draw(c, count, start, base, 1);
 				return;
 			}
+			if (reticle_capture_draw(c, count, start, base))
+			{
+				return;
+			}
 			if (grab_state.load(std::memory_order_relaxed) == 1 && in_eye_render && !scope_rendering && !patching && grab_selected(c, count, start))
 			{
 				grab_reticle(c, count, start, base);
@@ -4088,6 +4353,7 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 			glass_eye = 0;
 			grab_matches = 0;
 			reset_glass_arts(0);
+			reticle_capture_begin_eye(0);
 			in_eye_render = true;
 			muzzle_quads::begin_pass();
 			original_per_view_render(renderer, slot, context);
@@ -4202,6 +4468,7 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 			reset_eye_discards();
 			glass_eye = 1;
 			reset_glass_arts(1);
+			reticle_capture_begin_eye(1);
 			in_eye_render = true;
 			muzzle_quads::begin_pass();
 			original_per_view_render(renderer, slot, context);
@@ -4531,6 +4798,32 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 		gun_depth_clamp_on = on;
 	}
 
+	void set_scope_reticle_capture(bool on)
+	{
+		reticle_capture_on = on;
+	}
+
+	std::string scope_capture_command(const std::string& argument)
+	{
+		if (argument == "clear")
+		{
+			capture_clear = true;
+		}
+		else if (argument == "hold 1" || argument == "hold 0")
+		{
+			capture_held = argument == "hold 1";
+		}
+		else if (!argument.empty())
+		{
+			return "usage: scopecapture [clear|hold 0|1]";
+		}
+		char text[200];
+		std::snprintf(text, sizeof(text), "reticle_capture=%d card=%d step=%d held=%d this_kit=%d captured=%llu failed=%llu hidden=%llu", reticle_capture_on.load() ? 1 : 0,
+			optic_zoom_card_now() ? 1 : 0, capture_step_seen.load(), capture_held.load() ? 1 : 0, cached_art_for(gun_kit_now()) ? 1 : 0,
+			static_cast<unsigned long long>(captures_done.load()), static_cast<unsigned long long>(captures_failed.load()), static_cast<unsigned long long>(capture_hidden.load()));
+		return text;
+	}
+
 	bool scope_glass_shown()
 	{
 		return scope_glass_on.load(std::memory_order_relaxed) && GetTickCount64() - glass_shown_at.load(std::memory_order_relaxed) < 300;
@@ -4619,6 +4912,17 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 				gun_depth_clamp_on.load() ? 1 : 0, static_cast<unsigned long long>(gun_depth_clamped.load()), eyepiece_glass_on.load() ? 1 : 0, static_cast<unsigned long long>(eyepiece_discs.load()), static_cast<unsigned long long>(eyepiece_disc_glass.load()),
 				eyepiece_disc_source.load(), eyepiece_disc_exit.load());
 			report += disc_text;
+			int cached = 0;
+			for (const cached_scope_art& entry : scope_art_cache)
+			{
+				cached += entry.view ? 1 : 0;
+			}
+			char capture_text[256];
+			std::snprintf(capture_text, sizeof(capture_text), "\n  reticle_capture=%d card=%d step=%d cached=%d this_kit=%d captured=%llu failed=%llu hidden=%llu quads=%llu used=%llu",
+				reticle_capture_on.load() ? 1 : 0, optic_zoom_card_now() ? 1 : 0, capture_step_seen.load(), cached, cached_art_for(gun_kit_now()) ? 1 : 0,
+				static_cast<unsigned long long>(captures_done.load()), static_cast<unsigned long long>(captures_failed.load()), static_cast<unsigned long long>(capture_hidden.load()),
+				static_cast<unsigned long long>(capture_quads.load()), static_cast<unsigned long long>(cached_arts_used.load()));
+			report += capture_text;
 			report += "\n  " + eyepiece_finder_report();
 		}
 		for (int k = 0; k < glass_max_arts && k < glass_arts_seen.load(); ++k)

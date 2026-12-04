@@ -24,6 +24,8 @@ namespace bfvr::weapon
 	// stereo/scope, each update: the held optic's zoom mesh is a black card with a hole (the rifle scopes, the catalog's
 	// zoom_card): the zoom mesh is never forced then, the hip model (the real scope) is drawn.
 	void set_zoom_mesh_card(bool card);
+	// stereo/eye_pass: the zoom mesh is forced even for a card optic while its reticle art is captured (a few frames).
+	void set_zoom_mesh_capture(bool capture);
 	// Present thread, once per frame.
 	void update_zoom_mesh();
 	// Pipe "zoommesh [0..1|off]": state; research: hold the factor at a value whatever the eye does.

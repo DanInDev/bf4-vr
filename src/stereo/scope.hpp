@@ -43,6 +43,10 @@ namespace bfvr::stereo
 	std::uint64_t optic_id_now();
 	// O1: the gun, its optic's unlock name and the selected level (0 when none): the eyepiece finder's key.
 	std::uint64_t optic_key_now();
+	// The drawn gun and its optic (FNV of both names; 0 before the first reading), and whether that optic's zoom model is
+	// a black card (the catalog's zoom_card: the rifle scopes). Any thread.
+	std::uint64_t gun_kit_now();
+	bool optic_zoom_card_now();
 	bool optic_is_magnifier_now();
 	// O1/O2: the held optic's field stop (slope) and exit pupil (radius, metres) from its catalog record (weapon/optic_catalog).
 	float optic_field_now();
