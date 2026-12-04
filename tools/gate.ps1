@@ -63,6 +63,13 @@ if (Test-Path (Join-Path $root 'tools\optics_doc.py')) {
 	}
 }
 
+if (Test-Path (Join-Path $root 'tools\weapon_checklist.py')) {
+	Step 'README weapon checklist matches the gun traits' {
+		$output = & python -E -P (Join-Path $root 'tools\weapon_checklist.py') --check 2>&1 | ForEach-Object { "$_" }
+		if ($LASTEXITCODE -ne 0) { $output | Select-Object -First 4 }
+	}
+}
+
 $result = if ($failed.Count) { 'fail' } else { 'pass' }
 New-Item -ItemType Directory -Force (Split-Path $stampPath) | Out-Null
 [pscustomobject]@{ result = $result; failed = @($failed); state = (Get-SourceState $root); time = (Get-Date).ToString('s') } |
