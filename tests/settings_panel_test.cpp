@@ -498,6 +498,9 @@ int main(int argc, char** argv)
 		}
 		expect(!settings::global().boolean("reticle", true), "the aim dot is gone (owner: a real gun has none)");
 		expect(settings::global().text("sight_dot_eyes") == "both", "the red dot shows to both eyes (the owner's setting)");
+		expect(settings::starts_off("zone_edit") && settings::global().text("zone_edit") == "off",
+			"the grab-zone tuner (its rings) starts off whatever bfvr.ini saved");
+		expect(!settings::starts_off("grab_debug") && !settings::starts_off("zone_tunes"), "the tuned zones and the rings toggle keep their saved values");
 		expect(!settings::is_fixed("drive_controls") && !settings::is_fixed("cutscene_hands") && !settings::is_fixed("reload"),
 			"kept: driving (the owner drives with the stick), cutscene hands (R6), the reload switches");
 	}

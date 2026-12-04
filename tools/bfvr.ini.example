@@ -191,7 +191,7 @@ grab_debug = 0
 # revolver's frame) and the rings show; zone_right / zone_up / zone_forward move it in centimetres seen from behind the
 # gun, zone_size scales it. Another gun in the hand puts its own values on the sliders. zone_file = save writes every
 # gun to bfvr_zones.ini beside this file (load undoes unsaved changes, reset puts the zone back as built).
-# zone_tunes = 0 uses every gun as built, to compare.
+# zone_tunes = 0 uses every gun as built, to compare. zone_edit starts off at every game start, whatever is saved here.
 zone_edit = off
 zone_right = 0
 zone_up = 0
