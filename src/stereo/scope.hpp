@@ -41,6 +41,15 @@ namespace bfvr::stereo
 	// magnifier (it has its own open glass, never a virtual eyepiece). Any thread.
 	std::uint64_t optic_id_now();
 	bool optic_is_magnifier_now();
+	// O1/O2: the held optic's field stop (slope) and exit pupil (radius, metres) from its catalog record (weapon/optic_catalog).
+	float optic_field_now();
+	float optic_exit_pupil_now();
+	// O3 step: the held optic's eyepiece, metres ahead of the game's eye point on the line, and its radius; the catalog's
+	// when measured, else 14.8 cm and 2 cm (the AK-12 magnifier's housing, the virtual eyepiece's old disc).
+	void optic_eyepiece_now(float& distance, float& radius);
+	// Pipe "optic": the held optic's catalog record, the sighting eye in its frame and the optic model's reach, and the
+	// eye pass's glass counters.
+	std::string optic_report();
 
 	// Pipe "scope": the game FOVs, magnification, request and the eye pass's scope renders.
 	std::string scope_report();

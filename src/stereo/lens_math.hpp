@@ -93,4 +93,37 @@ namespace bfvr::stereo
 		unsigned bits{};
 	};
 	unsigned choose_glass(glass_choice& kept, const std::uint64_t* area, const std::uint64_t* on_line, int draws);
+
+	// O2 (2026-12-04): which lens draws are the glass, remembered per optic by the draws' identity (buffer, count, start,
+	// base) instead of by their size: a draw seen on the sight line in `confirm` eye renders in a row is the optic's glass
+	// from then on, wherever the eye is (approaching from the side, where no draw is on the line yet, the glass then shows
+	// its dark, fading picture instead of the game's lens at 1x until the line is met). Kept for the last few optics.
+	struct glass_key
+	{
+		std::uint64_t buffer{};
+		unsigned count{};
+		unsigned start{};
+		int base{};
+	};
+	bool same_draw(const glass_key& a, const glass_key& b);
+	constexpr int glass_memory_optics = 4;
+	struct glass_memory
+	{
+		struct entry
+		{
+			std::uint64_t optic{};
+			glass_key keys[glass_max_draws];
+			int count{};
+			glass_key pending[glass_max_draws]; // on the line now, not yet confirmed
+			int pending_count{};
+			int run{};
+		} optics[glass_memory_optics];
+		int next{};
+	};
+	// `on_line_bits`: the draws on the line in this render (bit k = draw k, keys[k] its identity). Returns those and every
+	// draw of this render remembered as the optic's glass. optic 0: none held, nothing remembered. learn false: only look up
+	// (the eye beside the sight, never on its line, must not reset the sighting eye's run).
+	unsigned remember_glass(glass_memory& memory, std::uint64_t optic, const glass_key* keys, int draws, unsigned on_line_bits, bool learn = true, int confirm = 5);
+	// The bits of draws on the line now (choose_glass's first case, without its keeping).
+	unsigned glass_on_line_bits(const std::uint64_t* area, const std::uint64_t* on_line, int draws);
 }

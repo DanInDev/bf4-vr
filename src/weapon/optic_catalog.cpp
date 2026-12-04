@@ -1,0 +1,143 @@
+#include "weapon/optic_catalog.hpp"
+
+#include <cctype>
+#include <cstring>
+
+namespace bfvr::weapon
+{
+	namespace
+	{
+		using k = optic_kind;
+		constexpr known open = known::open, assumed = known::assumed, measured = known::measured;
+
+		// Exit pupils are the class of the real optic (objective diameter / power, halved), never measured in the game: a
+		// 3-4x combat optic ~8 mm across, a 3x magnifier ~7 mm, a 6-8x rifle scope ~5 mm, a 14x ~3 mm. Reflex sights have
+		// no exit pupil (any eye behind the window sees the dot): 3 cm stands for "the window".
+		// clang-format off
+		constexpr optic_record catalog[] = {
+			{ "magnifier", "Magnifier", k::magnifier, 1.73f, measured, 1.73f, false, 0.38f, 0.0035f, 0.148f, 0.0145f, measured,
+				"its own lens draws, 3 on the line (CZ-805 + EOTech, Shanghai); none found in the Prologue (AUG, 2026-12-04)", measured,
+				"power: CZ-805 and AUG, Shanghai 2026-11-19 (#138); eyepiece: AK-12 housing in ADS, 14.8 cm ahead, rear opening 1.45 cm (2026-11-04)" },
+			{ "pkas", "PK-AS", k::reflex, 1.0f, measured, 1.0f, false, 0.38f, 0.03f, 0, 0, open,
+				"a 6-index reticle quad among its blended draws", measured, "CZ-805, Shanghai 2026-11-19 (#137, #138); black at the hip" },
+			{ "eotech", "EOTech", k::reflex, 1.0f, measured, 1.0f, true, 0.38f, 0.03f, 0, 0, open,
+				"150 @5991, 18 @6471 blended", measured, "CZ-805 and SCAR-H, Shanghai and Baku (#137, #138)" },
+			{ "holo", "Holo", k::reflex, 1.0f, assumed, 0, true, 0.38f, 0.03f, 0, 0, open, "", open, "" },
+			{ "kobra", "Kobra", k::reflex, 1.0f, assumed, 0, false, 0.38f, 0.03f, 0, 0, open, "", open, "name in Shanghai's unlocks (#165)" },
+			{ "rx01", "RX01", k::reflex, 1.0f, assumed, 0, false, 0.38f, 0.03f, 0, 0, open, "", open, "BF4's Reflex (RDS): the crate UMP-45's (2026-11-21)" },
+			{ "rds", "RDS", k::reflex, 1.0f, assumed, 0, false, 0.38f, 0.03f, 0, 0, open, "", open, "" },
+			{ "reflex", "Reflex", k::reflex, 1.0f, assumed, 0, false, 0.38f, 0.03f, 0, 0, open, "", open, "" },
+			{ "coyote", "Coyotee", k::reflex, 1.0f, assumed, 0, false, 0.38f, 0.03f, 0, 0, open, "", open, "BF4 spells it Coyotee (#165)" },
+			{ "hd33", "HD-33", k::reflex, 1.0f, assumed, 0, false, 0.38f, 0.03f, 0, 0, open, "", open, "" },
+			{ "mini", "Mini", k::reflex, 1.0f, assumed, 0, false, 0.38f, 0.03f, 0, 0, open, "", open, "" },
+			{ "trubrite", "TruBrite", k::reflex, 1.0f, assumed, 0, false, 0.38f, 0.03f, 0, 0, open, "", open, "the Armory's lists (2026-11-25)" },
+			{ "acog", "ACOG", k::magnified, 4.0f, assumed, 2.74f, false, 0.38f, 0.004f, 0, 0, open,
+				"a 30-index glass disc, lit and additive, 2-3 draws on the line", measured,
+				"power: CZ-805 and AUG, Shanghai 2026-11-19 (#138); glass: CZ-805 (#137, #139); reticle: bars and chevron (2026-11-24)" },
+			{ "pso", "PSO-1", k::magnified, 4.0f, assumed, 0, false, 0.38f, 0.003f, 0, 0, open, "", open,
+				"reticle: rangefinder and chevron (SV-98, Shanghai 2026-11-24)" },
+			{ "pka", "PKA", k::magnified, 3.4f, assumed, 0, false, 0.38f, 0.004f, 0, 0, open, "28 pixels on the line (Type 88)", measured,
+				"Type 88, Shanghai 2026-11-25 and Prologue 2026-12-04 (the stray tests)" },
+			{ "prisma", "CP1_Prismatic", k::magnified, 3.4f, assumed, 0, false, 0.38f, 0.004f, 0, 0, open, "", open, "" },
+			{ "m145", "M145", k::magnified, 3.4f, assumed, 0, false, 0.38f, 0.004f, 0, 0, open, "", open, "" },
+			{ "jgm4", "JGM-4", k::magnified, 4.0f, assumed, 0, false, 0.38f, 0.004f, 0, 0, open, "", open, "" },
+			{ "compact4x", "Compact4X", k::magnified, 4.0f, assumed, 0, false, 0.38f, 0.004f, 0, 0, open, "", open, "#165: both spellings" },
+			{ "pks", "PKS-07", k::magnified, 7.0f, assumed, 0, false, 0.38f, 0.0021f, 0, 0, open, "", open,
+				"SV-98, Shanghai 2026-11-25 (#165): chevrons and scale in the eyepiece" },
+			{ "cl6x", "CL6X", k::magnified, 6.0f, assumed, 4.08f, false, 0.38f, 0.0025f, 0, 0, open, "", open, "power: SRS, Shanghai 2026-11-19 (#138)" },
+			{ "visionking", "VisionKing", k::magnified, 8.0f, assumed, 0, false, 0.38f, 0.0025f, 0, 0, open, "", open, "" },
+			{ "variablezoom", "VariableZoom", k::magnified, 8.0f, assumed, 0, false, 0.38f, 0.0025f, 0, 0, open, "", open, "O6: more than one power" },
+			{ "hunter", "Hunter", k::magnified, 6.0f, assumed, 0, false, 0.38f, 0.0025f, 0, 0, open, "", open, "" },
+			{ "ballistic", "Ballistic_Scope", k::magnified, 14.0f, assumed, 0, false, 0.38f, 0.0015f, 0, 0, open, "", open,
+				"reticle: fine crosshair (SRS, Shanghai 2026-11-24)" },
+			{ "scope", "Rifle_Scope", k::magnified, 6.0f, assumed, 5.45f, false, 0.38f, 0.0025f, 0, 0, open,
+				"hip model: closed eyepiece, 3 lens draws ahead of it, none on the line (virtual eyepiece)", measured,
+				"SRS, Shanghai 2026-11-19 (#138, #139); reticle: mil-dot crosshair (2026-11-24)" },
+			// Not handled as optics yet (O6, #166): counted as iron sights, so the game aims and draws its own effect.
+			{ "irnv", "IRNV", k::none, 1.0f, measured, 1.0f, false, 0.38f, 0.004f, 0, 0, open, "a 6-index additive quad", measured,
+				"CZ-805, Shanghai (#137, #165): the game's aim turns the whole view green" },
+			{ "atnthor", "ATN_Thor", k::none, 1.0f, assumed, 0, false, 0.38f, 0.004f, 0, 0, open, "", open, "thermal; also spelled ATN-Thor (#165)" },
+		};
+		// clang-format on
+
+		void part_of(const char* from, char (&out)[32])
+		{
+			std::size_t n = 0;
+			for (const char* c = from; *c && *c != '_' && n + 1 < sizeof(out); ++c)
+			{
+				if (std::isalnum(static_cast<unsigned char>(*c)))
+				{
+					out[n++] = static_cast<char>(std::tolower(static_cast<unsigned char>(*c)));
+				}
+			}
+			out[n] = 0;
+		}
+
+		const optic_record* match(const char* part)
+		{
+			for (const optic_record& r : catalog)
+			{
+				if (std::strncmp(part, r.key, std::strlen(r.key)) == 0)
+				{
+					return &r;
+				}
+			}
+			return nullptr;
+		}
+	}
+
+	const optic_record* optic_catalog(std::size_t& count)
+	{
+		count = sizeof(catalog) / sizeof(catalog[0]);
+		return catalog;
+	}
+
+	const optic_record* find_optic(const char* unlock_name)
+	{
+		if (!unlock_name || !unlock_name[0])
+		{
+			return nullptr;
+		}
+		// The part after the last underscore; for "..._Ballistic_Scope" / "..._Rifle_Scope" the part before it names the
+		// scope ("ballistic"), the generic "scope" row the fallback. "ATN_Thor": the two parts together.
+		const char* last = std::strrchr(unlock_name, '_');
+		char suffix[32]{};
+		part_of(last ? last + 1 : unlock_name, suffix);
+		const optic_record* found = nullptr;
+		if (last && last != unlock_name)
+		{
+			const char* before = last - 1;
+			while (before > unlock_name && *(before - 1) != '_')
+			{
+				--before;
+			}
+			char previous[32]{};
+			part_of(before, previous);
+			if (before != unlock_name && std::strcmp(suffix, "scope") == 0)
+			{
+				found = match(previous);
+			}
+			if (!found && before != unlock_name && std::strcmp(previous, "atn") == 0 && std::strcmp(suffix, "thor") == 0)
+			{
+				found = optic_by_key("atnthor");
+			}
+		}
+		return found ? found : match(suffix);
+	}
+
+	const optic_record* optic_by_key(const char* key)
+	{
+		if (!key)
+		{
+			return nullptr;
+		}
+		for (const optic_record& r : catalog)
+		{
+			if (std::strcmp(r.key, key) == 0)
+			{
+				return &r;
+			}
+		}
+		return nullptr;
+	}
+}

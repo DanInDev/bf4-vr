@@ -169,6 +169,7 @@ add_library(bfvr_runtime STATIC
 	src/stereo/scope_compose.cpp
 	src/stereo/scope_math.cpp
 	src/stereo/lens_math.cpp
+	src/stereo/optic_model.cpp
 	src/stereo/scope_scissor.cpp
 	src/stereo/scripted_view.cpp
 	src/stereo/steady_camera.cpp
@@ -238,6 +239,7 @@ add_library(bfvr_runtime STATIC
 	src/weapon/zoom_mesh.cpp
 	src/weapon/zoom_mesh_math.cpp
 	src/weapon/sight_state.cpp
+	src/weapon/optic_catalog.cpp
 	src/weapon/optics.cpp
 	src/weapon/foregrip.cpp
 	src/weapon/weapon_swap.cpp
@@ -321,7 +323,7 @@ if(BFVR_BUILD_TESTS)
 	target_link_libraries(bfvr_gun_traits_test PRIVATE bfvr_common)
 	add_executable(bfvr_pin_sound_test tests/pin_sound_test.cpp src/weapon/pin_sound.cpp)
 	target_link_libraries(bfvr_pin_sound_test PRIVATE bfvr_common)
-	add_executable(bfvr_armory_test tests/armory_test.cpp src/weapon/armory.cpp src/weapon/optics.cpp)
+	add_executable(bfvr_armory_test tests/armory_test.cpp src/weapon/armory.cpp src/weapon/optics.cpp src/weapon/optic_catalog.cpp)
 	target_link_libraries(bfvr_armory_test PRIVATE bfvr_common)
 	add_executable(bfvr_crate_guns_test tests/crate_guns_test.cpp)
 	target_link_libraries(bfvr_crate_guns_test PRIVATE bfvr_common)
@@ -370,8 +372,12 @@ if(BFVR_BUILD_TESTS)
 	target_link_libraries(bfvr_server_soldier_test PRIVATE bfvr_common)
 	add_executable(bfvr_weapon_pickup_test tests/weapon_pickup_test.cpp src/weapon/weapon_pickup_math.cpp)
 	target_link_libraries(bfvr_weapon_pickup_test PRIVATE bfvr_common)
-	add_executable(bfvr_optics_test tests/optics_test.cpp src/weapon/optics.cpp)
+	add_executable(bfvr_optics_test tests/optics_test.cpp src/weapon/optics.cpp src/weapon/optic_catalog.cpp)
 	target_link_libraries(bfvr_optics_test PRIVATE bfvr_common)
+	add_executable(bfvr_optic_catalog_test tests/optic_catalog_test.cpp src/weapon/optic_catalog.cpp)
+	target_link_libraries(bfvr_optic_catalog_test PRIVATE bfvr_common)
+	add_executable(bfvr_optic_model_test tests/optic_model_test.cpp src/stereo/optic_model.cpp)
+	target_link_libraries(bfvr_optic_model_test PRIVATE bfvr_common)
 	add_executable(bfvr_foregrip_test tests/foregrip_test.cpp src/weapon/foregrip.cpp)
 	target_link_libraries(bfvr_foregrip_test PRIVATE bfvr_common)
 
@@ -464,6 +470,8 @@ if(BFVR_BUILD_TESTS)
 	add_test(NAME arm_ik COMMAND bfvr_arm_ik_test)
 	add_test(NAME eye_math COMMAND bfvr_eye_math_test)
 	add_test(NAME scope COMMAND bfvr_scope_test)
+	add_test(NAME optic_catalog COMMAND bfvr_optic_catalog_test)
+	add_test(NAME optic_model COMMAND bfvr_optic_model_test)
 	add_test(NAME foveation COMMAND bfvr_foveation_test)
 	add_test(NAME palette_copy COMMAND bfvr_palette_copy_test)
 	add_test(NAME settings COMMAND bfvr_settings_test)

@@ -604,6 +604,7 @@ namespace bfvr::control
 			if (command == "streamshot") return take_screenshot(argument, false, true, 3);
 			if (command == "stream") return stereo::stream_view_command(argument);
 			if (command == "scope") return stereo::scope_report() + "\n" + stereo::lens_report();
+			if (command == "optic") return stereo::optic_report();
 			if (command == "lensfix")
 			{
 				float dx1 = 0.0f, dx2 = 0.0f;
@@ -1147,7 +1148,7 @@ namespace bfvr::control
 			std::snprintf(header, sizeof(header), "mark %d at %02u:%02u:%02u.%03u: ", number, time.wHour, time.wMinute, time.wSecond, time.wMilliseconds);
 			std::string text = header + note + "\n";
 			// holster: free hands (dropped, in the off hand), which keep the trigger from the game (#148).
-			static constexpr const char* reports[] = { "status", "holster", "twohand", "gunscale", "arms", "scope", "grenade", "fingers", "reload", "extramesh", "cutscene",
+			static constexpr const char* reports[] = { "status", "holster", "twohand", "gunscale", "arms", "scope", "optic", "grenade", "fingers", "reload", "extramesh", "cutscene",
 				"stance", "haptics", "hudwidgets", "setting list" };
 			for (const char* report : reports)
 			{

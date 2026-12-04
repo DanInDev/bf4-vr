@@ -1,0 +1,49 @@
+#pragma once
+
+#include <cstddef>
+
+#include "weapon/optics.hpp"
+
+// O1 (docs/tasks/optics-architecture.md, docs/optics.md): one record per optic, not per gun. Every sight the mod knows
+// is a row here with what is measured about it and what is still assumed or open, so a gun with a known optic (the
+// multiplayer case: many guns, the same optics) needs no optic work of its own. Engine-free;
+// tests/optic_catalog_test.cpp. weapon/optics classifies unlock names through it.
+namespace bfvr::weapon
+{
+	// How a field came to be: the census status of docs/optics.md.
+	enum class known : int
+	{
+		open = 0,     // not measured, no stand-in either
+		assumed = 1,  // a stand-in: the nominal value of its name or a value typical of its class of real optic
+		measured = 2, // measured in the game (the evidence names where)
+	};
+
+	struct optic_record
+	{
+		const char* key{};        // the unlock name's optic part, lowercase letters and digits ("pkas" for PK-AS), a prefix
+		const char* name{};       // as the game's unlock names spell it
+		optic_kind kind{ optic_kind::none };
+		float power{ 1.0f };      // nominal; the game's zoom data wins once read (#138)
+		known power_known{ known::assumed };
+		float sp_power{};         // the campaign's zoom data measured (#138); 0 = not yet
+		bool clear_at_hip{};      // see-through without the game's aim (a holo); unknown counts as not
+		// The eyepiece, in the optic's frame (stereo/optic_model): its origin is the game's eye point on the sight line, where
+		// the game's own aim puts the eye and so where the optic's exit pupil sits.
+		float field{ 0.38f };     // apparent half field, as a slope (the field stop; Great Destroyer's 0.38)
+		float exit_pupil{};       // radius, metres, of the real optic's class (objective / power); the VR eye box is its floor
+		float eyepiece{};         // metres ahead of the eye point: the eyepiece glass (0 = open)
+		float eyepiece_radius{};  // metres (0 = open)
+		known eyepiece_known{ known::open };
+		const char* glass{ "" };  // how the eye render shows its glass: the game's lens draws found on the line
+		known glass_known{ known::open };
+		const char* evidence{ "" };
+	};
+
+	// Every record, in match order (reflex names before the magnified names they start with: "pkas" before "pka").
+	const optic_record* optic_catalog(std::size_t& count);
+	// The record of an unlock name ("U_AK12_PK-AS", "U_CS-LR4_Ballistic_Scope"); null for a part that is no optic (a grip, a
+	// barrel, a camo). The part after the gun's name decides; for "..._<name>_Scope" the part before "Scope" first.
+	const optic_record* find_optic(const char* unlock_name);
+	// The record by its key ("magnifier"), exact.
+	const optic_record* optic_by_key(const char* key);
+}

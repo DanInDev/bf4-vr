@@ -219,6 +219,43 @@ int main()
 		expect(near(glass_field_stop(0.025f, 0.03f), 0.38f) && glass_field_stop(0.02f, 0.005f) == 0.0f, "the box follows the setting");
 	}
 	{
+		// O2: the glass remembered by the draws' identity once seen on the line five renders in a row.
+		glass_memory memory;
+		const glass_key magnifier[3]{ { 0x1000, 48, 0, 0 }, { 0x1000, 30, 6321, 0 }, { 0x2000, 6, 0, 0 } };
+		expect(remember_glass(memory, 7, magnifier, 3, 0u) == 0u, "never on the line: no glass");
+		for (int i = 0; i < 4; ++i)
+		{
+			expect(remember_glass(memory, 7, magnifier, 3, 3u) == 3u, "on the line: those draws");
+		}
+		expect(remember_glass(memory, 7, magnifier, 3, 0u) == 0u, "four renders were not enough to remember");
+		for (int i = 0; i < 5; ++i)
+		{
+			remember_glass(memory, 7, magnifier, 3, 3u);
+		}
+		expect(remember_glass(memory, 7, magnifier, 3, 0u) == 3u, "after five: the glass off the line too");
+		// The draws come in another order in a later render (or another draw joins): found by identity, not by place.
+		const glass_key reordered[4]{ { 0x3000, 6, 0, 0 }, { 0x1000, 30, 6321, 0 }, { 0x1000, 48, 0, 0 }, { 0x2000, 6, 0, 0 } };
+		expect(remember_glass(memory, 7, reordered, 4, 0u) == 6u, "reordered: still the two remembered draws");
+		// A draw that crosses the line for a moment (the SRS's, #145) is not remembered.
+		const glass_key srs[2]{ { 0x4000, 24, 552, 0 }, { 0x4000, 6, 576, 0 } };
+		remember_glass(memory, 9, srs, 2, 1u);
+		remember_glass(memory, 9, srs, 2, 0u);
+		expect(remember_glass(memory, 9, srs, 2, 0u) == 0u, "a moment on the line is no glass");
+		// Another optic leaves the first one's memory alone; no optic remembers nothing.
+		expect(remember_glass(memory, 7, magnifier, 3, 0u) == 3u, "back to the first optic: remembered");
+		expect(remember_glass(memory, 0, magnifier, 3, 0u) == 0u && remember_glass(memory, 0, magnifier, 3, 2u) == 2u, "no optic: only what is on the line");
+		// The eye beside the sight (learn false) neither learns nor breaks the sighting eye's run.
+		glass_memory pair;
+		for (int i = 0; i < 5; ++i)
+		{
+			remember_glass(pair, 11, magnifier, 3, 1u);
+			remember_glass(pair, 11, magnifier, 3, 0u, false);
+		}
+		expect(remember_glass(pair, 11, magnifier, 3, 0u, false) == 1u, "the sighting eye learned; the other eye finds it");
+		const std::uint64_t areas[3]{ 100, 0, 50 }, lines[3]{ 3, 3, 0 };
+		expect(glass_on_line_bits(areas, lines, 3) == 1u, "on the line needs pixels and the line");
+	}
+	{
 		// Which lens draws are the glass (live counts: ACOG two draws 5.8k / 5.7k pixels, 29 at the line's point).
 		glass_choice kept;
 		const std::uint64_t acog_area[2]{ 5800, 5700 }, acog_line[2]{ 29, 29 };

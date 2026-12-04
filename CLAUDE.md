@@ -258,5 +258,8 @@ branch; green branches are collected on `night/<date>`; three failed attempts pa
   hand counts as on the handguard (> 3 cm ahead along the barrel) and the zone is skipped (`zone=handle`/`none`).
   A teleported fakehand right after a magazine grab can seat it again: pull in 2 cm steps.
   Esc right after `dev-run -Resume` returns skips the Shanghai briefing (ready in 20 s instead of 2-3 min).
+- 2026-12-04 (O2): the mod's HLSL compiles at run time, so the gate never sees a shader error: `pass` as a variable name
+  broke `ps_glass` and nothing composed for three runs that looked like a geometry bug. After a shader edit check
+  `bfvr.log` for "shader failed"; pipe `optic` `exit=` names `draw_lens_picture`'s last early return.
 - Repo Python tools run as `python -E -P tools\<tool>.py`; disassembly of the in-memory image:
   `python -E tools\disasm.py <dump.exe> <address> --full` (the dump stays outside git).

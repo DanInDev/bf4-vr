@@ -36,6 +36,7 @@
 #include "stereo/scope_scissor.hpp"
 #include "stereo/foveation.hpp"
 #include "stereo/lens_math.hpp"
+#include "stereo/optic_model.hpp"
 
 using Microsoft::WRL::ComPtr;
 
@@ -1225,17 +1226,23 @@ namespace bfvr::stereo
 		std::uint64_t glass_area[2][glass_max_quads]{};
 		std::uint64_t glass_on_line[2][glass_max_quads]{};
 		glass_choice glass_kept[2];
+		glass_key glass_keys[2][glass_max_quads]{}; // O2: each lens draw's identity in the eye render, by its mask bit
+		glass_memory glass_remembered;              // render thread: the optics' glass draws by identity (remember_glass)
+		std::atomic<unsigned> glass_remembered_seen{};
 		std::uint64_t open_glass_optic{}; // render thread, #145: the optic last seen with its own glass on the line
 		int glass_on_line_run{};          // render thread: the sighting eye's renders in a row with its glass on the line
 		std::atomic<std::uint64_t> open_glass_seen{}; // the report's copy
 		std::atomic<float> glass_field_seen{};
+		std::atomic<float> glass_place_seen[3]{}; // O2: the eye in the optic's frame at the last composed glass
+		std::atomic<float> glass_reach_seen{};
+		std::atomic<int> glass_exit_seen{}; // research: the source line of draw_lens_picture's last early return
+		std::atomic<std::uint64_t> glass_dark{}; // glass composed dark, with no picture ready
 		std::atomic<float> scope_eye_box_m{ glass_eye_box }; // setting scope_eye_box (#139, owner 2026-11-24)
 		std::atomic<std::uint64_t> glass_fallbacks{};
 		std::atomic<ULONGLONG> glass_shown_at{};
 		std::atomic<int> glass_pick_seen{ -1 };
 		std::atomic<std::uint64_t> glass_area_seen[glass_max_quads]{};
 		constexpr float glass_min_power = 1.25f;
-		constexpr float virtual_eyepiece_radius = 0.02f; // metres: a closed-eyepiece scope gets this disc on its line
 		// Owner 2026-11-24: the optic's own reticle in its glass. Each reticle quad of a magnifying optic drawn in an eye
 		// render (the ACOG: its lines, then its chevron; a scope: one art) is kept with its texture and placement; the glass
 		// samples them by the slope off the sight line, magnified with the world, in the art's own colours. Render thread.
@@ -1482,7 +1489,18 @@ cbuffer corners : register(b0)
 	float4 arts[3]; // the optic's own reticle arts: their point on the line (uv), height span (slope), aspect
 	float4 art_count;  // x: arts; yzw: the picture's right (#158)
 	float4 picture_up; // xyz: the picture's up, in this eye's view space
+	// O2 (stereo/optic_model, same numbers): the eye in the optic's frame, off the line along the gun's right and up (xy),
+	// back from the eye point (z), the exit pupil's radius (w); its soft edge (x) and the field stop as a slope (y).
+	float4 model;
+	float4 model_edge;
+	float4 eyepiece; // the virtual eyepiece: its centre in this eye's view (xyz), radius (w), metres; square to the line
 };
+// optic_model::light: light through the exit pupil and the field stop along the ray at this slope off the line.
+float optic_light(float2 slope)
+{
+	float through = 1.0 - smoothstep(model.w - model_edge.x, model.w + model_edge.x, length(model.xy + slope * model.z));
+	return through * (1.0 - smoothstep(0.85 * model_edge.y, model_edge.y, length(slope)));
+}
 Texture2D picture : register(t0);
 Texture2D mask : register(t1);
 Texture2D art0 : register(t2);
@@ -1539,21 +1557,24 @@ float4 ps_glass(v2p i) : SV_Target
 			discard;
 		return float4(quads & 1, (quads >> 1) & 1, (quads >> 2) & 1, 1.0) * 0.6;
 	}
-	// glass.y >= 0: the lens draws (bits) that are the glass; -1: a virtual eyepiece, a disc colour.w (slope) round the
+	// glass.y >= 0: the lens draws (bits) that are the glass; -1: a virtual eyepiece, the disc `eyepiece` square to the
 	// sight line, for an optic whose own glass is closed (the SRS's hip model).
 	bool virtual_eyepiece = glass.y < -0.5;
 	if (!virtual_eyepiece && (quads & (uint)glass.y) == 0)
 		discard;
 	float3 ray = float3(ndc.x / proj.x, ndc.y / proj.y, -1.0);
 	float ahead = dot(ray, along.xyz);
-	if (virtual_eyepiece && (ahead <= 0.0 || length(float2(dot(ray, right.xyz), dot(ray, up.xyz)) / ahead) > colour.w))
+	if (virtual_eyepiece && (ahead <= 0.0 || length(ray * (dot(eyepiece.xyz, along.xyz) / ahead) - eyepiece.xyz) > eyepiece.w))
 		discard;
 	float3 seen = float3(0.0, 0.0, 0.0);
+	// O2: a glass with no light through it (or no picture yet) is dark; a virtual eyepiece is no real glass, so where no
+	// light comes through it shows what is behind it (alpha = light).
 	if (ahead > 0.0 && glass.z < 0.5)
 	{
 		float2 slope = float2(dot(ray, right.xyz), dot(ray, up.xyz)) / ahead;
+		float lit = optic_light(slope);
 		if (virtual_eyepiece && art_count.x < 0.5 && length(slope) < 0.0035) // an aim point when no reticle art was seen
-			return float4(colour.rgb, 1.0);
+			return float4(colour.rgb * lit, lit);
 		// The world at slope / power off the line (right.w: the power), found in the picture, which is rendered along
 		// the scope camera, the gun's line (#158: its axes in this eye's view; glass.x: uv per world tangent).
 		float3 way = along.xyz + (right.xyz * slope.x + up.xyz * slope.y) / right.w;
@@ -1566,20 +1587,23 @@ float4 ps_glass(v2p i) : SV_Target
 			if (length(uv - 0.5) <= 0.5)
 				seen = picture.SampleLevel(linear_clamp, uv, 0).rgb;
 		}
-		float field = 1.0 - smoothstep(along.w * 0.8, along.w, length(slope)); // field stop
+		float alpha = virtual_eyepiece ? lit : 1.0;
 		if (art_count.x > 0.5)
 		{
-			// The optic's own reticle (the focal plane: magnified with the world, dark with it past the field stop).
+			// The optic's own reticle (the focal plane: magnified with the world, dark with it where no light comes through).
 			seen = over_art(seen, art_mark(art0, arts[0], slope));
 			if (art_count.x > 1.5)
 				seen = over_art(seen, art_mark(art1, arts[1], slope));
 			if (art_count.x > 2.5)
 				seen = over_art(seen, art_mark(art2, arts[2], slope));
-			return float4(seen * field, 1.0);
+			return float4(seen * lit, alpha);
 		}
-		seen *= field;
+		seen *= lit;
+		return float4(seen * (1.0 - m.a) + colour.rgb * m.a * lit, alpha);
 	}
-	return float4(seen * (1.0 - m.a) + colour.rgb * m.a, 1.0);
+	if (virtual_eyepiece)
+		discard;
+	return float4(seen, 1.0);
 }
 )";
 		struct lens_resources
@@ -1625,7 +1649,7 @@ float4 ps_glass(v2p i) : SV_Target
 				return false;
 			}
 			D3D11_BUFFER_DESC buffer{};
-			buffer.ByteWidth = 16 * 16; // VSSetConstantBuffers1 binds whole multiples of 16 constants
+			buffer.ByteWidth = 16 * 32; // VSSetConstantBuffers1 binds whole multiples of 16 constants; ps_glass reads 32
 			buffer.Usage = D3D11_USAGE_DEFAULT;
 			buffer.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
 			D3D11_SAMPLER_DESC sampler{};
@@ -1689,7 +1713,14 @@ float4 ps_glass(v2p i) : SV_Target
 			glass_quads = 0;
 			const int ring = which == 1 ? 1 : 0;
 			const std::uint64_t* area = glass_area[ring];
-			const unsigned bits = choose_glass(glass_kept[ring], area, glass_on_line[ring], quads);
+			// The on-line queries are read back two eye renders late, so they are keyed by this render's draws as well (the same
+			// draws come in the same order while the optic is held).
+			const unsigned kept_bits = choose_glass(glass_kept[ring], area, glass_on_line[ring], quads);
+			const scope_image planned = latest_scope_image();
+			const bool learn = planned.texture && planned.eye == ring && GetTickCount64() - planned.at <= 200;
+			const unsigned remembered = remember_glass(glass_remembered, optic_id_now(), glass_keys[ring], quads, glass_on_line_bits(area, glass_on_line[ring], quads), learn);
+			glass_remembered_seen = remembered;
+			const unsigned bits = kept_bits | remembered;
 			const int pick = bits ? glass_kept[ring].smallest : -1;
 			glass_pick_seen = pick;
 			const bool masked = quads > 0 && (bits != 0 || glass_debug.load(std::memory_order_relaxed) == 1); // debug: every lens draw
@@ -1708,22 +1739,29 @@ float4 ps_glass(v2p i) : SV_Target
 			} clear_after{ c, quads > 0 };
 			if (!c || !original_draw || projection_sx <= 0.0f || projection_sy <= 0.0f)
 			{
+				glass_exit_seen = 1741;
 				return false;
 			}
 			const scope_image lens_image = latest_scope_image();
-			if (!lens_image.texture || GetTickCount64() - lens_image.at > 200)
-			{
-				return false;
-			}
+			// O2: the glass is marked whether or not a picture is ready (the picture is only rendered while light could
+			// come through to the eye): without one it shows dark, as a real optic does from too far or beside it, instead
+			// of the game's lens (the world at 1x through the tube) until the picture switched on.
+			const bool fresh = lens_image.texture && GetTickCount64() - lens_image.at <= 200;
 			// With the glass on, a magnified optic shows the picture only through the glass: its lens draws on the sight
 			// line, else (its own glass closed, the SRS's hip model) a virtual eyepiece on the line; only to the eye behind
 			// the sight (a real scope shows nothing to the eye beside it). Never the flat picture then.
-			const bool glass_mode = scope_glass_on.load(std::memory_order_relaxed) && lens_image.magnification >= glass_min_power;
+			const bool glass_mode = scope_glass_on.load(std::memory_order_relaxed) && (fresh ? lens_image.magnification : optic_power_now()) >= glass_min_power;
+			if (!fresh && !(glass_mode && masked))
+			{
+				glass_exit_seen = 1754;
+				return false;
+			}
 			// #145 (headset 2026-11-24): the virtual eyepiece is only for an optic whose own glass is closed. A flip magnifier,
 			// or an optic whose glass has been on the line since it was raised, has its own glass: with the eye a little off
 			// the line it showed a second, flat disc 15 cm ahead of the eye in front of the real optic.
 			const std::uint64_t optic = optic_id_now();
-			if (lens_image.eye == which)
+			const bool sighting = fresh && lens_image.eye == which;
+			if (sighting)
 			{
 				// Fifteen eye renders in a row with a lens draw on the line: a lens draw crossing it for a moment as the gun
 				// moves (the SRS's) is no open glass.
@@ -1734,8 +1772,10 @@ float4 ps_glass(v2p i) : SV_Target
 					open_glass_seen = optic;
 				}
 			}
-			const bool closed_eyepiece = optic != 0 && optic != open_glass_optic && !optic_is_magnifier_now();
-			const bool virtual_eyepiece = glass_mode && !masked && lens_image.eye == which && closed_eyepiece;
+			// O2: a magnifier too (its glass not found in the Prologue, 2026-12-04): the disc sits at its catalog eyepiece and is
+			// see-through where no light comes through, so it no longer stands in front of the real optic (#145).
+			const bool closed_eyepiece = optic != 0 && optic != open_glass_optic;
+			const bool virtual_eyepiece = glass_mode && !masked && sighting && closed_eyepiece;
 			const bool glass = (glass_mode && masked) || virtual_eyepiece || (masked && glass_debug.load(std::memory_order_relaxed) == 1);
 			if (virtual_eyepiece)
 			{
@@ -1744,6 +1784,7 @@ float4 ps_glass(v2p i) : SV_Target
 			if (!glass && (glass_mode || !scope_in_frame_on.load(std::memory_order_relaxed)))
 			{
 				++lens_skipped;
+				glass_exit_seen = 1782;
 				return false;
 			}
 			pose eye;
@@ -1751,6 +1792,7 @@ float4 ps_glass(v2p i) : SV_Target
 				const std::lock_guard guard(lens_eye_lock);
 				if (!lens_eye_valid)
 				{
+					glass_exit_seen = 1789;
 					return false;
 				}
 				eye = lens_eye;
@@ -1775,7 +1817,7 @@ float4 ps_glass(v2p i) : SV_Target
 				lens_debug_centre[which][3] = centre[2] < -0.01f ? projection_sx * centre[0] / -centre[2] : 0.0f;
 				std::memcpy(lens_debug_quad, lens_image.quad.position, sizeof(lens_debug_quad));
 			}
-			float clip[16][4]{}; // the 4 corners, padded to the 16 constants a binding takes
+			float clip[32][4]{}; // the 4 corners, padded to the 16 constants a binding takes; ps_glass reads all 32
 			for (int k = 0; k < 4; ++k)
 			{
 				float corner[3]{}, v[3]{};
@@ -1788,6 +1830,7 @@ float4 ps_glass(v2p i) : SV_Target
 				if (v[2] > -0.01f && !glass) // the glass reads the picture by angle, not through this quad
 				{
 					++lens_skipped;
+					glass_exit_seen = 1826;
 					return false;
 				}
 				clip[k][0] = projection_sx * v[0];
@@ -1797,15 +1840,17 @@ float4 ps_glass(v2p i) : SV_Target
 			}
 			if (!lens_pipeline(c))
 			{
+				glass_exit_seen = 1835;
 				return false;
 			}
-			if (lens.texture != lens_image.texture)
+			if (fresh && lens.texture != lens_image.texture)
 			{
 				lens.view.Reset();
 				lens.texture = lens_image.texture;
 				if (FAILED(lens.device->CreateShaderResourceView(lens_image.texture, nullptr, &lens.view)))
 				{
 					lens.texture = nullptr;
+					glass_exit_seen = 1844;
 					return false;
 				}
 			}
@@ -1813,6 +1858,7 @@ float4 ps_glass(v2p i) : SV_Target
 			ID3D11Resource* const target = back_buffer.load();
 			if (!target)
 			{
+				glass_exit_seen = 1851;
 				return false;
 			}
 			if (lens.target != target)
@@ -1822,6 +1868,7 @@ float4 ps_glass(v2p i) : SV_Target
 				if (FAILED(lens.device->CreateRenderTargetView(target, nullptr, &lens.target_view)))
 				{
 					lens.target = nullptr;
+					glass_exit_seen = 1860;
 					return false;
 				}
 			}
@@ -1829,6 +1876,7 @@ float4 ps_glass(v2p i) : SV_Target
 			D3D11_TEXTURE2D_DESC target_desc{};
 			if (FAILED(target->QueryInterface(IID_PPV_ARGS(&target_texture))))
 			{
+				glass_exit_seen = 1867;
 				return false;
 			}
 			target_texture->GetDesc(&target_desc);
@@ -1843,11 +1891,13 @@ float4 ps_glass(v2p i) : SV_Target
 					std::memcpy(line_up, lens_up, sizeof(line_up));
 				}
 				// The picture: rendered along this eye's axis, its disc lens_tan wide (glass_picture_uv).
-				const float scale = lens_image.lens_tan > 1e-4f && lens_image.magnification >= 1.0f ? 0.5f / lens_image.lens_tan : 0.0f;
-				if (!lens_axes(along, line_up, r, u) || scale <= 0.0f)
+				const float scale = fresh && lens_image.lens_tan > 1e-4f && lens_image.magnification >= 1.0f ? 0.5f / lens_image.lens_tan : 0.0f;
+				if (!lens_axes(along, line_up, r, u) || (fresh && scale <= 0.0f))
 				{
+					glass_exit_seen = 1884;
 					return false;
 				}
+				if (fresh)
 				{
 					const float zero[2]{};
 					float line_uv[2]{};
@@ -1856,8 +1906,15 @@ float4 ps_glass(v2p i) : SV_Target
 					glass_line_uv[1] = line_uv[1];
 				}
 				glass_scale_seen = scale;
-				// The eye's distance off the sight line closes the field stop (a scope's eye box).
-				float eye_off = 0.0f;
+				// O2 (stereo/optic_model): this eye in the optic's frame, from the game's eye point on the sight line; the optic's
+				// field stop and exit pupil from its catalog record, the exit pupil no smaller than the VR eye box (setting
+				// scope_eye_box). The shader lights each glass pixel by optic_model::light.
+				optic_model::eye_place place{ 1.0f, 0.0f, 0.0f }; // without the gun's eye point: far off, dark
+				// O3 step: the virtual eyepiece is a disc square to the line at the optic's eyepiece (catalog: its distance ahead
+				// of the eye point and its radius), in this eye's view.
+				float eyepiece_distance = 0.0f, eyepiece_radius = 0.0f;
+				optic_eyepiece_now(eyepiece_distance, eyepiece_radius);
+				float eyepiece_centre[3]{ 0.0f, 0.0f, -1.0f };
 				{
 					const body::weapon_points points = body::latest_weapon_points();
 					if (points.has_sight)
@@ -1865,22 +1922,29 @@ float4 ps_glass(v2p i) : SV_Target
 						float p[3]{};
 						to_view(eye, points.sight_eye, p);
 						p[0] -= eye_shift;
-						const float a = p[0] * along[0] + p[1] * along[1] + p[2] * along[2];
-						const float d[3]{ p[0] - a * along[0], p[1] - a * along[1], p[2] - a * along[2] };
-						eye_off = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+						place = optic_model::place(p, r, u, along);
+						for (int i = 0; i < 3; ++i)
+						{
+							eyepiece_centre[i] = p[i] + along[i] * eyepiece_distance;
+						}
 					}
 				}
-				const float field = glass_field_stop(eye_off, scope_eye_box_m.load(std::memory_order_relaxed));
-				if (virtual_eyepiece && field <= 0.0f)
+				const optic_model::optic model{ fresh ? lens_image.magnification : optic_power_now(), optic_field_now(),
+					(std::max)(optic_exit_pupil_now(), scope_eye_box_m.load(std::memory_order_relaxed)) };
+				const float reach = optic_model::reach(model, place);
+				const float zero_slope[2]{};
+				const float field = optic_model::light(model, place, zero_slope); // the report's: light on the line
+				glass_place_seen[0] = place.right;
+				glass_place_seen[1] = place.up;
+				glass_place_seen[2] = place.behind;
+				glass_reach_seen = reach;
+				glass_field_seen = field;
+				if (virtual_eyepiece && reach <= 0.0f)
 				{
 					++lens_skipped; // the eye is not behind the closed scope's eyepiece: nothing to see through it
+					glass_exit_seen = 1922;
 					return false;
 				}
-				// The virtual eyepiece sits where the flat picture's lens would (14.8 cm ahead of the sight's eye point).
-				float quad_view[3]{};
-				to_view(eye, lens_image.quad.position, quad_view);
-				quad_view[0] -= eye_shift;
-				const float centre_distance = std::sqrt(quad_view[0] * quad_view[0] + quad_view[1] * quad_view[1] + quad_view[2] * quad_view[2]);
 				glass_field_seen = field;
 				const float width = static_cast<float>(target_desc.Width), height = static_cast<float>(target_desc.Height);
 				const int art_eye = which == 1 ? 1 : 0;
@@ -1893,11 +1957,11 @@ float4 ps_glass(v2p i) : SV_Target
 				const float glass_constants[12][4]{
 					{ 0.0f, 0.0f, width, height },
 					{ projection_sx, projection_sy, static_cast<float>(mask_desc.Width) / width, static_cast<float>(mask_desc.Height) / height },
-					{ r[0], r[1], r[2], lens_image.magnification },
+					{ r[0], r[1], r[2], model.power },
 					{ u[0], u[1], u[2], 0.0f },
-					{ along[0], along[1], along[2], field },
-					{ scale, virtual_eyepiece ? -1.0f : static_cast<float>(bits), lens_image.eye == which ? 0.0f : 1.0f, static_cast<float>(glass_debug.load(std::memory_order_relaxed)) },
-					{ 1.0f, 0.12f, 0.06f, virtual_eyepiece ? virtual_eyepiece_radius / (std::max)(0.05f, centre_distance) : 1.0f },
+					{ along[0], along[1], along[2], model.field },
+					{ scale, virtual_eyepiece ? -1.0f : static_cast<float>(bits), sighting ? 0.0f : 1.0f, static_cast<float>(glass_debug.load(std::memory_order_relaxed)) },
+					{ 1.0f, 0.12f, 0.06f, 1.0f },
 					{ glass_arts[art_eye][0].anchor[0], glass_arts[art_eye][0].anchor[1], glass_arts[art_eye][0].span, glass_arts[art_eye][0].aspect },
 					{ glass_arts[art_eye][1].anchor[0], glass_arts[art_eye][1].anchor[1], glass_arts[art_eye][1].span, glass_arts[art_eye][1].aspect },
 					{ glass_arts[art_eye][2].anchor[0], glass_arts[art_eye][2].anchor[1], glass_arts[art_eye][2].span, glass_arts[art_eye][2].aspect },
@@ -1905,6 +1969,13 @@ float4 ps_glass(v2p i) : SV_Target
 					{ picture_up[0], picture_up[1], picture_up[2], 0.0f },
 				};
 				std::memcpy(&clip[4][0], glass_constants, sizeof(glass_constants));
+				const float model_constants[3][4]{ { place.right, place.up, place.behind, model.exit_pupil }, { optic_model::edge(model), model.field, 0.0f, 0.0f },
+					{ eyepiece_centre[0], eyepiece_centre[1], eyepiece_centre[2], eyepiece_radius } };
+				std::memcpy(&clip[16][0], model_constants, sizeof(model_constants));
+				if (!fresh)
+				{
+					++glass_dark;
+				}
 				for (int k = 0; k < glass_max_arts; ++k)
 				{
 					glass_art_seen[k][0] = k < arts ? glass_arts[art_eye][k].span : 0.0f;
@@ -1979,7 +2050,8 @@ float4 ps_glass(v2p i) : SV_Target
 			original_vs_set_constant_buffers1(c, 0, 1, &corners, &zero, &sixteen);
 			if (glass)
 			{
-				original_ps_set_constant_buffers1(c, 0, 1, &corners, &zero, &sixteen);
+				const UINT thirty_two = 32;
+				original_ps_set_constant_buffers1(c, 0, 1, &corners, &zero, &thirty_two);
 				ID3D11ShaderResourceView* mask = lens_reticle.mask_view.Get();
 				c->PSSetShaderResources(1, 1, &mask);
 				const int art_eye = which == 1 ? 1 : 0;
@@ -1990,7 +2062,7 @@ float4 ps_glass(v2p i) : SV_Target
 				}
 				c->PSSetShaderResources(2, glass_max_arts, art_views);
 			}
-			ID3D11ShaderResourceView* view = lens.view.Get();
+			ID3D11ShaderResourceView* view = fresh ? lens.view.Get() : nullptr;
 			c->PSSetShaderResources(0, 1, &view);
 			ID3D11SamplerState* linear = lens.sampler.Get();
 			c->PSSetSamplers(0, 1, &linear);
@@ -2268,6 +2340,13 @@ float4 probe(float4 position : SV_Position) : SV_Target
 			bool& line_issued = lens_reticle.on_line_issued[glass_eye][quad];
 			prepare(query, issued, glass_area[glass_eye][quad]);
 			prepare(line_query, line_issued, glass_on_line[glass_eye][quad]);
+			{
+				ComPtr<ID3D11Buffer> index_buffer;
+				DXGI_FORMAT format{};
+				UINT offset = 0;
+				c->IAGetIndexBuffer(&index_buffer, &format, &offset);
+				glass_keys[glass_eye == 1 ? 1 : 0][quad] = { reinterpret_cast<std::uintptr_t>(index_buffer.Get()) ^ (static_cast<std::uint64_t>(offset) << 40), count, start, base };
+			}
 			ComPtr<ID3D11RenderTargetView> old_targets[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT];
 			ComPtr<ID3D11DepthStencilView> old_depth_view;
 			{
@@ -2446,11 +2525,15 @@ float4 probe(float4 position : SV_Position) : SV_Target
 			bool glass = scope_glass_on.load(std::memory_order_relaxed) && power >= glass_min_power && lens_quad_blend(c);
 			if (glass)
 			{
+				// O2: marked with or without a picture ready (draw_lens_picture shows the glass dark without one).
 				const scope_image picture = latest_scope_image();
-				if (!picture.texture || GetTickCount64() - picture.at > 200 || !glass_mask_target(c))
+				if (!picture.texture || GetTickCount64() - picture.at > 200)
+				{
+					++glass_no_picture;
+				}
+				if (!glass_mask_target(c))
 				{
 					glass = false;
-					++glass_no_picture;
 				}
 			}
 			if (glass && glass_quads >= glass_max_quads)
@@ -3997,6 +4080,13 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 			optic_id_now() != 0 && optic_id_now() == open_glass_seen.load() ? 1 : 0, optic_is_magnifier_now() ? 1 : 0, static_cast<unsigned long long>(scope_arts_noted.load()),
 			static_cast<unsigned long long>(scope_quad_reads.load()), glass_arts_seen.load());
 		report += art_text;
+		{
+			char model_text[200];
+			std::snprintf(model_text, sizeof(model_text), "\n  model eye=(%.4f %.4f behind %.4f) reach=%.4f light_on_line=%.3f dark=%llu remembered=0x%x exit=%d",
+				glass_place_seen[0].load(), glass_place_seen[1].load(), glass_place_seen[2].load(), glass_reach_seen.load(), glass_field_seen.load(),
+				static_cast<unsigned long long>(glass_dark.load()), glass_remembered_seen.load(), glass_exit_seen.load());
+			report += model_text;
+		}
 		for (int k = 0; k < glass_max_arts && k < glass_arts_seen.load(); ++k)
 		{
 			std::snprintf(art_text, sizeof(art_text), " [span=%.4f aspect=%.2f anchor=(%.3f %.3f)]", glass_art_seen[k][0].load(), glass_art_seen[k][1].load(),
