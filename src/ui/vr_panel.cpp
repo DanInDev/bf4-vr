@@ -267,7 +267,7 @@ namespace bfvr::ui
 			{
 				const std::vector<draw_item> items = {
 					{ draw_item::type::box, { 0, 0, notice_width, notice_height }, warning ? 0x6B4A12u : 0x2A3038u, {}, 0, 0, false },
-					{ draw_item::type::text, { 12, 0, notice_width - 24, notice_height }, warning ? 0xFFE3A0u : 0xE8ECF0u, text, 1, 34, false },
+					{ draw_item::type::text, { 16, 12, notice_width - 32, notice_height - 24 }, warning ? 0xFFE3A0u : 0xE8ECF0u, text, 1, 34, true },
 				};
 				if (!rasterise(items, notice_width, notice_height, notice_image))
 				{

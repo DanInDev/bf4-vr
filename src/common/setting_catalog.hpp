@@ -24,12 +24,17 @@ namespace bfvr::settings
 	// In display order within each page and section.
 	std::span<const presentation> catalog();
 	const presentation* presentation_of(std::string_view name);
-	// The pages in order: Start-up (launcher only), View, Body, Weapon, HUD, Controls, Skeleton (development), Advanced.
+	// The pages in order: Start-up (launcher only), Display, Body, Weapon, HUD, Controls, Skeleton (development), Advanced.
 	std::span<const std::string_view> catalog_pages();
+	// Settings no page shows, not even under Advanced > Other: always on, or not offered (owner 2026-12-04).
+	bool is_hidden(std::string_view name);
 	// A choice value's readable name ("pair" -> "Both eyes per frame"); the value itself when unknown.
 	std::string choice_label(std::string_view name, std::string_view value);
 
 	class registry;
+	// Whether the tuning pages show (Skeleton, Advanced): the player's show_advanced (off for a new player, saved like any
+	// setting); a registry without that setting shows them.
+	bool advanced_shown(const registry& store);
 	// Whether a choice value is offered now (the Armory's attachment rows offer only what the picked gun has). The game
 	// side registers the filter; without one every value is offered.
 	using choice_filter = bool (*)(std::string_view setting, std::string_view value, const registry& store);

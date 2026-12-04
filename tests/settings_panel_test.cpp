@@ -86,9 +86,9 @@ namespace
 		settings::registry store;
 		sample(store);
 		const auto pages = default_pages(store);
-		expect(pages.size() == 4, "View, Body, Weapon and Advanced (empty pages left out)");
-		expect(pages[0].title == "View" && pages[0].rows.size() == 4 && pages[0].rows[0].heading == "Rendering" && pages[0].rows[1].name == "foveation"
-			&& pages[0].rows[2].heading == "Scale" && pages[0].rows[3].name == "ipd_scale", "View: sections with their settings");
+		expect(pages.size() == 4, "Display, Body, Weapon and Advanced (empty pages left out)");
+		expect(pages[0].title == "Display" && pages[0].rows.size() == 4 && pages[0].rows[0].heading == "Picture" && pages[0].rows[1].name == "foveation"
+			&& pages[0].rows[2].heading == "Scale" && pages[0].rows[3].name == "ipd_scale", "Display: sections with their settings");
 		expect(pages[1].title == "Body" && pages[1].rows.size() == 2 && pages[1].rows[1].name == "body_calibrate_now", "Body: advanced settings left out");
 		expect(pages[2].title == "Weapon" && pages[2].rows.front().is_heading(), "Weapon page starts with a heading");
 		const page& advanced = pages[3];
@@ -204,7 +204,7 @@ namespace
 		sample(store);
 		settings_panel panel(default_pages(store));
 		auto items = panel.draw(store, "");
-		expect(has_text(items, "Low-spec vignette") && has_text(items, "Off") && has_text(items, "RENDERING") && has_text(items, "Save"),
+		expect(has_text(items, "Low-spec vignette") && has_text(items, "Off") && has_text(items, "PICTURE") && has_text(items, "Save"),
 			"names, choice names, headings and buttons drawn");
 		expect(!has_text(items, "Unsaved changes"), "nothing unsaved yet");
 		panel.hover(at(panel, panel.plus_button(3, store), store));
@@ -420,11 +420,11 @@ int main(int argc, char** argv)
 	test_draw_and_raster();
 	test_magazine_label();
 
-	// Every live setting has a name in the catalog and sits on a named page (none under Other).
+	// Every live setting has a name in the catalog and sits on a named page (none under Other), or is hidden on purpose.
 	settings::load_global();
 	for (const std::string& name : settings::global().names())
 	{
-		if (!settings::presentation_of(name) && !settings::is_fixed(name))
+		if (!settings::presentation_of(name) && !settings::is_fixed(name) && !settings::is_hidden(name))
 		{
 			std::printf("FAIL: %s is not in the setting catalog\n", name.c_str());
 			++failures;
@@ -504,7 +504,42 @@ int main(int argc, char** argv)
 		expect(!settings::is_fixed("drive_controls") && !settings::is_fixed("cutscene_hands") && !settings::is_fixed("reload"),
 			"kept: driving (the owner drives with the stick), cutscene hands (R6), the reload switches");
 	}
-	expect(default_pages(settings::global()).front().title == "View", "no start-up page in the game's own panel");
+	expect(default_pages(settings::global()).front().title == "Display", "no start-up page in the game's own panel");
+	{
+		// Owner 2026-12-04: a new player sees no tuning pages; show_advanced (saved) brings them, at once in the panel.
+		const auto plain = default_pages(settings::global());
+		const bool tuning_pages = std::any_of(plain.begin(), plain.end(), [](const page& p) { return p.title == "Advanced" || p.title == "Skeleton"; });
+		expect(!settings::global().boolean("show_advanced") && !tuning_pages, "no Advanced or Skeleton page for a new player");
+		bool hidden_shown = false, spawner = false;
+		for (const page& p : plain)
+		{
+			for (const row& line : p.rows)
+			{
+				hidden_shown = hidden_shown || (!line.is_heading() && settings::is_hidden(line.name));
+				spawner = spawner || (p.title == "Weapon" && line.heading == "Weapon Spawner");
+			}
+		}
+		expect(!hidden_shown, "always-on and withdrawn settings are on no page");
+		expect(spawner, "the Weapon page has its Weapon Spawner section");
+		expect(settings::is_hidden("stream_view") && settings::is_hidden("gun_depth_clamp") && settings::is_hidden("stereo_first_person"),
+			"hidden: the stream view, the optic plumbing, the start-up VR switches");
+
+		settings::registry store;
+		for (const auto& item : settings::live_definitions())
+		{
+			store.add(item);
+		}
+		settings_panel panel(default_pages(store));
+		const int controls = find_page(panel, "Controls");
+		expect(controls >= 0 && find_page(panel, "Advanced") < 0, "panel: no Advanced page at first");
+		panel.click({ target_kind::page, controls, -1 }, store);
+		const int toggle = find_row(panel, "show_advanced");
+		expect(toggle >= 0, "Controls has the show_advanced row");
+		panel.click({ target_kind::value, toggle, -1 }, store);
+		expect(store.boolean("show_advanced") && find_page(panel, "Advanced") >= 0 && find_page(panel, "Skeleton") >= 0,
+			"show_advanced on: the tuning pages appear");
+		expect(panel.pages()[static_cast<std::size_t>(panel.current_page())].title == "Controls", "the page in front stays in front");
+	}
 	{
 		// The launcher's registry: live and start-up settings, the start-up page first.
 		settings::registry launcher;
@@ -517,7 +552,8 @@ int main(int argc, char** argv)
 			launcher.add(item);
 		}
 		const auto pages = default_pages(launcher);
-		expect(pages.front().title == "Start-up" && pages.front().rows.size() == 7, "launcher: start-up page with its heading and six settings");
+		expect(pages.front().title == "Start-up" && pages.front().rows.size() == 2 && pages.front().rows[1].name == "xr_runtime",
+			"launcher: start-up page with only the VR runtime (VR, 3D, the gun on the aim, the pad and the HUD layer are always on)");
 	}
 	if (argc > 1)
 	{

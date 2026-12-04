@@ -123,14 +123,19 @@ namespace bfvr::ui
 		std::vector<page> result;
 		std::vector<std::string> listed;
 		const auto catalog = settings::catalog();
+		const bool tuning = settings::advanced_shown(store);
 		for (const std::string_view title : settings::catalog_pages())
 		{
 			page next{ std::string(title), {} };
 			const bool advanced_page = title == "Advanced";
+			if (!tuning && (advanced_page || title == "Skeleton"))
+			{
+				continue;
+			}
 			std::string_view section;
 			for (const settings::presentation& entry : catalog)
 			{
-				if (!store.definition_of(entry.name))
+				if (!store.definition_of(entry.name) || settings::is_hidden(entry.name))
 				{
 					continue;
 				}
@@ -153,7 +158,7 @@ namespace bfvr::ui
 				bool other = false;
 				for (const std::string& name : store.names())
 				{
-					if (std::find(listed.begin(), listed.end(), name) == listed.end() && !settings::is_fixed(name))
+					if (std::find(listed.begin(), listed.end(), name) == listed.end() && !settings::is_fixed(name) && !settings::is_hidden(name))
 					{
 						if (!other)
 						{
@@ -183,6 +188,28 @@ namespace bfvr::ui
 		page_ = 0;
 		first_row_ = 0;
 		hover_ = {};
+	}
+
+	settings_panel::action settings_panel::click(const target& on, settings::registry& store)
+	{
+		// show_advanced adds or removes the tuning pages at once; the page in front stays in front.
+		const bool tuning = settings::advanced_shown(store);
+		const action result = apply_click(on, store);
+		if (settings::advanced_shown(store) != tuning && !pages_.empty())
+		{
+			const std::string title = pages_[static_cast<std::size_t>(page_)].title;
+			const int first = first_row_;
+			set_pages(default_pages(store));
+			for (int i = 0; i < static_cast<int>(pages_.size()); ++i)
+			{
+				if (pages_[static_cast<std::size_t>(i)].title == title)
+				{
+					page_ = i;
+					first_row_ = first;
+				}
+			}
+		}
+		return result;
 	}
 
 	const std::vector<row>* settings_panel::rows() const
@@ -513,7 +540,7 @@ namespace bfvr::ui
 		return text != current->text && store.set(line.name, text);
 	}
 
-	settings_panel::action settings_panel::click(const target& on, settings::registry& store)
+	settings_panel::action settings_panel::apply_click(const target& on, settings::registry& store)
 	{
 		switch (on.kind)
 		{

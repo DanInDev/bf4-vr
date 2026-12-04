@@ -989,7 +989,7 @@ namespace bfvr::stereo
 		log::write("camera: hook targets BF4 x64 only; not installed");
 		return false;
 #else
-		stereo_enabled = config::get_bool("stereo", false);
+		stereo_enabled = config::get_bool("stereo", true);
 		// View +0x4E0 turned out to be a copy of the world view with no visible effect (camera.md).
 		stereo_first_person = config::get_bool("stereo_first_person", true);
 		stereo_headset_aspect = config::get("stereo_aspect", "headset") != "game";

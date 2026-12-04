@@ -147,6 +147,7 @@ namespace bfvr::settings
 			{ "menu_hint", kind::boolean, 0, 0, 0, "1", "", "after a level loads, show how to open this panel for 8 s" },
 			{ "haptics", kind::boolean, 0, 0, 0, "1", "", "controller vibration: the game's rumble (firing, explosions, hits) and taps for grabs and gestures" },
 			{ "haptics_strength", kind::real, 0.0f, 1.0f, 0.05f, "0.8", "", "controller vibration strength" },
+			{ "show_advanced", kind::boolean, 0, 0, 0, "0", "", "the panel's tuning pages (Skeleton, Advanced: hand poses, items on the body, grab zones, the pose editor) for experienced players; off for a new player" },
 			{ "physical_pad", kind::boolean, 0, 0, 0, "1", "", "a real gamepad on the first slot also reaches the game (off: only the VR controllers; a stuck trigger there fires the gun)" },
 			{ "grab_debug", kind::boolean, 0, 0, 0, "0", "", "draw every grab zone (magazine, handle, pouch, handguard, holsters) as a ring as large as its reach; green while a hand is inside" },
 			{ "zone_edit", kind::choice, 0, 0, 0, "off", "off|handle|magazine|lid", "grab-zone tuning: the zone of the gun in hand that zone_right/up/forward/size set, live (the grab rings show meanwhile); choosing one, or another gun, puts its saved values on the sliders (bfvr_zones.ini)" },
@@ -272,10 +273,10 @@ namespace bfvr::settings
 		// runtime_selection.cpp. Defaults as there.
 		const definition startup[] = {
 			{ "theater", kind::boolean, 0, 0, 0, "1", "", "VR on: the game is shown in the headset" },
-			{ "stereo", kind::boolean, 0, 0, 0, "0", "", "head-tracked 3D (off: the game on a flat virtual screen)" },
+			{ "stereo", kind::boolean, 0, 0, 0, "1", "", "head-tracked 3D (off: the game on a flat virtual screen)" },
 			{ "stereo_first_person", kind::boolean, 0, 0, 0, "1", "", "3D: the gun stays on the soldier's aim while the head looks around" },
 			{ "gamepad", kind::boolean, 0, 0, 0, "1", "", "the VR controllers drive the game as an Xbox pad" },
-			{ "hud_layer", kind::choice, 0, 0, 0, "0", "0|1|2", "3D: the HUD on its own sharp layer (2: captured every frame)" },
+			{ "hud_layer", kind::choice, 0, 0, 0, "1", "0|1|2", "3D: the HUD on its own sharp layer (2: captured every frame)" },
 			{ "xr_runtime", kind::choice, 0, 0, 0, "auto", "auto|steamvr|system", "OpenXR runtime: auto = SteamVR if it is running, else the Windows default" },
 		};
 

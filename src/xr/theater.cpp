@@ -250,7 +250,7 @@ namespace bfvr::xr
 		// Alternate-eye stereo (stereo = 1): each Present carries one eye, tagged by the camera
 		// hook. The latest image of each eye is kept here with the pose and FOV it was rendered
 		// with, and both are submitted as one projection layer (swap chain array slices 0/1).
-		const bool stereo_mode{ config::get_bool("stereo", false) };
+		const bool stereo_mode{ config::get_bool("stereo", true) };
 		ComPtr<ID3D11Texture2D> eye_textures[2];
 		bool eye_ready[2]{};
 		stereo::pose eye_poses[2];
@@ -266,7 +266,7 @@ namespace bfvr::xr
 
 		// HUD layer (hud_layer = 1, stereo/hud_capture.hpp): the game's HUD on a head-locked quad in
 		// front of the eyes, at a size and distance that keep it inside the visible lens area.
-		const bool hud_mode{ stereo_mode && config::get_bool("hud_layer", false) };
+		const bool hud_mode{ stereo_mode && config::get_bool("hud_layer", true) };
 		XrSwapchain hud_swapchain{ XR_NULL_HANDLE };
 		std::vector<XrSwapchainImageD3D11KHR> hud_images;
 		UINT hud_swapchain_width{};

@@ -65,10 +65,10 @@ namespace bfvr::ui
 		std::vector<row> rows;
 	};
 
-	// The panel's pages from the setting catalog: View, Body, Weapon, HUD, Controls, each in its
-	// sections, then Advanced (the catalog's advanced settings under their page's name, and any
-	// setting the catalog does not know under Other). vec3 settings become three rows. Empty pages
-	// are left out.
+	// The panel's pages from the setting catalog: Display, Body, Weapon, HUD, Controls, each in its
+	// sections, then (with show_advanced) Skeleton and Advanced (the catalog's advanced settings under
+	// their page's name, and any setting the catalog does not know under Other). Hidden settings show
+	// nowhere. vec3 settings become three rows. Empty pages are left out.
 	std::vector<page> default_pages(const settings::registry& store);
 
 	struct draw_item
@@ -166,6 +166,7 @@ namespace bfvr::ui
 		const std::vector<row>* rows() const;
 		const row* row_at(int index) const;
 		int first_for_end() const;
+		action apply_click(const target& on, settings::registry& store);
 		bool step_row(const row& line, int direction, settings::registry& store) const;
 		std::string value_text(const row& line, const settings::registry& store) const;
 

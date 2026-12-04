@@ -104,7 +104,7 @@ namespace bfvr::stereo
 
 	void install_hud_capture()
 	{
-		enabled = config::get_bool("hud_layer", false);
+		enabled = config::get_bool("hud_layer", true);
 		every_frame = config::get("hud_layer", "0") == "2";
 	}
 

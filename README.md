@@ -196,7 +196,7 @@ settings in the game):
 
 On the mod's panel (hold **≡**):
 
-- **Low-spec vignette** (View > Rendering, NVIDIA cards): **Off** on a strong PC. On a weaker one, Light or Medium
+- **Low-spec vignette** (Display > Picture, NVIDIA cards): **Off** on a strong PC. On a weaker one, Light or Medium
   renders the edges of your view blurrier, where the lens blurs them anyway, for more frame rate.
 - The defaults are the developer's own tuned values (hands, HUD, knife on the chest, cutscenes in 3D); change what
   does not fit you. Calibrate your body once (Body > Calibration).
