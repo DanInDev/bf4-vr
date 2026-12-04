@@ -73,6 +73,8 @@ namespace bfvr::stereo
 	void set_view_crop_bottom(float degrees);
 	// steady_walk: the walk animation's sideways camera sway removed (stereo/steady_camera.hpp).
 	void set_steady_walk(bool enabled);
+	// #146: the game's lens flares (the sun's haze, streaks, ghost shapes); off by default, a camera effect.
+	void set_lens_flares(bool on);
 	void current_view_crop(float& horizontal, float& vertical);
 
 	// Research: world-view aspect (width/height) handed to the engine instead of the viewport's,

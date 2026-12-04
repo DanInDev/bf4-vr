@@ -256,3 +256,16 @@ GPU timestamps around each per-view render (`status`: `gpu_ms eye1 eye2 scope`):
 
   With light, scoped through the magnifier: 100 fps (89-91 without). At the far image edge light is
   hard to tell from off; medium and strong show 4x4 blocks on wet and shiny surfaces.
+
+## Lens flares and bloom in the headset (#146, 2026-12-04)
+
+The owner: the flare and glow round lights fill the view in the headset. The engine's switches (typeinfo):
+`WorldRenderSettings +0x25A LensFlaresEnable` (the live object the camera hook already holds, `0x1426724A0`) and
+`GlobalPostProcessSettings` (the settings map on `[0x14261E930]`: buckets `+0xA8`, count `+0xB0`, nodes key/value/next;
+key ClassInfo `0x142C6D260`) with `ForceBloomScale` (-1 = not forced), `BloomEnable`, `VignetteEnable`, `FilmGrainEnable`.
+Live at the Prologue's sun (head turned -45, `eyeshot2`, share of pixels brighter than 200): the game 7.3-7.5 %; flares
+off 4.8-5.4 % (the wide haze, the streaks and the red ghost rectangles gone); ForceBloomScale 0.3 *raised* it (10.5 %:
+the game's own scale is lower); 0.05 or BloomEnable 0 with flares off 5.3-5.4 % (little change). So the flares are the
+effect: setting `lens_flares` (default 0), held by the camera hook every 64 copies, the game's value given back on a
+multiplayer guard trip.
+

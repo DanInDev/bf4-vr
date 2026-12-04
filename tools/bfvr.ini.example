@@ -34,6 +34,9 @@ view_crop_v = 1.0
 # wasted: 14 here puts them where the lens looks (about 28 % sharper vertically at view_crop_v 0.72).
 # Too much shows a black band at the bottom of the view.
 view_crop_bottom = 0
+# The game's lens flares (the haze round the sun and bright lights, its streaks and ghost shapes) are a camera's
+# effect; in the headset they fill the view. 0 = off (default), 1 = as the game draws them.
+lens_flares = 0
 # Low-spec vignette (panel View > Rendering; fixed foveated rendering) for weaker PCs: the edges of the view
 # get blurrier for more frame rate. NVIDIA GPUs, Turing or newer: the outer part of each eye's image is shaded
 # once per 2x2 (and in the corners 4x4) pixels; the middle stays at full rate. off | light | medium |
