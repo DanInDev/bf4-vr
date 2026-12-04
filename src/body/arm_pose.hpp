@@ -40,7 +40,8 @@ namespace bfvr::body
 	// #136: no weapon at all (the game's unarmed item): the gun hand's fingers are free, as with a dropped gun.
 	void set_gun_hand_empty(bool empty);
 	// #136: degrees both empty wrists turn in about the controller's ray, thumbs towards the torso (setting empty_hand_turn).
-	void set_empty_hand_turn(float degrees);
+	// Owner 2026-12-04: and yaw (+ the front turns in) and pitch (+ up), mirrored for the left hand (body/hand_rules).
+	void set_empty_hand_turn(float roll_degrees, float yaw_degrees, float pitch_degrees);
 	// #160: the share of a wrist turn the forearm roll bone takes (setting forearm_twist).
 	void set_forearm_twist(float share);
 	// Pipe (arms emptyhands 0|1|off): treat the hands as empty (or not) whatever is drawn; -1 = as the game says.

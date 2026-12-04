@@ -3,6 +3,18 @@
 Each release's section is also its GitHub release notes. Headset checks still open are listed in
 [docs/HEADSET-TESTS.md](docs/HEADSET-TESTS.md) by ID.
 
+## Unreleased
+
+- **Armory attachments (#80):** pick each crate gun's scope, flip magnifier and accessory on the panel, only from what
+  that gun has.
+- **Empty hands** turn on all three axes (Body > Hands: wrist turn, turn sideways, tilt); the defaults are the
+  owner's headset-tuned hold.
+- **New defaults** from the owner's headset settings: cutscenes in 3D with your own hands, left-stick driving, a
+  smaller reticle, a lighter comfort vignette, the HUD and hit markers closer, the knife on the chest re-placed,
+  no stream view in the game window, Low-spec vignette off.
+- Foveated rendering is now called **Low-spec vignette** on the panel (the ini key stays `foveation`).
+- README: recommended video settings (no anti-aliasing).
+
 ## 0.2.0 (2026-12-01)
 
 Four weeks of work since 0.1.0: optics you look through, most guns reloaded by hand the way the real gun works,

@@ -253,11 +253,11 @@ namespace bfvr::core
 			const bool first = applied == ~0ull;
 			applied = revision;
 			stereo::set_gun_scale(store.real("gun_scale", 1.0f));
-			stereo::set_cutscene_screen(store.text("cutscene_view", "screen") != "look");
+			stereo::set_cutscene_screen(store.text("cutscene_view", "look") != "look");
 			const std::string scene = store.text("scene_aim", "game");
 			stereo::set_scene_aim(scene == "head" ? stereo::scene_aim::head : scene == "controller" ? stereo::scene_aim::controller : stereo::scene_aim::game);
-			body::set_cutscene_hands(store.text("cutscene_hands", "game") == "game");
-			stereo::set_stream_view(store.boolean("stream_view", true), store.real("stream_fov", 80.0f), store.real("stream_smoothing", 0.3f),
+			body::set_cutscene_hands(store.text("cutscene_hands", "controllers") == "game");
+			stereo::set_stream_view(store.boolean("stream_view", false), store.real("stream_fov", 80.0f), store.real("stream_smoothing", 0.3f),
 				store.boolean("stream_hud", true));
 			stereo::set_physical_stance(store.boolean("physical_stance", false));
 			stereo::set_extra_height(0.01f * store.real("extra_height", 12.0f));
@@ -281,7 +281,7 @@ namespace bfvr::core
 			const std::string move = store.text("move_direction", "head");
 			input::set_move_reference(move == "gun" ? input::move_reference::gun : move == "body" ? input::move_reference::body : input::move_reference::head);
 			input::set_sprint_steer(store.boolean("sprint_steer", true));
-			input::set_drive_controls(store.text("drive_controls", "wheel") != "stick" ? input::drive_controls::wheel : input::drive_controls::stick,
+			input::set_drive_controls(store.text("drive_controls", "stick") != "stick" ? input::drive_controls::wheel : input::drive_controls::stick,
 				store.real("wheel_lock_degrees", 90.0f));
 			weapon::set_physical_reload(store.text("reload", "physical") == "physical");
 			weapon::set_physical_reload_all(store.boolean("physical_reload_all", false));
@@ -357,11 +357,11 @@ namespace bfvr::core
 			weapon::set_sling(store.boolean("sling", true));
 			weapon::set_sling_show_primary(store.boolean("sling_show_primary", true));
 			weapon::set_slot_models_at_start(store.boolean("slot_models_at_start", true));
-			weapon::set_slot_models_ahead(store.real("slot_models_ahead", 0.08f));
-			body::set_holster_knife_turn(store.real("knife_holster_turn", 90.0f), store.real("knife_holster_tilt", 0.0f), store.real("knife_holster_lean", 0.0f));
+			weapon::set_slot_models_ahead(store.real("slot_models_ahead", 0.02f));
+			body::set_holster_knife_turn(store.real("knife_holster_turn", 180.0f), store.real("knife_holster_tilt", 30.0f), store.real("knife_holster_lean", 0.0f));
 			// #151: centimetres on the panel; forward is -z (back) in the body's axes.
-			body::set_holster_knife_shift(0.01f * store.real("knife_holster_right", 0.0f), 0.01f * store.real("knife_holster_up", 0.0f),
-				-0.01f * store.real("knife_holster_forward", 0.0f));
+			body::set_holster_knife_shift(0.01f * store.real("knife_holster_right", -4.0f), 0.01f * store.real("knife_holster_up", 0.0f),
+				-0.01f * store.real("knife_holster_forward", 5.0f));
 			body::set_pouch_grenade_placement(0.01f * store.real("grenade_pouch_right", 0.0f), 0.01f * store.real("grenade_pouch_up", 0.0f),
 				-0.01f * store.real("grenade_pouch_forward", 0.0f), store.real("grenade_pouch_turn", 0.0f));
 			weapon::set_c4_trigger(store.boolean("c4_trigger", true));
@@ -370,8 +370,8 @@ namespace bfvr::core
 			input::configure_haptics({ store.boolean("haptics", true), store.real("haptics_strength", 0.8f), store.boolean("haptics_game", true),
 				store.boolean("haptics_gestures", true) });
 			body::set_knife_pitch(store.real("knife_pitch", 145.0f));
-			body::set_empty_hand_turn(store.real("empty_hand_turn", 80.0f));
-			body::set_forearm_twist(store.real("forearm_twist", 0.8f));
+			body::set_empty_hand_turn(store.real("empty_hand_turn", -35.0f), store.real("empty_hand_yaw", 50.0f), store.real("empty_hand_pitch", 50.0f));
+			body::set_forearm_twist(store.real("forearm_twist", 0.7f));
 			body::set_knife_turn(store.real("knife_yaw", -15.0f), store.real("knife_roll", 170.0f));
 			weapon::set_physical_grenades(store.text("grenade", "physical") == "physical");
 			body::set_grenade_mesh(store.text("grenade", "physical") == "physical");
@@ -396,7 +396,7 @@ namespace bfvr::core
 			stereo::set_scope_glass(store.boolean("scope_glass", true));
 			weapon::set_zoom_mesh_always(store.boolean("sight_lens", true));
 			weapon::set_sight_lens_cone(store.real("sight_lens_cone", 8.0f));
-			stereo::set_foveation(store.text("foveation", "light"));
+			stereo::set_foveation(store.text("foveation", "off"));
 			{
 				bool shown[32]{};
 				const auto elements = ui::hud_widgets::elements();
