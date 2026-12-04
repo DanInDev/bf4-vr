@@ -11,7 +11,7 @@ Read those instead of reconstructing history.
   `docs/TOOLING.md` all tools.
 - Battlefield 3 and multiplayer (Venice Unleashed) live in the sibling folder `..\bf3-vr`: active BF3 work is the
   Great Destroyer fork `..\bf3-vr\bf3-vr-gd` (since 2026-12-01; `bf3-vr\bf3-vr` and `bf3-vr\bf3-vr-vu` are outdated). BF4's own
-  multiplayer research ended in `re/notes/server.md` (code on the branch `re/local-server`).
+  multiplayer research ended in `re/notes/server.md` (its code branch `re/local-server` was deleted 2026-12-04, tip 6634653).
 - `re/notes/camera.md` camera hook (BF4 build 179547 addresses), `stereo.md`, `gamepad.md`.
 - `re/notes/typeinfo.md` engine type registry: `tools/typeinfo_dump.py` names classes, fields and
   vtables; `tools/object_probe.py` / `global_scan.py` name live objects (run the dumper once first).
@@ -74,7 +74,6 @@ keys unless BF4 is the foreground window. A headset test needs the user; batch t
   Release when the headset checks of what changed since the last release are done or named as open.
 - Never commit, cherry-pick or rebase on `main`; `tools/agent/pre-command.ps1` refuses it always, and any merge into
   `main` other than `--ff-only dev`.
-- `re/local-server` (BF4 multiplayer research) stays a separate branch and is never merged.
 
 ## Unattended runs
 

@@ -114,7 +114,7 @@ ClassInfo ([typeinfo.md](../../re/notes/typeinfo.md)).
 The retail client still contains a hosted mode and a direct-connect join, and the engine-level
 server checks no EA login. But the client has no LAN server backend, and an MP map on the local
 server ended with "The connection with EA Online was lost" after 1.5 minutes: the client wants an
-EA Online session for MP levels. The research code is on the branch `re/local-server`. This is why
+EA Online session for MP levels. The research code was on the branch `re/local-server` (deleted 2026-12-04, tip 6634653). This is why
 multiplayer work moved to Battlefield 3 and Venice Unleashed (repository `bf3-vr`).
 
 ## What carries over to another Frostbite game

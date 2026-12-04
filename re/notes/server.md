@@ -2,7 +2,7 @@
 
 > Copied to `main` on 2026-11-10 as a record. The code it mentions (pipe `startlevel`, the launcher's
 > private test switch, `game_telemetry`, the selector hook) and the SAFETY.md rule 1 exception exist
-> only on the branch `re/local-server`; `main` stays campaign only. Outcome: the client refuses an MP
+> only on the branch `re/local-server` (deleted 2026-12-04, tip 6634653); `main` stays campaign only. Outcome: the client refuses an MP
 > map without an EA Online session, so multiplayer work moved to Battlefield 3 + Venice Unleashed
 > (repository `bf3-vr`).
 
