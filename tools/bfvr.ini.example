@@ -423,6 +423,10 @@ scope_eye_box = 1.5
 # 4 cm further forward or back), so the mod measures the gun's own eyepiece from the eye image the first time you look
 # through it (a fraction of a second) and remembers it for the session. 0 = the optic's typical place from the catalog.
 eyepiece_finder = 1
+# O3: the scope picture is drawn in the optic's eyepiece (where the finder measured it, else the catalog's typical place),
+# behind your hands and the optic's rim, the same way for every scope and magnifier. 0 = the older way: the glass found
+# anew every frame among the game's own lens draws (which some optics barely draw: the AUG magnifier in the Prologue).
+eyepiece_glass = 1
 # Magnifying sights (the AK-12's flip magnifier): while the game aims through one, the world is
 # rendered once more from the sight with the lens's narrow view and shown on the lens, with a red dot
 # on the sight line. Costs one extra world render while aiming. scope_zoom multiplies the game's own

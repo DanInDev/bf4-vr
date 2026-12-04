@@ -16,7 +16,13 @@ light could come through (`optic_model::reach`), and the glass shows dark until 
 - **Exit pupil:** the record's (the real optic's class: objective / power) with the setting `scope_eye_box` (cm, default
   1.5) as its floor, because a head in a headset is never held to a few millimetres.
 - **Field stop:** Great Destroyer's 0.38 (slope) for every optic until measured.
-- **The glass:** the game's own lens draws on the sight line, remembered by their identity once seen on the line for 5
+- **The glass (O3):** a disc square to the sight line at the optic's eyepiece (the gun's own measured one, else the
+  catalog's), drawn into the glass mask at the optic's first lens draw of each eye render with the game's depth buffer
+  bound: the first-person gun, the hands and the tube's own wall in front of it cover it, as they cover a real eyepiece
+  (setting `eyepiece_glass`, panel row "Glass at eyepiece"). Solid (dark where no light comes through) once it is this
+  gun's measured eyepiece, see-through there while it is only the catalog's typical place. An optic with no known
+  eyepiece (the rifle scopes) keeps the older way:
+- **The glass found among the lens draws:** the game's own lens draws on the sight line, remembered by their identity once seen on the line for 5
   renders (`lens_math::remember_glass`), so the glass is still found when the eye comes from the side. Where none is
   found (the M39's ACOG and the AUG's magnifier in the Prologue: their lens draws barely reach the screen there) a
   **virtual eyepiece**: a disc square to the line at the gun's own measured eyepiece (below), else the record's (14.8 cm

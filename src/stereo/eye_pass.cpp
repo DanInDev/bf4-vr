@@ -1243,6 +1243,17 @@ namespace bfvr::stereo
 		std::atomic<std::uint64_t> eyepiece_from_finder{}; // virtual eyepieces placed by the finder's measurement
 		std::atomic<float> scope_eye_box_m{ glass_eye_box }; // setting scope_eye_box (#139, owner 2026-11-24)
 		std::atomic<std::uint64_t> glass_fallbacks{};
+		// O3 (setting eyepiece_glass): the optic's glass is a disc at its eyepiece (the finder's, else the catalog's), drawn into
+		// the glass mask's green at the optic's first lens draw of each eye render with the game's depth buffer bound, so the
+		// first-person gun, the hands and the rim in front of it cover it. Not the game's lens draws found anew every frame
+		// (their shape is not the glass, and some optics barely draw them: the AUG magnifier in the Prologue).
+		std::atomic<bool> eyepiece_glass_on{ true };
+		bool eyepiece_disc_drawn[2]{};                   // render thread: drawn in this eye render's mask
+		std::atomic<std::uint64_t> eyepiece_discs{};     // drawn into the mask
+		std::atomic<std::uint64_t> eyepiece_disc_glass{}; // composed as the glass
+		std::atomic<int> eyepiece_disc_source{};         // the last one's: 1 catalog, 2 finder
+		std::atomic<int> eyepiece_disc_exit{};           // research: why the last one was not drawn (0 drawn)
+		constexpr float eyepiece_disc_nearer = 0.003f;   // its depth this much toward the eye: the rim it sits on does not cover it
 		std::atomic<ULONGLONG> glass_shown_at{};
 		std::atomic<int> glass_pick_seen{ -1 };
 		std::atomic<std::uint64_t> glass_area_seen[glass_max_quads]{};
@@ -1469,6 +1480,14 @@ namespace bfvr::stereo
 			ComPtr<ID3D11BlendState> probe_blend;
 			ComPtr<ID3D11RenderTargetView> mask_target;
 			ComPtr<ID3D11ShaderResourceView> mask_view;
+			// O3: the eyepiece disc (eyepiece_disc_shader).
+			ComPtr<ID3D11VertexShader> disc_vs;
+			ComPtr<ID3D11PixelShader> disc_ps;
+			ComPtr<ID3D11Buffer> disc_constants;
+			ComPtr<ID3D11BlendState> disc_blend;
+			ComPtr<ID3D11DepthStencilState> disc_depth;
+			ComPtr<ID3D11RasterizerState> disc_raster;
+			bool disc_failed{};
 			bool failed{};
 		} lens_reticle;
 		// Research (pipe lensfix <dx eye 1> <dx eye 2>): metres added to each eye's view x; and what the last
@@ -1499,6 +1518,7 @@ cbuffer corners : register(b0)
 	float4 model_edge;
 	float4 eyepiece; // the virtual eyepiece: its centre in this eye's view (xyz), radius (w), metres; square to the line
 };
+// model_edge.z: 1 = a solid glass (dark where no light comes through), 0 = see-through there (alpha = light).
 // optic_model::light: light through the exit pupil and the field stop along the ray at this slope off the line.
 float optic_light(float2 slope)
 {
@@ -1547,8 +1567,8 @@ float4 ps_glass(v2p i) : SV_Target
 	float2 ndc = float2((i.position.x - view.x) / view.z * 2.0 - 1.0, 1.0 - (i.position.y - view.y) / view.w * 2.0);
 	if (glass.w > 1.5) // research (pipe glassdebug 2): the glass black, the reticle art in it pure green (its drawn size)
 	{
-		uint glass_bits = glass.y < -0.5 ? 0xffu : (uint)glass.y;
-		if ((quads & glass_bits) == 0)
+		bool in_glass = glass.y < -1.5 ? m.g > 0.5 : (quads & (glass.y < -0.5 ? 0xffu : (uint)glass.y)) != 0;
+		if (!in_glass)
 			discard;
 		return float4(0.0, m.a, 0.0, 1.0);
 	}
@@ -1562,10 +1582,13 @@ float4 ps_glass(v2p i) : SV_Target
 		return float4(quads & 1, (quads >> 1) & 1, (quads >> 2) & 1, 1.0) * 0.6;
 	}
 	// glass.y >= 0: the lens draws (bits) that are the glass; -1: a virtual eyepiece, the disc `eyepiece` square to the
-	// sight line, for an optic whose own glass is closed (the SRS's hip model).
-	bool virtual_eyepiece = glass.y < -0.5;
-	if (!virtual_eyepiece && (quads & (uint)glass.y) == 0)
+	// sight line, for an optic with no lens draw (the SRS's hip model); -2 (O3): the eyepiece disc drawn into the mask's
+	// green with the eye render's depth (draw_eyepiece_disc), so what is in front of it covers it.
+	bool disc = glass.y < -1.5;
+	bool virtual_eyepiece = !disc && glass.y < -0.5;
+	if (disc ? m.g < 0.5 : !virtual_eyepiece && (quads & (uint)glass.y) == 0)
 		discard;
+	bool see_through = (disc || virtual_eyepiece) && model_edge.z < 0.5;
 	float3 ray = float3(ndc.x / proj.x, ndc.y / proj.y, -1.0);
 	float ahead = dot(ray, along.xyz);
 	if (virtual_eyepiece && (ahead <= 0.0 || length(ray * (dot(eyepiece.xyz, along.xyz) / ahead) - eyepiece.xyz) > eyepiece.w))
@@ -1577,8 +1600,8 @@ float4 ps_glass(v2p i) : SV_Target
 	{
 		float2 slope = float2(dot(ray, right.xyz), dot(ray, up.xyz)) / ahead;
 		float lit = optic_light(slope);
-		if (virtual_eyepiece && art_count.x < 0.5 && length(slope) < 0.0035) // an aim point when no reticle art was seen
-			return float4(colour.rgb * lit, lit);
+		if ((disc || virtual_eyepiece) && art_count.x < 0.5 && m.a <= 0.0 && length(slope) < 0.0035) // an aim point when no reticle art was seen
+			return float4(colour.rgb * lit, see_through ? lit : 1.0);
 		// The world at slope / power off the line (right.w: the power), found in the picture, which is rendered along
 		// the scope camera, the gun's line (#158: its axes in this eye's view; glass.x: uv per world tangent).
 		float3 way = along.xyz + (right.xyz * slope.x + up.xyz * slope.y) / right.w;
@@ -1591,7 +1614,7 @@ float4 ps_glass(v2p i) : SV_Target
 			if (length(uv - 0.5) <= 0.5)
 				seen = picture.SampleLevel(linear_clamp, uv, 0).rgb;
 		}
-		float alpha = virtual_eyepiece ? lit : 1.0;
+		float alpha = see_through ? lit : 1.0;
 		if (art_count.x > 0.5)
 		{
 			// The optic's own reticle (the focal plane: magnified with the world, dark with it where no light comes through).
@@ -1605,7 +1628,7 @@ float4 ps_glass(v2p i) : SV_Target
 		seen *= lit;
 		return float4(seen * (1.0 - m.a) + colour.rgb * m.a * lit, alpha);
 	}
-	if (virtual_eyepiece)
+	if (see_through)
 		discard;
 	return float4(seen, 1.0);
 }
@@ -1707,6 +1730,41 @@ float4 ps_glass(v2p i) : SV_Target
 			out[2] = v[2] + 2.0f * (q[3] * cz + q[0] * cy - q[1] * cx);
 		}
 
+		// O3: the held optic's eyepiece in this eye's view (along: the sight line there, a unit vector): its centre and radius,
+		// square to the line. The finder's measurement of this gun's (2), else the catalog's (1), else the stand-in (0); -1
+		// without the gun's eye point.
+		int eyepiece_in_view(const pose& eye, float eye_shift, const body::weapon_points& points, const float (&along)[3], float (&centre)[3], float& radius)
+		{
+			float distance = 0.0f;
+			const bool known = optic_eyepiece_now(distance, radius);
+			if (!points.has_sight)
+			{
+				return -1;
+			}
+			float p[3]{};
+			to_view(eye, points.sight_eye, p);
+			p[0] -= eye_shift;
+			for (int i = 0; i < 3; ++i)
+			{
+				centre[i] = p[i] + along[i] * distance;
+			}
+			float centre_gun[3]{}, measured_radius = 0.0f;
+			if (points.has_root && eyepiece_measured(optic_key_now(), centre_gun, measured_radius))
+			{
+				float local[3]{};
+				rotate_by(points.root_rotation, centre_gun, local);
+				for (int i = 0; i < 3; ++i)
+				{
+					local[i] += points.root[i];
+				}
+				to_view(eye, local, centre);
+				centre[0] -= eye_shift;
+				radius = measured_radius;
+				return 2;
+			}
+			return known ? 1 : 0;
+		}
+
 		// Render thread, right after an eye render (which: 0 first, 1 second), before its image is copied out: the
 		// picture onto that image. True when it was drawn.
 		bool draw_lens_picture(ID3D11DeviceContext* c, int which)
@@ -1716,6 +1774,9 @@ float4 ps_glass(v2p i) : SV_Target
 			const int quads = glass_quads;
 			glass_quads = 0;
 			const int ring = which == 1 ? 1 : 0;
+			// O3: the eyepiece disc drawn into this eye render's mask (draw_eyepiece_disc).
+			const bool disc = eyepiece_disc_drawn[ring];
+			eyepiece_disc_drawn[ring] = false;
 			const std::uint64_t* area = glass_area[ring];
 			// The on-line queries are read back two eye renders late, so they are keyed by this render's draws as well (the same
 			// draws come in the same order while the optic is held).
@@ -1755,7 +1816,8 @@ float4 ps_glass(v2p i) : SV_Target
 			// line, else (its own glass closed, the SRS's hip model) a virtual eyepiece on the line; only to the eye behind
 			// the sight (a real scope shows nothing to the eye beside it). Never the flat picture then.
 			const bool glass_mode = scope_glass_on.load(std::memory_order_relaxed) && (fresh ? lens_image.magnification : optic_power_now()) >= glass_min_power;
-			if (!fresh && !(glass_mode && masked))
+			const bool disc_glass = glass_mode && disc;
+			if (!fresh && !(glass_mode && (masked || disc)))
 			{
 				glass_exit_seen = 1754;
 				return false;
@@ -1779,8 +1841,8 @@ float4 ps_glass(v2p i) : SV_Target
 			// O2: a magnifier too (its glass not found in the Prologue, 2026-12-04): the disc sits at its catalog eyepiece and is
 			// see-through where no light comes through, so it no longer stands in front of the real optic (#145).
 			const bool closed_eyepiece = optic != 0 && optic != open_glass_optic;
-			const bool virtual_eyepiece = glass_mode && !masked && sighting && closed_eyepiece;
-			const bool glass = (glass_mode && masked) || virtual_eyepiece || (masked && glass_debug.load(std::memory_order_relaxed) == 1);
+			const bool virtual_eyepiece = glass_mode && !masked && !disc && sighting && closed_eyepiece;
+			const bool glass = (glass_mode && (masked || disc)) || virtual_eyepiece || (masked && glass_debug.load(std::memory_order_relaxed) == 1);
 			if (virtual_eyepiece)
 			{
 				++glass_fallbacks;
@@ -1914,11 +1976,11 @@ float4 ps_glass(v2p i) : SV_Target
 				// field stop and exit pupil from its catalog record, the exit pupil no smaller than the VR eye box (setting
 				// scope_eye_box). The shader lights each glass pixel by optic_model::light.
 				optic_model::eye_place place{ 1.0f, 0.0f, 0.0f }; // without the gun's eye point: far off, dark
-				// O3 step: the virtual eyepiece is a disc square to the line at the optic's eyepiece (catalog: its distance ahead
-				// of the eye point and its radius), in this eye's view.
-				float eyepiece_distance = 0.0f, eyepiece_radius = 0.0f;
-				optic_eyepiece_now(eyepiece_distance, eyepiece_radius);
+				// The virtual eyepiece (an optic without a lens draw in this render) is a disc square to the line at the optic's
+				// eyepiece, in this eye's view: this gun's own once the finder has measured it (O1), else the catalog's.
+				float eyepiece_radius = 0.0f;
 				float eyepiece_centre[3]{ 0.0f, 0.0f, -1.0f };
+				int eyepiece_source = -1;
 				{
 					const body::weapon_points points = body::latest_weapon_points();
 					if (points.has_sight)
@@ -1927,27 +1989,16 @@ float4 ps_glass(v2p i) : SV_Target
 						to_view(eye, points.sight_eye, p);
 						p[0] -= eye_shift;
 						place = optic_model::place(p, r, u, along);
-						for (int i = 0; i < 3; ++i)
+						eyepiece_source = eyepiece_in_view(eye, eye_shift, points, along, eyepiece_centre, eyepiece_radius);
+						if (eyepiece_source == 2)
 						{
-							eyepiece_centre[i] = p[i] + along[i] * eyepiece_distance;
-						}
-						// O1: this gun's own eyepiece, once the finder has measured it (stereo/eyepiece_finder), in the gun's frame.
-						float centre_gun[3]{}, measured_radius = 0.0f;
-						if (points.has_root && eyepiece_measured(optic_key_now(), centre_gun, measured_radius))
-						{
-							float local[3]{}, v[3]{};
-							rotate_by(points.root_rotation, centre_gun, local);
-							for (int i = 0; i < 3; ++i)
-							{
-								local[i] += points.root[i];
-							}
-							to_view(eye, local, v);
-							v[0] -= eye_shift;
-							std::memcpy(eyepiece_centre, v, sizeof(v));
-							eyepiece_radius = measured_radius;
 							++eyepiece_from_finder;
 						}
 					}
+				}
+				if (disc_glass)
+				{
+					++eyepiece_disc_glass;
 				}
 				const optic_model::optic model{ fresh ? lens_image.magnification : optic_power_now(), optic_field_now(),
 					(std::max)(optic_exit_pupil_now(), scope_eye_box_m.load(std::memory_order_relaxed)) };
@@ -1980,7 +2031,8 @@ float4 ps_glass(v2p i) : SV_Target
 					{ r[0], r[1], r[2], model.power },
 					{ u[0], u[1], u[2], 0.0f },
 					{ along[0], along[1], along[2], model.field },
-					{ scale, virtual_eyepiece ? -1.0f : static_cast<float>(bits), sighting ? 0.0f : 1.0f, static_cast<float>(glass_debug.load(std::memory_order_relaxed)) },
+					{ scale, disc_glass ? -2.0f : virtual_eyepiece ? -1.0f : static_cast<float>(bits), sighting ? 0.0f : 1.0f,
+						static_cast<float>(glass_debug.load(std::memory_order_relaxed)) },
 					{ 1.0f, 0.12f, 0.06f, 1.0f },
 					{ glass_arts[art_eye][0].anchor[0], glass_arts[art_eye][0].anchor[1], glass_arts[art_eye][0].span, glass_arts[art_eye][0].aspect },
 					{ glass_arts[art_eye][1].anchor[0], glass_arts[art_eye][1].anchor[1], glass_arts[art_eye][1].span, glass_arts[art_eye][1].aspect },
@@ -1989,7 +2041,10 @@ float4 ps_glass(v2p i) : SV_Target
 					{ picture_up[0], picture_up[1], picture_up[2], 0.0f },
 				};
 				std::memcpy(&clip[4][0], glass_constants, sizeof(glass_constants));
-				const float model_constants[3][4]{ { place.right, place.up, place.behind, model.exit_pupil }, { optic_model::edge(model), model.field, 0.0f, 0.0f },
+				// model_edge.z: the glass is solid (dark where no light comes through) only where it is this gun's measured eyepiece;
+				// a disc at the catalog's typical place may float off the real one, so it shows what is behind it there.
+				const float model_constants[3][4]{ { place.right, place.up, place.behind, model.exit_pupil },
+					{ optic_model::edge(model), model.field, eyepiece_source == 2 ? 1.0f : 0.0f, 0.0f },
 					{ eyepiece_centre[0], eyepiece_centre[1], eyepiece_centre[2], eyepiece_radius } };
 				std::memcpy(&clip[16][0], model_constants, sizeof(model_constants));
 				if (!fresh)
@@ -2516,6 +2571,216 @@ float4 probe(float4 position : SV_Position) : SV_Target
 			return true;
 		}
 
+		// O3: the eyepiece disc's rim (eyepiece_math::disc_clip) as a triangle fan from its first point; the mask's green.
+		const char eyepiece_disc_shader[] = R"(
+cbuffer disc : register(b0)
+{
+	float4 rim[48];
+};
+float4 vs(uint id : SV_VertexID) : SV_Position
+{
+	uint corner = id % 3;
+	return rim[corner == 0 ? 0 : id / 3 + corner];
+}
+float4 ps(float4 position : SV_Position) : SV_Target { return float4(0.0, 1.0, 0.0, 0.0); }
+)";
+		static_assert(eyepiece_math::disc_points == 48, "eyepiece_disc_shader's rim");
+
+		bool eyepiece_disc_pipeline(ID3D11Device* device)
+		{
+			if (lens_reticle.disc_failed)
+			{
+				return false;
+			}
+			if (lens_reticle.disc_vs)
+			{
+				return true;
+			}
+			ComPtr<ID3DBlob> vs, ps, messages;
+			D3D11_BUFFER_DESC buffer{};
+			buffer.ByteWidth = 16 * eyepiece_math::disc_points;
+			buffer.Usage = D3D11_USAGE_DEFAULT;
+			buffer.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+			D3D11_BLEND_DESC blend{};
+			blend.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_GREEN;
+			D3D11_DEPTH_STENCIL_DESC depth{};
+			depth.DepthEnable = TRUE;
+			depth.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+			depth.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;
+			D3D11_RASTERIZER_DESC raster{};
+			raster.FillMode = D3D11_FILL_SOLID;
+			raster.CullMode = D3D11_CULL_NONE;
+			raster.DepthClipEnable = FALSE;
+			if (FAILED(D3DCompile(eyepiece_disc_shader, sizeof(eyepiece_disc_shader) - 1, "eyepiece_disc", nullptr, nullptr, "vs", "vs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &vs, &messages))
+				|| FAILED(D3DCompile(eyepiece_disc_shader, sizeof(eyepiece_disc_shader) - 1, "eyepiece_disc", nullptr, nullptr, "ps", "ps_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &ps, &messages))
+				|| FAILED(device->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), nullptr, &lens_reticle.disc_vs))
+				|| FAILED(device->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, &lens_reticle.disc_ps))
+				|| FAILED(device->CreateBuffer(&buffer, nullptr, &lens_reticle.disc_constants))
+				|| FAILED(device->CreateBlendState(&blend, &lens_reticle.disc_blend))
+				|| FAILED(device->CreateDepthStencilState(&depth, &lens_reticle.disc_depth))
+				|| FAILED(device->CreateRasterizerState(&raster, &lens_reticle.disc_raster)))
+			{
+				log::write("eye pass: eyepiece disc shader failed: %s", messages ? static_cast<const char*>(messages->GetBufferPointer()) : "");
+				lens_reticle.disc_vs.Reset();
+				lens_reticle.disc_failed = true;
+				return false;
+			}
+			return true;
+		}
+
+		// O3: at the optic's first glass lens draw of an eye render, while the game's depth buffer holds the first-person gun, the
+		// eyepiece disc into the glass mask's green: depth-tested (not written), so the gun, the hands and the rim in front of it
+		// cover it. Where the glass is is then the catalog's (or this gun's measured) eyepiece, not the game's lens draws.
+		void draw_eyepiece_disc(ID3D11DeviceContext* c, int which)
+		{
+			const int ring = which == 1 ? 1 : 0;
+			if (eyepiece_disc_drawn[ring])
+			{
+				return;
+			}
+			if (!eyepiece_glass_on.load(std::memory_order_relaxed) || !world_projection_valid || projection_sx <= 0.0f || projection_sy <= 0.0f || !lens_reticle.mask_target)
+			{
+				eyepiece_disc_exit = 1;
+				return;
+			}
+			pose eye;
+			{
+				const std::lock_guard guard(lens_eye_lock);
+				if (!lens_eye_valid)
+				{
+					eyepiece_disc_exit = 2;
+					return;
+				}
+				eye = lens_eye;
+			}
+			float along[3]{}, line_up[3]{}, r[3]{}, u[3]{};
+			{
+				const std::lock_guard guard(lens_axes_lock);
+				if (!lens_axes_valid)
+				{
+					eyepiece_disc_exit = 2;
+					return;
+				}
+				std::memcpy(along, lens_along, sizeof(along));
+				std::memcpy(line_up, lens_up, sizeof(line_up));
+			}
+			const float length = std::sqrt(along[0] * along[0] + along[1] * along[1] + along[2] * along[2]);
+			if (length < 1e-4f || !lens_axes(along, line_up, r, u))
+			{
+				eyepiece_disc_exit = 2;
+				return;
+			}
+			for (float& v : along)
+			{
+				v /= length;
+			}
+			const float eye_shift = (which == 1 ? block_shift() : 0.0f) - lens_extra_dx[ring].load(std::memory_order_relaxed);
+			float centre[3]{}, radius = 0.0f;
+			const int source = eyepiece_in_view(eye, eye_shift, body::latest_weapon_points(), along, centre, radius);
+			if (source < 1) // no eye point, or only the stand-in: the lens draws found on the line stay the glass
+			{
+				eyepiece_disc_exit = 3;
+				return;
+			}
+			const eyepiece_math::projection projection{ projection_sx, projection_sy, world_projection_copy[10], world_projection_copy[14] };
+			float rim[eyepiece_math::disc_points][4]{};
+			if (!eyepiece_math::disc_clip(centre, along, r, radius, projection, eyepiece_disc_nearer, rim))
+			{
+				eyepiece_disc_exit = 4;
+				return;
+			}
+			ComPtr<ID3D11Device> device;
+			c->GetDevice(&device);
+			ComPtr<ID3D11DeviceContext1> c1;
+			if (!device || !eyepiece_disc_pipeline(device.Get()) || FAILED(c->QueryInterface(IID_PPV_ARGS(&c1))))
+			{
+				eyepiece_disc_exit = 5;
+				return;
+			}
+			// The game's state, put back afterwards.
+			ComPtr<ID3D11RenderTargetView> old_targets[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT];
+			ComPtr<ID3D11DepthStencilView> old_depth_view;
+			{
+				ID3D11RenderTargetView* targets[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT]{};
+				ID3D11DepthStencilView* depth_view = nullptr;
+				c->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, targets, &depth_view);
+				for (UINT i = 0; i < D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT; ++i)
+				{
+					old_targets[i].Attach(targets[i]);
+				}
+				old_depth_view.Attach(depth_view);
+			}
+			if (!old_depth_view)
+			{
+				eyepiece_disc_exit = 6;
+				return;
+			}
+			ComPtr<ID3D11BlendState> blend;
+			float factor[4]{};
+			UINT sample_mask = 0;
+			c->OMGetBlendState(&blend, factor, &sample_mask);
+			ComPtr<ID3D11DepthStencilState> depth;
+			UINT reference = 0;
+			c->OMGetDepthStencilState(&depth, &reference);
+			ComPtr<ID3D11RasterizerState> raster;
+			c->RSGetState(&raster);
+			D3D11_PRIMITIVE_TOPOLOGY topology{};
+			c->IAGetPrimitiveTopology(&topology);
+			ComPtr<ID3D11InputLayout> layout;
+			c->IAGetInputLayout(&layout);
+			ComPtr<ID3D11VertexShader> vs;
+			ComPtr<ID3D11PixelShader> ps;
+			c->VSGetShader(&vs, nullptr, nullptr);
+			c->PSGetShader(&ps, nullptr, nullptr);
+			ComPtr<ID3D11Buffer> vs_cb;
+			UINT vs_first = 0, vs_count = 0;
+			c1->VSGetConstantBuffers1(0, 1, &vs_cb, &vs_first, &vs_count);
+
+			c->UpdateSubresource(lens_reticle.disc_constants.Get(), 0, nullptr, rim, 0, 0);
+			ID3D11RenderTargetView* mask = lens_reticle.mask_target.Get();
+			c->OMSetRenderTargets(1, &mask, old_depth_view.Get());
+			c->OMSetBlendState(lens_reticle.disc_blend.Get(), nullptr, 0xffffffff);
+			c->OMSetDepthStencilState(lens_reticle.disc_depth.Get(), 0);
+			c->RSSetState(lens_reticle.disc_raster.Get());
+			c->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+			c->IASetInputLayout(nullptr);
+			c->VSSetShader(lens_reticle.disc_vs.Get(), nullptr, 0);
+			c->PSSetShader(lens_reticle.disc_ps.Get(), nullptr, 0);
+			ID3D11Buffer* own = lens_reticle.disc_constants.Get();
+			const UINT zero = 0, constants = eyepiece_math::disc_points;
+			original_vs_set_constant_buffers1(c, 0, 1, &own, &zero, &constants);
+			original_draw(c, 3 * (eyepiece_math::disc_points - 2), 0);
+
+			ID3D11Buffer* back_vs = vs_cb.Get();
+			if (vs_count)
+			{
+				original_vs_set_constant_buffers1(c, 0, 1, &back_vs, &vs_first, &vs_count);
+			}
+			else
+			{
+				original_vs_set_constant_buffers1(c, 0, 1, &back_vs, nullptr, nullptr);
+			}
+			c->VSSetShader(vs.Get(), nullptr, 0);
+			c->PSSetShader(ps.Get(), nullptr, 0);
+			c->IASetInputLayout(layout.Get());
+			c->IASetPrimitiveTopology(topology);
+			c->RSSetState(raster.Get());
+			c->OMSetDepthStencilState(depth.Get(), reference);
+			c->OMSetBlendState(blend.Get(), factor, sample_mask);
+			{
+				ID3D11RenderTargetView* targets[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT]{};
+				for (UINT i = 0; i < D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT; ++i)
+				{
+					targets[i] = old_targets[i].Get();
+				}
+				c->OMSetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, targets, old_depth_view.Get());
+			}
+			eyepiece_disc_drawn[ring] = true;
+			eyepiece_disc_source = source;
+			eyepiece_disc_exit = 0;
+			++eyepiece_discs;
+		}
+
 		bool draw_reticle_lens(ID3D11DeviceContext* c, UINT count, UINT start, INT base, bool art = true)
 		{
 			{
@@ -2726,6 +2991,10 @@ float4 probe(float4 position : SV_Position) : SV_Target
 				draw_glass_mask(c, count, start, base, glass_quads);
 				++glass_quads;
 				++glass_masks;
+			}
+			if (glass)
+			{
+				draw_eyepiece_disc(c, glass_eye);
 			}
 			c->PSSetShader(old_ps.Get(), nullptr, 0);
 			ID3D11Buffer* back = old_cb.Get();
@@ -4133,6 +4402,11 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 		scope_eye_box_m = std::isfinite(metres) ? std::fmax(0.005f, std::fmin(0.05f, metres)) : glass_eye_box;
 	}
 
+	void set_eyepiece_glass(bool on)
+	{
+		eyepiece_glass_on = on;
+	}
+
 	bool scope_glass_shown()
 	{
 		return scope_glass_on.load(std::memory_order_relaxed) && GetTickCount64() - glass_shown_at.load(std::memory_order_relaxed) < 300;
@@ -4216,6 +4490,11 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 				static_cast<unsigned long long>(glass_dark.load()), glass_remembered_seen.load(), glass_exit_seen.load(),
 				static_cast<unsigned long long>(eyepiece_from_finder.load()));
 			report += model_text;
+			char disc_text[160];
+			std::snprintf(disc_text, sizeof(disc_text), "\n  eyepiece_glass=%d discs=%llu disc_glass=%llu source=%d disc_exit=%d",
+				eyepiece_glass_on.load() ? 1 : 0, static_cast<unsigned long long>(eyepiece_discs.load()), static_cast<unsigned long long>(eyepiece_disc_glass.load()),
+				eyepiece_disc_source.load(), eyepiece_disc_exit.load());
+			report += disc_text;
 			report += "\n  " + eyepiece_finder_report();
 		}
 		for (int k = 0; k < glass_max_arts && k < glass_arts_seen.load(); ++k)

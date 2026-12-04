@@ -396,6 +396,7 @@ namespace bfvr::core
 			stereo::set_sight_lens(store.boolean("sight_lens", true), store.real("sight_lens_fov", 0.0f), store.real("sight_lens_brightness", 4.0f));
 			stereo::set_scope_glass(store.boolean("scope_glass", true));
 			stereo::set_eyepiece_finder(store.boolean("eyepiece_finder", true));
+			stereo::set_eyepiece_glass(store.boolean("eyepiece_glass", true));
 			weapon::set_zoom_mesh_always(store.boolean("sight_lens", true));
 			weapon::set_sight_lens_cone(store.real("sight_lens_cone", 8.0f));
 			stereo::set_foveation(store.text("foveation", "off"));

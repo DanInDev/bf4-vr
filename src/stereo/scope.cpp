@@ -67,6 +67,7 @@ namespace bfvr::stereo
 		constexpr float default_eyepiece = 0.148f, default_eyepiece_radius = 0.02f;
 		std::atomic<float> optic_eyepiece{ default_eyepiece };
 		std::atomic<float> optic_eyepiece_radius{ default_eyepiece_radius };
+		std::atomic<bool> optic_eyepiece_known{};
 		bool last_at_hip{};
 		// The pipe "optic" report: the held optic's record and the sighting eye in its frame.
 		const weapon::optic_record* last_record{};
@@ -183,6 +184,7 @@ namespace bfvr::stereo
 		const bool eyepiece_known = record && record->eyepiece_known != weapon::known::open && record->eyepiece > 0.0f && record->eyepiece_radius > 0.0f;
 		optic_eyepiece = eyepiece_known ? record->eyepiece : default_eyepiece;
 		optic_eyepiece_radius = eyepiece_known ? record->eyepiece_radius : default_eyepiece_radius;
+		optic_eyepiece_known = eyepiece_known;
 		last_record = record;
 		last_place_valid = false;
 		if (at_hip)
@@ -282,10 +284,11 @@ namespace bfvr::stereo
 		return optic_exit_pupil.load(std::memory_order_relaxed);
 	}
 
-	void optic_eyepiece_now(float& distance, float& radius)
+	bool optic_eyepiece_now(float& distance, float& radius)
 	{
 		distance = optic_eyepiece.load(std::memory_order_relaxed);
 		radius = optic_eyepiece_radius.load(std::memory_order_relaxed);
+		return optic_eyepiece_known.load(std::memory_order_relaxed);
 	}
 
 	std::string optic_report()

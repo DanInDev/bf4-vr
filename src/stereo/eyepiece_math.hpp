@@ -79,4 +79,20 @@ namespace bfvr::stereo::eyepiece_math
 	// The entry after this measurement.
 	const entry& observe(memory& m, std::uint64_t key, const float (&centre)[3], float radius);
 	const entry* lookup(const memory& m, std::uint64_t key);
+
+	// O3: the eyepiece's glass as a disc square to the sight line, in an eye render's clip space, so it can be drawn with the
+	// game's depth buffer bound (the first-person gun, hands and rim in front of it cover it). The game's projection: x and y
+	// scales, and depth = b / distance - a (re/notes/weapon.md "Eyepiece census": a = -1, b = -0.06). 'nearer' moves the disc's
+	// depth (not its outline) that far toward the eye, so the rim it sits on does not cover it.
+	struct projection
+	{
+		float sx{}, sy{}, a{}, b{};
+	};
+	constexpr int disc_points = 48;
+	// The disc's rim, disc_points clip positions in turn (a triangle fan from the first); false when the disc is not wholly
+	// ahead of the eye or the axes or the projection are degenerate.
+	bool disc_clip(const float (&centre)[3], const float (&along)[3], const float (&right)[3], float radius, const projection& p, float nearer,
+		float (&clip)[disc_points][4]);
+	// The view distance a depth value stands for (the inverse of the projection's depth).
+	float depth_distance(const projection& p, float depth);
 }

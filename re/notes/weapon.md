@@ -2133,3 +2133,23 @@ reading wanted 1.5 cm). Monitor, finder on and off (`eyeshot2`, eye 6-7 cm behin
 stand-in spills over the housing. AK-12 PKA: 20.5 cm, radius 1.54 cm, the picture inside the PKA's ring; off, over it.
 The stencil marks hands as well as the gun: a hand before the eye is measured as a housing (the 3-reading agreement and
 the 5 mm cap limit it).
+
+## The glass at the eyepiece (2026-12-04, monitor, Release, Prologue, O3)
+
+The glass is no longer found among the game's lens draws. At the optic's first lens draw of each eye render
+(`draw_reticle_lens`, the game's depth buffer bound and holding the first-person gun), `draw_eyepiece_disc` draws a
+48-sided disc square to the sight line at the eyepiece (the finder's, else the catalog's) into the glass mask's green
+channel: depth test LESS_EQUAL, no depth write, the disc's depth 3 mm nearer than its outline (`eyepiece_math::disc_clip`,
+depth = b / distance - a, unit-tested). `ps_glass` takes it as the glass (`glass.y = -2`). Pipe `optic`: `discs=`,
+`disc_glass=`, `source=` (1 catalog, 2 finder), `disc_exit=`.
+
+- **AUG + magnifier** (the optic whose lens draws barely reach the screen here): the disc drawn and composed in every eye
+  render; the finder measured the AUG's own eyepiece at 15.0 cm, radius 1.03 cm (the catalog's 14.8 / 1.45 is the AK-12's).
+  With the eye 1.2 cm aside, the tube's near wall covers part of the glass (with `eyepiece_glass 0` the depth-free disc is
+  a whole circle over the wall).
+- **M39 + ACOG sweep**: at 30 cm back a small bright disc inside the ACOG's opening, filling it by 10 cm; from the side the
+  crescent; the catalog's value for the first step, the finder's from the next.
+- **Second-eye strays** in 4 of 12 shots with the disc and 7 of 12 without (in bursts): not caused by it (O5).
+- Dead end: a fake off hand cannot be put in front of the sight line to show the occlusion: at 12 cm before the eye the
+  arm's solver swings the arm up over the gun. The tube wall seen from the side is the test instead.
+- `givegun` names are case-sensitive: the M39's ACOG is `U_M39EBR_Acog` (`U_M39EBR_ACOG`: "no attachment").

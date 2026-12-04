@@ -48,8 +48,8 @@ namespace bfvr::stereo
 	float optic_exit_pupil_now();
 	// O3 step: the held optic's eyepiece, metres ahead of the game's eye point on the line, and its radius: the catalog's
 	// typical one (the same optic sits differently on each gun: stereo/eyepiece_finder measures the gun's own and wins once
-	// confirmed), else 14.8 cm and 2 cm.
-	void optic_eyepiece_now(float& distance, float& radius);
+	// confirmed), else 14.8 cm and 2 cm. True when the catalog knows it (false: the stand-in).
+	bool optic_eyepiece_now(float& distance, float& radius);
 	// Pipe "optic": the held optic's catalog record, the sighting eye in its frame and the optic model's reach, and the
 	// eye pass's glass counters.
 	std::string optic_report();
