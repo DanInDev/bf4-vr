@@ -62,10 +62,12 @@ namespace bfvr::weapon
 			{ "scope", "Rifle_Scope", k::magnified, 6.0f, assumed, 5.45f, false, 0.38f, 0.0025f, 0.09f, 0, 0, open,
 				"hip model: closed eyepiece, 3 lens draws ahead of it, none on the line (virtual eyepiece)", measured, true, measured,
 				"SRS, Shanghai 2026-11-19 (#138, #139); reticle: mil-dot crosshair (2026-11-24)" },
-			// Not handled as optics yet (O6, #166): counted as iron sights, so the game aims and draws its own effect.
-			{ "irnv", "IRNV", k::none, 1.0f, measured, 1.0f, false, 0.38f, 0.004f, 0, 0, 0, open, "a 6-index additive quad", measured, false, open,
-				"CZ-805, Shanghai (#137, #165): the game's aim turns the whole view green" },
-			{ "atnthor", "ATN_Thor", k::none, 1.0f, assumed, 0, false, 0.38f, 0.004f, 0, 0, 0, open, "", open, false, open, "thermal; also spelled ATN-Thor (#165)" },
+			// O6 (#166): night vision and thermal in the eyepiece only. Magnified sights to the mod (their picture in their own
+			// glass, no game aim: that turned the whole view green and hid the gun), shown at their power even at 1x.
+			{ "irnv", "IRNV", k::magnified, 1.0f, measured, 1.0f, false, 0.38f, 0.004f, 0.05f, 0, 0, open, "a 6-index additive quad", measured, false, open,
+				"CZ-805, Shanghai (#137, #165): the game's aim turns the whole view green", optic_vision::night },
+			{ "atnthor", "ATN_Thor", k::magnified, 2.0f, assumed, 1.75f, false, 0.38f, 0.004f, 0.05f, 0, 0, open, "", open, false, open,
+				"thermal; also spelled ATN-Thor (#165); 2x is BF4's FLIR; zoom data: M416, Prologue 2026-12-04 (#166)", optic_vision::thermal },
 		};
 		// clang-format on
 

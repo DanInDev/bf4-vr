@@ -13,7 +13,7 @@ DOC = ROOT / "docs" / "optics.md"
 BEGIN = "<!-- optic catalog: tools/optics_doc.py -->"
 END = "<!-- end of optic catalog -->"
 FIELDS = ["key", "name", "kind", "power", "power_known", "sp_power", "clear_at_hip", "field", "exit_pupil", "eye_relief", "eyepiece",
-          "eyepiece_radius", "eyepiece_known", "glass", "glass_known", "zoom_card", "zoom_card_known", "evidence"]
+          "eyepiece_radius", "eyepiece_known", "glass", "glass_known", "zoom_card", "zoom_card_known", "evidence", "vision"]
 
 
 def split_top(text):
@@ -40,6 +40,8 @@ def records():
         values = split_top(" ".join(block.split()))
         # Adjacent string literals ("a" "b") are one string.
         values = [re.sub(r'"\s+"', "", v) for v in values]
+        if len(values) == len(FIELDS) - 1:
+            values.append("optic_vision::day")
         if len(values) != len(FIELDS):
             raise SystemExit(f"optic_catalog.cpp: a row with {len(values)} fields: {values[:2]}")
         out.append(dict(zip(FIELDS, values)))
@@ -61,6 +63,9 @@ def table():
     for r in records():
         known = lambda k: r[k].split("::")[-1] if "::" in r[k] else r[k]
         kind = r["kind"].split("::")[-1]
+        vision = r["vision"].split("::")[-1]
+        if vision != "day":
+            kind += ", " + {"night": "night vision", "thermal": "thermal"}.get(vision, vision)
         eyepiece = "-" if known("eyepiece_known") == "open" else f"{number(r['eyepiece'], 100, 1)} / {number(r['eyepiece_radius'], 100, 2)} ({known('eyepiece_known')})"
         glass = r["glass"].strip('"') or "-"
         zoom = "-" if known("zoom_card_known") == "open" else ("a black card: the hip model is drawn" if r["zoom_card"] == "true" else "the optic") + f" ({known('zoom_card_known')})"

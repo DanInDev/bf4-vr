@@ -47,6 +47,12 @@ light could come through (`optic_model::reach`), and the glass shows dark until 
   the hip model, the real scope, is drawn. Their reticle is a quad of that zoom model: it is captured once per gun and
   scope (the zoom model forced for a few frames, its parts the hip model does not draw hidden) and drawn in the glass
   (setting `scope_reticle_capture`, pipe `scopecapture`).
+- **Night vision and thermal (O6, #166):** the IRNV and the ATN Thor are magnified sights with a `vision` in the catalog:
+  no game aim (that turned the whole view green and hid the gun), their picture in their own glass at their power, 1x
+  included (the IRNV's campaign zoom data is 1x, the Thor's 1.75x). The scope compose gives the picture its look: the
+  IRNV an image intensifier (green phosphor, grain, automatic brightness), the Thor a white-hot imager at 320 pixels
+  across with automatic gain. The Thor's "heat" is the picture's light: soldiers do not glow yet (the game's FLIR, a
+  per-view render mode, is the lead). Setting `scope_vision`, panel row "Night vision and thermal".
 - **The finder keeps one memory per line source** (the hip estimate, the game's aim line): a reading on an estimate that
   misses the optic (a bolt gun's, 10 cm low) never stands for the aim line.
 
@@ -92,8 +98,8 @@ diagonal and sideways, `optic` and `eyeshot2` at each step) is the check for a n
 | Hunter (`hunter`) | magnified | 6 (assumed) | - | 0.38 | 5 | 9 | - | - (open) | a black card: the hip model is drawn (assumed) | - |
 | Ballistic_Scope (`ballistic`) | magnified | 14 (assumed) | - | 0.38 | 3 | 9 | - | - (open) | a black card: the hip model is drawn (measured) | reticle: fine crosshair (SRS, Shanghai 2026-11-24) |
 | Rifle_Scope (`scope`) | magnified | 6 (assumed) | 5.45 | 0.38 | 5 | 9 | - | hip model: closed eyepiece, 3 lens draws ahead of it, none on the line (virtual eyepiece) (measured) | a black card: the hip model is drawn (measured) | SRS, Shanghai 2026-11-19 (#138, #139); reticle: mil-dot crosshair (2026-11-24) |
-| IRNV (`irnv`) | none | 1 (measured) | 1 | 0.38 | 8 | - | - | a 6-index additive quad (measured) | - | CZ-805, Shanghai (#137, #165): the game's aim turns the whole view green |
-| ATN_Thor (`atnthor`) | none | 1 (assumed) | - | 0.38 | 8 | - | - | - (open) | - | thermal; also spelled ATN-Thor (#165) |
+| IRNV (`irnv`) | magnified, night vision | 1 (measured) | 1 | 0.38 | 8 | 5 | - | a 6-index additive quad (measured) | - | CZ-805, Shanghai (#137, #165): the game's aim turns the whole view green |
+| ATN_Thor (`atnthor`) | magnified, thermal | 2 (assumed) | 1.75 | 0.38 | 8 | 5 | - | - (open) | - | thermal; also spelled ATN-Thor (#165); 2x is BF4's FLIR; zoom data: M416, Prologue 2026-12-04 (#166) |
 <!-- end of optic catalog -->
 
 ## Findings on the way (2026-12-04, Prologue)

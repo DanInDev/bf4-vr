@@ -96,8 +96,7 @@ int main()
 		}
 		const std::string id = armory::attachment_id("U_SRS", key).empty() ? armory::attachment_id("U_CZ805", key) : armory::attachment_id("U_SRS", key);
 		expect(!id.empty(), "each scope key exists on the SRS or the CZ-805");
-		// #166: the IRNV and the ATN Thor stay with the game's aim (its night vision) until their glass gets that look.
-		if (!id.empty() && key != "irnv" && key != "thor")
+		if (!id.empty())
 		{
 			expect(classify_optic(id.c_str()).kind != optic_kind::none, "the optic table knows each Armory scope (else the game's aim hides the gun)");
 		}

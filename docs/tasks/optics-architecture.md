@@ -86,7 +86,7 @@ that saves a contact sheet per optic and records pass or fail in `docs/optics.md
 | O3 | The glass drawn from the catalog's eyepiece, replacing stage 4's search, latch, virtual eyepiece and eye box | The AUG magnifier in the Prologue shows its 1.73x; the monitor sweep shows a fade, no switch, for every optic |
 | O4 | Clipping: measure what cuts the scope's view (near planes, the scope render, strays over the glass) and fix that | An eye pressed to each optic shows its housing whole and the picture uncut |
 | O5 | Second-eye strays: name the failing draws, then per-eye render or GPU patch | `tools/stray_check.ps1 -Configs` (on `eyepass/arena-table`) shows no whole-gun outliers over 40 shots |
-| O6 | The special optics on the same model: night vision and thermal inside the eyepiece only (#166), variable zoom, canted sights | Each in the catalog with a sweep result |
+| O6 | The special optics on the same model: night vision and thermal inside the eyepiece only (#166), variable zoom, canted sights | Each in the catalog with a sweep result. 2026-12-04: IRNV and Thor in their glass (`vision`, AIM-34); open: real heat for the Thor, variable zoom, canted |
 
 Each step: gate green, the monitor sweep's contact sheet, a headset row; the catalog's status column is the checklist.
 

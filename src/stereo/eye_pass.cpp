@@ -1259,6 +1259,11 @@ namespace bfvr::stereo
 		std::atomic<int> glass_pick_seen{ -1 };
 		std::atomic<std::uint64_t> glass_area_seen[glass_max_quads]{};
 		constexpr float glass_min_power = 1.25f;
+		// The optic's glass shows its own picture: a magnifying power, or a 1x night-vision or thermal sight (#166).
+		bool glass_power(float power)
+		{
+			return power >= glass_min_power || (power >= 1.0f && optic_vision_now() != 0);
+		}
 		// Owner 2026-11-24: the optic's own reticle in its glass. Each reticle quad of a magnifying optic drawn in an eye
 		// render (the ACOG: its lines, then its chevron; a scope: one art) is kept with its texture and placement; the glass
 		// samples them by the slope off the sight line, magnified with the world, in the art's own colours. Render thread.
@@ -1591,7 +1596,7 @@ namespace bfvr::stereo
 				}
 				const std::uint64_t kit = gun_kit_now();
 				const bool wanted = reticle_capture_on.load(std::memory_order_relaxed) && scope_glass_on.load(std::memory_order_relaxed)
-					&& !safety::mod_disabled() && kit && optic_zoom_card_now() && optic_power_now() >= glass_min_power && !cached_art_for(kit)
+					&& !safety::mod_disabled() && kit && optic_zoom_card_now() && glass_power(optic_power_now()) && !cached_art_for(kit)
 					&& !capture_has_failed(kit);
 				switch (capture)
 				{
@@ -1710,7 +1715,7 @@ namespace bfvr::stereo
 			}
 			const cached_scope_art* entry = cached_art_for(gun_kit_now());
 			const float power = optic_power_now();
-			if (!entry || power < glass_min_power)
+			if (!entry || !glass_power(power))
 			{
 				return;
 			}
@@ -2075,7 +2080,7 @@ float4 ps_glass(v2p i) : SV_Target
 			// With the glass on, a magnified optic shows the picture only through the glass: its lens draws on the sight
 			// line, else (its own glass closed, the SRS's hip model) a virtual eyepiece on the line; only to the eye behind
 			// the sight (a real scope shows nothing to the eye beside it). Never the flat picture then.
-			const bool glass_mode = scope_glass_on.load(std::memory_order_relaxed) && (fresh ? lens_image.magnification : optic_power_now()) >= glass_min_power;
+			const bool glass_mode = scope_glass_on.load(std::memory_order_relaxed) && glass_power(fresh ? lens_image.magnification : optic_power_now());
 			const bool disc_glass = glass_mode && disc;
 			if (!fresh && !(glass_mode && (masked || disc)))
 			{
@@ -2580,7 +2585,7 @@ float4 probe(float4 position : SV_Position) : SV_Target
 		// stencil-tested against ref 2, no depth write, the lens blend; cheap checks first (every small indexed draw).
 		bool glass_lens_draw(ID3D11DeviceContext* c)
 		{
-			if (!scope_glass_on.load(std::memory_order_relaxed) || optic_power_now() < glass_min_power)
+			if (!scope_glass_on.load(std::memory_order_relaxed) || !glass_power(optic_power_now()))
 			{
 				return false;
 			}
@@ -2747,7 +2752,7 @@ float4 probe(float4 position : SV_Position) : SV_Target
 		bool eyepiece_request_for(ID3D11DeviceContext* c, int which, eyepiece_request& request)
 		{
 			const std::uint64_t key = optic_key_now();
-			if (optic_power_now() < glass_min_power || !eyepiece_finder_wants(key) || projection_sx <= 0.0f || projection_sy <= 0.0f || !world_projection_valid)
+			if (!glass_power(optic_power_now()) || !eyepiece_finder_wants(key) || projection_sx <= 0.0f || projection_sy <= 0.0f || !world_projection_valid)
 			{
 				return false;
 			}
@@ -3063,7 +3068,7 @@ float4 ps(float4 position : SV_Position) : SV_Target { return float4(0.0, 1.0, 0
 				const bool wanted = depth_view && eyepiece_request_for(c, glass_eye, request);
 				eyepiece_finder_step(c, depth_view.Get(), wanted ? &request : nullptr);
 			}
-			if (!art && !(scope_glass_on.load(std::memory_order_relaxed) && optic_power_now() >= glass_min_power && glass_quads < glass_max_quads))
+			if (!art && !(scope_glass_on.load(std::memory_order_relaxed) && glass_power(optic_power_now()) && glass_quads < glass_max_quads))
 			{
 				return false;
 			}
@@ -3163,7 +3168,7 @@ float4 ps(float4 position : SV_Position) : SV_Target { return float4(0.0, 1.0, 0
 			{
 				const float scope_power = optic_power_now();
 				reticle_material scope_art;
-				if (scope_power >= glass_min_power && scope_art_for_draw(c, count, start, base, scope_art))
+				if (glass_power(scope_power) && scope_art_for_draw(c, count, start, base, scope_art))
 				{
 					const float level_fov = optic_level_fov_now();
 					note_glass_art(c, scope_art, glass_reticle_span(scope_art_span(scope_art.aspect, level_fov > 0.5f ? level_fov : 10.0f), scope_power));
@@ -3186,7 +3191,7 @@ float4 ps(float4 position : SV_Position) : SV_Target { return float4(0.0, 1.0, 0
 			// #139: a magnifying level with a fresh scope picture: this quad only marks the glass (draw_glass_mask).
 			const float power = optic_power_now();
 			glass_power_seen = power;
-			bool glass = scope_glass_on.load(std::memory_order_relaxed) && power >= glass_min_power && lens_quad_blend(c);
+			bool glass = scope_glass_on.load(std::memory_order_relaxed) && glass_power(power) && lens_quad_blend(c);
 			if (glass)
 			{
 				// O2: marked with or without a picture ready (draw_lens_picture shows the glass dark without one).
@@ -3228,7 +3233,7 @@ float4 ps(float4 position : SV_Position) : SV_Target { return float4(0.0, 1.0, 0
 				{ material_art.anchor[0], material_art.anchor[1], material_art.aspect, 0.0f },
 			};
 			// The optic's own reticle art, for the glass's picture (draw_lens_picture samples it by the same slope).
-			if (art && material_art.known && power >= glass_min_power)
+			if (art && material_art.known && glass_power(power))
 			{
 				note_glass_art(c, material_art, glass_reticle_span(span, power));
 			}

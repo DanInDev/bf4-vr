@@ -31,6 +31,8 @@ namespace bfvr::stereo
 		std::uint64_t at{};         // GetTickCount64 of the image
 	};
 	scope_image latest_scope_image();
+	// #166: a night-vision or thermal sight's picture gets its look (green intensifier, white-hot); false = the day picture.
+	void set_scope_vision(bool on);
 
 	std::string scope_compose_report();
 }

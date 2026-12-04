@@ -66,6 +66,7 @@ namespace bfvr::stereo
 		std::atomic<std::uint64_t> gun_kit{};
 		std::atomic<bool> optic_zoom_card{};
 		std::atomic<bool> optic_magnifier{};
+		std::atomic<int> optic_vision{}; // weapon::optic_vision of the held optic (#166)
 		std::atomic<float> optic_field{ 0.38f };
 		std::atomic<float> optic_exit_pupil{ 0.004f };
 		std::atomic<float> optic_eye_relief{}; // O4: metres behind the eyepiece, the real optic's (catalog)
@@ -139,7 +140,7 @@ namespace bfvr::stereo
 		const float unlearned = magnifier ? magnifier_default : scope_level ? sight.optics.magnification : 1.0f;
 		const float hip_zoom = data_zoom > 0.0f ? data_zoom
 			: sight.valid && sight.selected > 0 ? learned.lookup(sight.weapon, sight.selected, unlearned) : 1.0f;
-		const bool at_hip = !aiming && hip_zoom >= min_magnification;
+		bool at_hip = !aiming && hip_zoom >= min_magnification;
 		optic_power = sight.valid && sight.selected > 0 ? hip_zoom : 0.0f;
 		// The drawn gun and its optic, whatever level is selected: the arm code keeps its sight line per kit. Not published
 		// while the sight state or the attachments are unreadable (they drop out for a frame now and then: a 0 or a kit
@@ -229,9 +230,16 @@ namespace bfvr::stereo
 		optic_eyepiece_known = eyepiece_known;
 		last_record = record;
 		last_place_valid = false;
+		// #166: a night-vision or thermal sight shows its picture in its glass at any power, 1x included.
+		const weapon::optic_vision vision = record && !magnifier ? record->vision : weapon::optic_vision::day;
+		optic_vision = static_cast<int>(vision);
+		if (vision != weapon::optic_vision::day && !aiming && sight.valid && sight.selected > 0)
+		{
+			at_hip = true;
+		}
 		if (at_hip)
 		{
-			zoom = hip_zoom;
+			zoom = (std::max)(hip_zoom, 1.0f);
 			wanted = true;
 		}
 		last_sight = sight;
@@ -323,6 +331,11 @@ namespace bfvr::stereo
 	bool optic_zoom_card_now()
 	{
 		return optic_zoom_card.load(std::memory_order_relaxed);
+	}
+
+	int optic_vision_now()
+	{
+		return optic_vision.load(std::memory_order_relaxed);
 	}
 
 	bool optic_is_magnifier_now()

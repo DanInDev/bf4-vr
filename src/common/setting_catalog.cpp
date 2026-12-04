@@ -91,6 +91,7 @@ namespace bfvr::settings
 			{ "eyepiece_glass", "Weapon", "Aiming", "Glass at eyepiece", "The optic's view sits in its eyepiece, behind your hands and its rim", "" },
 			{ "gun_depth_clamp", "Weapon", "Aiming", "Gun close to eye", "The gun is not cut open when your eye is pressed to a sight", "" },
 			{ "scope_reticle_capture", "Weapon", "Aiming", "Scope crosshair", "Rifle scopes show their own crosshair in the glass", "" },
+			{ "scope_vision", "Weapon", "Aiming", "Night vision and thermal", "IRNV and Thor show their look in their glass only", "" },
 			{ "scope_eye_box", "Weapon", "Aiming", "Scope eye box", "the optic's exit pupil, cm: larger is more forgiving", "" },
 			{ "sight_lens_cone", "Weapon", "Aiming", "Clear lens angle", "Degrees off the sight line the lens stays clear", "", true },
 			{ "sight_lens_fov", "Weapon", "Aiming", "Reticle size", "Aiming view it is sized for (0 = the optic's own)", "" },

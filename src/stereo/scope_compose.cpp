@@ -32,6 +32,7 @@ cbuffer scope : register(b0)
 {
 	float4 shape;  // dot radius, edge width, edge darkening, unused (fractions of the lens radius)
 	float4 colour; // dot colour, alpha = strength
+	float4 look;   // #166: x = 0 day, 1 night vision, 2 thermal; y = frame (the grain's seed); z = the intensifier's gain
 };
 struct vertex { float4 position : SV_Position; float2 uv : TEXCOORD0; };
 vertex vs(uint id : SV_VertexID)
@@ -46,6 +47,40 @@ float4 ps(vertex v) : SV_Target
 	float2 p = v.uv * 2 - 1;
 	float r = length(p);
 	float3 c = source.SampleLevel(linear_clamp, v.uv, 0).rgb;
+	float3 luma = float3(0.2126, 0.7152, 0.0722);
+	// #166: both imagers hold their screen level (an intensifier's automatic brightness control, a thermal imager's
+	// automatic gain): the gain follows the picture's mean light, from nine points across it.
+	float mean = 0;
+	if (look.x > 0.5)
+	{
+		for (int y = -1; y <= 1; ++y)
+		{
+			for (int x = -1; x <= 1; ++x)
+			{
+				mean += dot(source.SampleLevel(linear_clamp, 0.5 + float2(x, y) * 0.25, 0).rgb, luma);
+			}
+		}
+		mean = max(mean / 9, 1e-3);
+	}
+	if (look.x > 1.5)
+	{
+		// A thermal imager: few pixels (an ATN Thor's 320 across), white-hot. The picture's light stands in for heat.
+		float2 cell = 1.0 / 320.0;
+		float3 soft = c + source.SampleLevel(linear_clamp, v.uv + cell * float2(0.5, 0.5), 0).rgb + source.SampleLevel(linear_clamp, v.uv + cell * float2(-0.5, 0.5), 0).rgb
+			+ source.SampleLevel(linear_clamp, v.uv + cell * float2(0.5, -0.5), 0).rgb + source.SampleLevel(linear_clamp, v.uv + cell * float2(-0.5, -0.5), 0).rgb;
+		float heat = dot(soft * 0.2, luma) * clamp(0.3 / mean, 0.25, 4);
+		c = saturate((heat - 0.05) * 1.3).xxx;
+	}
+	else if (look.x > 0.5)
+	{
+		// An image intensifier: the light amplified on a green phosphor, with the tube's grain strongest in the dark.
+		float gain = clamp(0.35 / mean, 1, look.z);
+		float lit = 1 - exp(-1.6 * dot(c, luma) * gain);
+		float2 grain_cell = floor(v.position.xy / 1.5) + look.y * float2(17.3, 41.9);
+		float grain = frac(sin(dot(grain_cell, float2(12.9898, 78.233))) * 43758.5453) - 0.5;
+		lit = saturate(lit + grain * 0.18 * (1 - 0.7 * lit));
+		c = lit * float3(0.32, 1.0, 0.45);
+	}
 	c *= 1 - shape.z * smoothstep(0.7, 1.0, r);
 	float dot_alpha = colour.a * saturate((shape.x - r) / max(shape.x * 0.35, 1e-4) + 0.5);
 	c = lerp(c, colour.rgb, dot_alpha);
@@ -58,6 +93,7 @@ float4 ps(vertex v) : SV_Target
 		{
 			float shape[4];
 			float colour[4];
+			float look[4];
 		};
 
 		std::mutex lock;
@@ -75,6 +111,7 @@ float4 ps(vertex v) : SV_Target
 		scope_image latest;
 		std::atomic<std::uint64_t> composed{};
 		std::atomic<std::uint64_t> errors{};
+		std::atomic<bool> scope_vision_on{ true };
 
 		ComPtr<ID3DBlob> compile(const char* entry, const char* target)
 		{
@@ -208,7 +245,9 @@ float4 ps(vertex v) : SV_Target
 
 		// #139: the optic's own glass draws the optic's own reticle over the picture: no dot burnt in then.
 		const float dot = scope_glass_shown() ? 0.0f : 0.95f;
-		const constants values{ { 0.022f, 0.04f, 0.35f, 0.0f }, { 1.0f, 0.12f, 0.06f, dot } };
+		const float vision = scope_vision_on.load(std::memory_order_relaxed) ? static_cast<float>(optic_vision_now()) : 0.0f;
+		const constants values{ { 0.022f, 0.04f, 0.35f, 0.0f }, { 1.0f, 0.12f, 0.06f, dot },
+			{ vision, static_cast<float>(composed.load() % 997), 16.0f, 0.0f } };
 		context->UpdateSubresource(constant_buffer.Get(), 0, nullptr, &values, 0, 0);
 
 		saved_pipeline state;
@@ -252,6 +291,11 @@ float4 ps(vertex v) : SV_Target
 		}
 		latest.at = GetTickCount64();
 		return true;
+	}
+
+	void set_scope_vision(bool on)
+	{
+		scope_vision_on = on;
 	}
 
 	scope_image latest_scope_image()
