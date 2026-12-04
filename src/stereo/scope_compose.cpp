@@ -171,6 +171,15 @@ float4 ps(vertex v) : SV_Target
 		}
 	}
 
+	void prepare_scope_compose(ID3D11Device* d)
+	{
+		if (d)
+		{
+			const std::lock_guard guard(lock);
+			create_pipeline(d);
+		}
+	}
+
 	bool compose_scope(ID3D11DeviceContext* context, ID3D11Texture2D* back_buffer, float aspect, const scope_request& request)
 	{
 		if (!context || !back_buffer || !(aspect > 0.1f && aspect < 10.0f) || !(request.crop > 0.0f && request.crop <= 1.0f))

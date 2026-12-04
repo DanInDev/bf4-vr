@@ -17,7 +17,8 @@ Read those instead of reconstructing history.
   vtables; `tools/object_probe.py` / `global_scan.py` name live objects (run the dumper once first).
 - `re/MAPPING.md` what is left to reverse-engineer, by area, with method and session order;
   `re/symbols/bf4-179547.md` the registry of verified addresses/offsets (add every new finding there).
-- `docs/tasks/` holds self-contained task briefs (e.g. `smooth-stereo.md`: a smoother 3D view);
+- `docs/tasks/` holds self-contained task briefs (e.g. `smooth-stereo.md`: a smoother 3D view;
+  `optics-architecture.md`: every scope, magnifier and red dot through one optic catalog and model, O1-O6);
   start from the brief when the user names one. `all-weapons.md`: the 51 crate guns, their real mechanics and
   the work order for making each one handle like the real gun.
 - **Overlord** ([github.com/Aeka0/Overlord](https://github.com/Aeka0/Overlord)) is the quality reference: its
