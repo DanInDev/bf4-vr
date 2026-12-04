@@ -134,3 +134,29 @@ on those branches.
 **Left out for now:** catching a grenade between hands (wait for the held grenade from #36 to settle),
 knife stab, ladders, vehicles. BF3's stream view now has a BF4 counterpart (`stream_view`, 2026-11-15:
 same idea, the left eye re-aimed at a steadied level camera, drawn into the game window; docs/TOOLING.md "Recording").
+
+## The owner's headset comparison, 2026-12-04
+
+The owner played the BF3 VR fork in multiplayer (Quest 3 over Steam Link, our VU server) the same evening as BF4-VR.
+What BF3 does better, to copy:
+
+- **The ACOG** "looks AMAZING", "way better than in our setup" (#169). BF3 draws a second world render (720x720) along the
+  sight's line onto the scope's own glass mesh (BF3 fork `src/scopeview.cpp`); see the table above.
+- **The gun sounds**, "cranked" (#170). Leads: BF3's profile has `GstAudio.YourSoundSystem 2`, BF4's `4` (the "War Tapes"
+  style mix?). BF3 also plays its own reload waves cut from the game's banks.
+- **A let-go gun flies to the sling or holster** and never drops (#171, BF3 fork #67). The owner wants this in both.
+
+What BF4-VR does better, which the BF3 fork copies:
+- **The picture.** BF3's was clearly blurrier. The cause: BF3's profile had `AntiAliasingPost 3` and MSAA 2, because the
+  together launch didn't apply the mod's game settings (BF3 fork #65). BF4-VR's `docs/INSTALL.md` "Picture quality"
+  (both anti-aliasing settings off) is the reference.
+- **Knife and grenade drawn from the chest** (BF3 fork #35, #54).
+
+Both mods on Quest 3 over Steam Link:
+- **Haptic pulses under ~30 ms were not felt.** SteamVR took them without an error. BF3 now sends every pulse at least
+  50 ms (BF3 fork #17); BF4-VR sends 50 ms already (`controller_actions.cpp`).
+- **SteamVR's dashboard keeps the foreground after it closes**, and the game's keys go nowhere. The BF3 fork brings its
+  window back when the session is focused again (BF3 fork #13, `window::TakeFocus`). If BF4-VR injects keys the same way,
+  it needs the same.
+- **The Meta button leaves Steam Link:** SteamVR shuts down, and the game with it. Use the left menu button (SteamVR's
+  dashboard) to reach the desktop.
