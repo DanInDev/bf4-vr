@@ -1038,12 +1038,12 @@ namespace bfvr::weapon
 		}
 		else if (dropped_now.load(std::memory_order_relaxed) || off_hand_now.load(std::memory_order_relaxed))
 		{
-			// The gun lies on the floor, hangs on the sling or from the off hand (free hands, #38). #148: say so,
-			// a held gun that does not fire looked broken.
-			if (out.right_trigger >= 128)
+			// The gun lies on the floor, hangs on the sling or from the off hand (free hands, #38). #148: the off hand
+			// holding the gun says so (a held gun that does not fire looked broken); an empty hand's trigger is quiet
+			// (owner 2026-12-04: no pop-up for pressing it with no gun).
+			if (out.right_trigger >= 128 && !dropped_now.load(std::memory_order_relaxed))
 			{
-				ui::flash_notice(dropped_now.load(std::memory_order_relaxed) ? "Your hand is empty: grip the gun to fire"
-					: "The off hand has the gun: grip its pistol grip to fire");
+				ui::flash_notice("The off hand has the gun: grip its pistol grip to fire");
 			}
 			out.right_trigger = 0;
 		}

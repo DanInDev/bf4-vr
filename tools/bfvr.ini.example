@@ -37,7 +37,7 @@ view_crop_bottom = 0
 # The game's lens flares (the haze round the sun and bright lights, its streaks and ghost shapes) are a camera's
 # effect; in the headset they fill the view. 0 = off (default), 1 = as the game draws them.
 lens_flares = 0
-# Low-spec vignette (panel View > Rendering; fixed foveated rendering) for weaker PCs: the edges of the view
+# Low-spec vignette (panel Display > Picture; fixed foveated rendering) for weaker PCs: the edges of the view
 # get blurrier for more frame rate. NVIDIA GPUs, Turing or newer: the outer part of each eye's image is shaded
 # once per 2x2 (and in the corners 4x4) pixels; the middle stays at full rate. off | light | medium |
 # strong. Monitor, 2160x2160 per eye: off 102 fps, light 116, medium 123, strong 130; medium and strong
@@ -189,7 +189,7 @@ pose_thumb_out = 0
 # Draw every grab zone (magazine, charging handle, chest pouch, handguard, holsters) as a ring as large
 # as its reach, green while a hand is inside: for finding the spots and for tuning them.
 grab_debug = 0
-# Grab zones tuned per gun (panel Weapon > Tune grab zones): zone_edit picks a zone of the gun in your hand (handle =
+# Grab zones tuned per gun (panel Advanced > Tune grab zones, with Controls > Show advanced settings on): zone_edit picks a zone of the gun in your hand (handle =
 # charging handle, bolt or pump; magazine = the magazine or a shotgun's loading port; lid = a machine gun's lid or the
 # revolver's frame) and the rings show; zone_right / zone_up / zone_forward move it in centimetres seen from behind the
 # gun, zone_size scales it. Another gun in the hand puts its own values on the sliders. zone_file = save writes every
@@ -509,3 +509,6 @@ mark_tap = 1
 panel_opacity = 0.6
 # After a level loads, "Hold both sticks: VR settings" shows below the view for 8 s.
 menu_hint = 1
+# The panel's tuning pages (Skeleton, Advanced: hand poses, items on the body, grab zones, the pose
+# editor, HUD offsets) for experienced players. Off for a new player; saved like any setting.
+show_advanced = 0

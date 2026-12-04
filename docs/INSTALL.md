@@ -75,7 +75,7 @@ BF4's own **Options > Video** still apply on top of the mod:
 - **Antialiasing**: both **Off** (owner's recommendation, 2026-12-04). **Antialiasing Post** blurs the whole headset
   image (the setup sets it off, but a change in the game's own menu sticks in the VR copy: check it). **Antialiasing
   Deferred** (MSAA) costs frame time the headset needs more; the lenses soften edges anyway.
-- **Low-spec vignette** (the mod's panel, View > Rendering; NVIDIA): Off on a strong PC; Light or Medium blurs the edges
+- **Low-spec vignette** (the mod's panel, Display > Picture; NVIDIA): Off on a strong PC; Light or Medium blurs the edges
   of the view for more frame rate on a weaker one.
 - Steam Link's own streaming quality (bitrate, codec) also decides how sharp distant detail looks.
 

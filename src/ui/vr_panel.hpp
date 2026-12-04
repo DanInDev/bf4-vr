@@ -40,7 +40,7 @@ namespace bfvr::ui
 	// level loads (menu_hint), and that SteamVR has the controllers while the session is visible but
 	// not focused (always; its setting was removed in #48).
 	constexpr int notice_width = 768;
-	constexpr int notice_height = 80;
+	constexpr int notice_height = 130; // two lines of text (owner 2026-12-04: one line cut notices off)
 	bool vr_notice_shown();
 	// Any thread: a warning on the notice quad for a moment (after the system-menu and mark notices), e.g. why
 	// the trigger does nothing (#148). Calling it again while shown keeps it up.
