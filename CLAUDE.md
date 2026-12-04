@@ -261,5 +261,8 @@ branch; green branches are collected on `night/<date>`; three failed attempts pa
 - 2026-12-04 (O2): the mod's HLSL compiles at run time, so the gate never sees a shader error: `pass` as a variable name
   broke `ps_glass` and nothing composed for three runs that looked like a geometry bug. After a shader edit check
   `bfvr.log` for "shader failed"; pipe `optic` `exit=` names `draw_lens_picture`'s last early return.
+- 2026-12-04 (eyepiece census): the HUD-time depth-stencil (`aim_depth`, the dot's) has **no first-person gun**; read the
+  eye render's depth-stencil at a lens draw (`depthprobe optic <file> 4 eye`, stencil 0x20 = gun and arms). The rendered
+  eye includes `physical_stance_lift()`, the gun's points do not. A bolt gun's fake-hand hold puts the glove before the eye.
 - Repo Python tools run as `python -E -P tools\<tool>.py`; disassembly of the in-memory image:
   `python -E tools\disasm.py <dump.exe> <address> --full` (the dump stays outside git).

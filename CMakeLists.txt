@@ -170,6 +170,8 @@ add_library(bfvr_runtime STATIC
 	src/stereo/scope_math.cpp
 	src/stereo/lens_math.cpp
 	src/stereo/optic_model.cpp
+	src/stereo/eyepiece_math.cpp
+	src/stereo/eyepiece_finder.cpp
 	src/stereo/scope_scissor.cpp
 	src/stereo/scripted_view.cpp
 	src/stereo/steady_camera.cpp
@@ -376,6 +378,8 @@ if(BFVR_BUILD_TESTS)
 	target_link_libraries(bfvr_optics_test PRIVATE bfvr_common)
 	add_executable(bfvr_optic_catalog_test tests/optic_catalog_test.cpp src/weapon/optic_catalog.cpp)
 	target_link_libraries(bfvr_optic_catalog_test PRIVATE bfvr_common)
+	add_executable(bfvr_eyepiece_math_test tests/eyepiece_math_test.cpp src/stereo/eyepiece_math.cpp)
+	target_link_libraries(bfvr_eyepiece_math_test PRIVATE bfvr_common)
 	add_executable(bfvr_optic_model_test tests/optic_model_test.cpp src/stereo/optic_model.cpp)
 	target_link_libraries(bfvr_optic_model_test PRIVATE bfvr_common)
 	add_executable(bfvr_foregrip_test tests/foregrip_test.cpp src/weapon/foregrip.cpp)
@@ -472,6 +476,7 @@ if(BFVR_BUILD_TESTS)
 	add_test(NAME scope COMMAND bfvr_scope_test)
 	add_test(NAME optic_catalog COMMAND bfvr_optic_catalog_test)
 	add_test(NAME optic_model COMMAND bfvr_optic_model_test)
+	add_test(NAME eyepiece_math COMMAND bfvr_eyepiece_math_test)
 	add_test(NAME foveation COMMAND bfvr_foveation_test)
 	add_test(NAME palette_copy COMMAND bfvr_palette_copy_test)
 	add_test(NAME settings COMMAND bfvr_settings_test)

@@ -31,6 +31,7 @@
 #include "stereo/aim_depth.hpp"
 #include "stereo/camera_hook.hpp"
 #include "stereo/eye_pass.hpp"
+#include "stereo/eyepiece_finder.hpp"
 #include "stereo/muzzle_quads.hpp"
 #include "stereo/first_person_lights.hpp"
 #include "stereo/foveation.hpp"
@@ -394,6 +395,7 @@ namespace bfvr::core
 			stereo::set_scope_in_frame(store.boolean("scope_in_frame", true));
 			stereo::set_sight_lens(store.boolean("sight_lens", true), store.real("sight_lens_fov", 0.0f), store.real("sight_lens_brightness", 4.0f));
 			stereo::set_scope_glass(store.boolean("scope_glass", true));
+			stereo::set_eyepiece_finder(store.boolean("eyepiece_finder", true));
 			weapon::set_zoom_mesh_always(store.boolean("sight_lens", true));
 			weapon::set_sight_lens_cone(store.real("sight_lens_cone", 8.0f));
 			stereo::set_foveation(store.text("foveation", "off"));

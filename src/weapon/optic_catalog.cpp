@@ -13,6 +13,9 @@ namespace bfvr::weapon
 		// Exit pupils are the class of the real optic (objective diameter / power, halved), never measured in the game: a
 		// 3-4x combat optic ~8 mm across, a 3x magnifier ~7 mm, a 6-8x rifle scope ~5 mm, a 14x ~3 mm. Reflex sights have
 		// no exit pupil (any eye behind the window sees the dot): 3 cm stands for "the window".
+		// Eyepieces are the census's typical values (the eye render's first-person depth round the line, re/notes/weapon.md
+		// "Eyepiece census"): the distance changes with the gun's mount by up to 4 cm, so the live finder
+		// (stereo/eyepiece_finder) measures each gun's own and these stand only until it has.
 		// clang-format off
 		constexpr optic_record catalog[] = {
 			{ "magnifier", "Magnifier", k::magnifier, 1.73f, measured, 1.73f, false, 0.38f, 0.0035f, 0.148f, 0.0145f, measured,
@@ -31,17 +34,20 @@ namespace bfvr::weapon
 			{ "hd33", "HD-33", k::reflex, 1.0f, assumed, 0, false, 0.38f, 0.03f, 0, 0, open, "", open, "" },
 			{ "mini", "Mini", k::reflex, 1.0f, assumed, 0, false, 0.38f, 0.03f, 0, 0, open, "", open, "" },
 			{ "trubrite", "TruBrite", k::reflex, 1.0f, assumed, 0, false, 0.38f, 0.03f, 0, 0, open, "", open, "the Armory's lists (2026-11-25)" },
-			{ "acog", "ACOG", k::magnified, 4.0f, assumed, 2.74f, false, 0.38f, 0.004f, 0, 0, open,
+			{ "acog", "ACOG", k::magnified, 4.0f, assumed, 2.74f, false, 0.38f, 0.004f, 0.112f, 0.0108f, measured,
 				"a 30-index glass disc, lit and additive, 2-3 draws on the line", measured,
-				"power: CZ-805 and AUG, Shanghai 2026-11-19 (#138); glass: CZ-805 (#137, #139); reticle: bars and chevron (2026-11-24)" },
-			{ "pso", "PSO-1", k::magnified, 4.0f, assumed, 0, false, 0.38f, 0.003f, 0, 0, open, "", open,
-				"reticle: rangefinder and chevron (SV-98, Shanghai 2026-11-24)" },
-			{ "pka", "PKA", k::magnified, 3.4f, assumed, 0, false, 0.38f, 0.004f, 0, 0, open, "28 pixels on the line (Type 88)", measured,
-				"Type 88, Shanghai 2026-11-25 and Prologue 2026-12-04 (the stray tests)" },
-			{ "prisma", "CP1_Prismatic", k::magnified, 3.4f, assumed, 0, false, 0.38f, 0.004f, 0, 0, open, "", open, "" },
-			{ "m145", "M145", k::magnified, 3.4f, assumed, 0, false, 0.38f, 0.004f, 0, 0, open, "", open, "" },
+				"power: CZ-805 and AUG, Shanghai 2026-11-19 (#138); glass: CZ-805 (#137, #139); reticle: bars and chevron (2026-11-24); eyepiece: census, Prologue 2026-12-04 (M39 10.6, M16A4 11.2, AK-12 14.7 cm)" },
+			{ "pso", "PSO-1", k::magnified, 4.0f, assumed, 0, false, 0.38f, 0.003f, 0.152f, 0.0159f, measured, "", open,
+				"reticle: rangefinder and chevron (SV-98, Shanghai 2026-11-24); eyepiece: census, M39, Prologue 2026-12-04" },
+			{ "pka", "PKA", k::magnified, 3.4f, assumed, 0, false, 0.38f, 0.004f, 0.195f, 0.0155f, measured, "28 pixels on the line (Type 88)", measured,
+				"Type 88, Shanghai 2026-11-25 and Prologue 2026-12-04 (the stray tests); eyepiece: census, Prologue 2026-12-04 (M39 18.6, AK-12 20.5-20.8 cm)" },
+			{ "prisma", "CP1_Prismatic", k::magnified, 3.4f, assumed, 0, false, 0.38f, 0.004f, 0.146f, 0.014f, measured, "", open,
+				"eyepiece: census, M39, Prologue 2026-12-04 (13.9-15.4 cm)" },
+			{ "m145", "M145", k::magnified, 3.4f, assumed, 0, false, 0.38f, 0.004f, 0.20f, 0.016f, measured, "", open,
+				"eyepiece: census, Prologue 2026-12-04 (M39 18.7, AK-12 21.5 cm)" },
 			{ "jgm4", "JGM-4", k::magnified, 4.0f, assumed, 0, false, 0.38f, 0.004f, 0, 0, open, "", open, "" },
-			{ "compact4x", "Compact4X", k::magnified, 4.0f, assumed, 0, false, 0.38f, 0.004f, 0, 0, open, "", open, "#165: both spellings" },
+			{ "compact4x", "Compact4X", k::magnified, 4.0f, assumed, 0, false, 0.38f, 0.004f, 0.109f, 0.0105f, measured, "", open,
+				"#165: both spellings; eyepiece: census, M39, Prologue 2026-12-04" },
 			{ "pks", "PKS-07", k::magnified, 7.0f, assumed, 0, false, 0.38f, 0.0021f, 0, 0, open, "", open,
 				"SV-98, Shanghai 2026-11-25 (#165): chevrons and scale in the eyepiece" },
 			{ "cl6x", "CL6X", k::magnified, 6.0f, assumed, 4.08f, false, 0.38f, 0.0025f, 0, 0, open, "", open, "power: SRS, Shanghai 2026-11-19 (#138)" },

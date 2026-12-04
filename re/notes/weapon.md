@@ -2086,3 +2086,50 @@ then along it from 30 cm back, on a diagonal from 8 cm aside and 24 cm back, and
 - Dead end of the session: `ps_glass` used `pass` as a variable (an HLSL keyword); the lens pipeline failed to build for
   the session and nothing composed, which looked like a geometry bug for three runs. `optic` now prints `exit=` (the line
   of `draw_lens_picture`'s last early return) and `bfvr.log` has "lens shader failed".
+
+## Eyepiece census and the live finder (2026-12-04, monitor, Release, Prologue, O1)
+
+**Method.** The HUD-time depth-stencil (`stereo/aim_depth`, the depth the aim dot reads) holds the world only: the
+first-person gun is not in it (depth 1.0 or the world behind it at the optic; stencil 0/1/2, never 0x20). The eye render's
+own depth-stencil, bound at the hooked lens draw (`draw_reticle_lens`), has the gun: stencil bit 0x20 marks the gun and the
+arms, and its depth is true view distance `b / (depth + a)` with the world projection (a = -1, b = -0.06; sx 0.9324,
+sy 1.125). Pipe `depthprobe optic <file> [step px] eye` copies it at the next right-eye lens draw and writes a 128x128 grid
+round the sight line: per sample depth, distance, the point in the optic's frame (along, right, up from the game's eye
+point; right = along x up, OpenXR LOCAL is right-handed) and the slope from the eye. The file's header gives the eye in the
+same frame. The rendered eye includes `physical_stance_lift()`; the gun's points do not (the first grids put the eye 12 cm
+above the line until it was taken off).
+
+**Analysis** (`stereo/eyepiece_math`, unit-tested): from the line, in 64 directions, the first first-person sample is the
+housing's edge; a circle fit through their slopes, times the median distance, gives the rear opening's centre and radius.
+A line that lands on first-person geometry (a closed cap: the rifle scopes' hip model) walks the cap's surface instead
+(within 5 mm of its depth) and counts only walks that leave it.
+
+**Census** (fake head and hands, the right eye brought onto the line 6-8 cm behind; radius, distance ahead of the eye point):
+
+| Optic | Radius | Distance ahead |
+|---|---|---|
+| ACOG | 1.04-1.11 cm | M39 10.6, M16A4 11.2, AK-12 14.7 cm |
+| PKA | 1.54-1.56 cm | M39 18.6, AK-12 20.5-20.8 cm |
+| M145 | 1.57-1.63 cm | M39 18.7, AK-12 21.5 cm |
+| PSO-1 | 1.59 cm | M39 15.2 cm |
+| CP1 Prismatic | 1.38-1.42 cm | M39 13.9-15.4 cm |
+| Compact4X | 1.01-1.10 cm | M39 10.9 cm |
+
+- **The distance belongs to the gun, not the optic**: the same ACOG sits 4 cm farther ahead on the AK-12 than on the M39.
+  The catalog keeps typical values; the live finder (below) measures each gun's own.
+- **The hip estimate of the sight line is a few mm off the optic's axis**: eyepiece centres 0.5-0.9 mm left and 1-3.8 mm
+  below it (M145: 2 mm above).
+- Not measured: the rifle scopes (SRS): the fake-hand hold of a bolt gun puts the glove before the eye and the line misses
+  the scope; the finder measured the glove. The AUG magnifier in the Prologue (the flip never happened under fake hands),
+  VariableZoom (no edge round the line), JGM-4 (not loaded).
+
+**Live finder** (`stereo/eyepiece_finder`, setting `eyepiece_finder`): at most every 100 ms, while the eye is 2-25 cm behind
+and within 1.2 cm of the line of a magnifying optic, the eye render's depth-stencil is copied at a lens draw and read back on
+a later one (Map, DO_NOT_WAIT). After 3 agreeing readings (centre within 3 mm, radius within 1.5 mm) it keeps the eyepiece in
+the gun's frame (Wep_Root) per gun and optic (`optic_key_now`); the virtual eyepiece uses it, and while the game's aim has
+given no sample the hip estimate of the line moves onto its centre (`set_sight_axis_offset`, at most 5 mm: the SRS glove
+reading wanted 1.5 cm). Monitor, finder on and off (`eyeshot2`, eye 6-7 cm behind): M39 ACOG confirmed after 3 readings
+(10.5 cm, centre (-0.6, -1.9) mm, radius 1.07 cm): the picture sits in the ACOG's rear opening; off, the 14.8 cm / 2 cm
+stand-in spills over the housing. AK-12 PKA: 20.5 cm, radius 1.54 cm, the picture inside the PKA's ring; off, over it.
+The stencil marks hands as well as the gun: a hand before the eye is measured as a housing (the 3-reading agreement and
+the 5 mm cap limit it).

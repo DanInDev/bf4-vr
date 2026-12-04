@@ -210,6 +210,8 @@ namespace bfvr::body
 		bool floor_gun_hanging{}; // #38: on the sling (barrel down at the body), not lying on the floor
 		std::atomic<bool> gun_on_ray{ true };     // live setting gun_pose (aim / animated)
 		std::atomic<bool> gun_in_hand{ true };    // a primary or secondary gun is drawn (weapon_swap)
+		std::atomic<bool> sight_axis_valid{};     // O1: the optic's measured axis (set_sight_axis_offset)
+		std::atomic<float> sight_axis_x{}, sight_axis_y{};
 		std::atomic<float> support_weight{};       // two-handed hold, 0..1: the off hand is drawn on the gun
 		std::atomic<float> recoil_strength{ 1.0f }; // live setting recoil
 		std::atomic<float> one_hand_strength{ 1.0f }; // live setting one_hand_recoil (#60)
@@ -2176,6 +2178,16 @@ namespace bfvr::body
 						sight_eye = rig.optic >= 0
 							? ik::rotate(ik::conjugate(gun.rotation), ik::model_of(local, rig.parents, rig.optic).position - gun.position) + default_eye_from_optic
 							: geometry.sight_eye;
+						points.has_sight_estimate = true;
+						points.sight_estimate[0] = sight_eye.x;
+						points.sight_estimate[1] = sight_eye.y;
+						points.sight_estimate[2] = sight_eye.z;
+						// O1: the optic's own axis, as the eyepiece finder measured it on this gun.
+						if (sight_axis_valid.load(std::memory_order_relaxed))
+						{
+							sight_eye.x += sight_axis_x.load(std::memory_order_relaxed);
+							sight_eye.y += sight_axis_y.load(std::memory_order_relaxed);
+						}
 					}
 					const ik::vec3 sight_direction = geometry.has_ads_sight ? geometry.ads_direction : ik::vec3{ 0, 0, 1 };
 					const ik::vec3 eye = ik::rotate(to_xr, gun.position + ik::rotate(gun.rotation, sight_eye) - origin);
@@ -3692,6 +3704,13 @@ namespace bfvr::body
 	{
 		const std::lock_guard guard(rig_lock);
 		camera_axes = ik::normalize(ik::quat{ rotation[0], rotation[1], rotation[2], rotation[3] });
+	}
+
+	void set_sight_axis_offset(bool valid, float x, float y)
+	{
+		sight_axis_x = x;
+		sight_axis_y = y;
+		sight_axis_valid = valid;
 	}
 
 	weapon_points latest_weapon_points()

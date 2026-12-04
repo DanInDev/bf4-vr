@@ -19,8 +19,15 @@ light could come through (`optic_model::reach`), and the glass shows dark until 
 - **The glass:** the game's own lens draws on the sight line, remembered by their identity once seen on the line for 5
   renders (`lens_math::remember_glass`), so the glass is still found when the eye comes from the side. Where none is
   found (the M39's ACOG and the AUG's magnifier in the Prologue: their lens draws barely reach the screen there) a
-  **virtual eyepiece**: a disc square to the line at the record's eyepiece (14.8 cm ahead and 2 cm across while open),
-  see-through where no light comes through.
+  **virtual eyepiece**: a disc square to the line at the gun's own measured eyepiece (below), else the record's (14.8 cm
+  ahead and 2 cm across while open), see-through where no light comes through.
+- **The eyepiece, per gun:** the same optic sits at a different distance on each gun's mount (the ACOG 10.6 cm ahead on
+  the M39, 14.7 cm on the AK-12). The live finder (`stereo/eyepiece_finder`, setting `eyepiece_finder`, panel row "Fit
+  eyepiece to gun") reads the eye render's depth-stencil at a lens draw while the eye is 2-25 cm behind the optic and
+  within 1.2 cm of the line, finds the first-person housing's rear opening round the line (64 directions, a circle fit),
+  and after 3 agreeing readings keeps its centre and radius in the gun's frame for that gun and optic. The virtual
+  eyepiece uses it, and while the game's aim has given no sample yet, the sight line's hip estimate moves onto its
+  centre (by at most 5 mm). Pipe `optic` reports it (`eyepiece_finder=`, `measured_eyepiece=`).
 
 Pipe `optic` reports the held optic's record, the eye in its frame (`off`, `behind`), `reach`, and the glass counters
 (`light_on_line`, `dark`, `remembered`, `exit`). The sweep script of 2026-12-04 (the eye brought in along the line, on a
@@ -29,9 +36,10 @@ diagonal and sideways, `optic` and `eyeshot2` at each step) is the check for a n
 ## Status (what the census still has to fill)
 
 - **Power:** the game's zoom data gives it live for every optic (#138); the catalog's column is the fallback.
-- **Eyepiece:** measured for the magnifier only (AK-12, 2026-11-04). Open for every other optic: the virtual eyepiece
-  uses the stand-in and does not sit on the real eyepiece (the M39's ACOG: the disc slides off it as the eye moves).
-  The census (O1) is to measure it per optic from the lens draws' geometry or a parallax sweep.
+- **Eyepiece:** measured for the magnifier (AK-12, 2026-11-04) and, by the census of 2026-12-04 (Prologue, the eye
+  render's first-person depth round the line), the ACOG, PSO-1, PKA, CP1, M145 and Compact4X; the table gives typical
+  values, the live finder each gun's own. Open: the rifle scopes (the census's fake-hand hold on the SRS put the glove
+  before the eye), JGM-4, the variable and thermal optics.
 - **Exit pupils** are assumed from the optic's class, never measured (there is nothing in the game to measure).
 
 <!-- optic catalog: tools/optics_doc.py -->
@@ -49,13 +57,13 @@ diagonal and sideways, `optic` and `eyeshot2` at each step) is the check for a n
 | HD-33 (`hd33`) | reflex | 1 (assumed) | - | 0.38 | 60 | - | - (open) | - |
 | Mini (`mini`) | reflex | 1 (assumed) | - | 0.38 | 60 | - | - (open) | - |
 | TruBrite (`trubrite`) | reflex | 1 (assumed) | - | 0.38 | 60 | - | - (open) | the Armory's lists (2026-11-25) |
-| ACOG (`acog`) | magnified | 4 (assumed) | 2.74 | 0.38 | 8 | - | a 30-index glass disc, lit and additive, 2-3 draws on the line (measured) | power: CZ-805 and AUG, Shanghai 2026-11-19 (#138); glass: CZ-805 (#137, #139); reticle: bars and chevron (2026-11-24) |
-| PSO-1 (`pso`) | magnified | 4 (assumed) | - | 0.38 | 6 | - | - (open) | reticle: rangefinder and chevron (SV-98, Shanghai 2026-11-24) |
-| PKA (`pka`) | magnified | 3.4 (assumed) | - | 0.38 | 8 | - | 28 pixels on the line (Type 88) (measured) | Type 88, Shanghai 2026-11-25 and Prologue 2026-12-04 (the stray tests) |
-| CP1_Prismatic (`prisma`) | magnified | 3.4 (assumed) | - | 0.38 | 8 | - | - (open) | - |
-| M145 (`m145`) | magnified | 3.4 (assumed) | - | 0.38 | 8 | - | - (open) | - |
+| ACOG (`acog`) | magnified | 4 (assumed) | 2.74 | 0.38 | 8 | 11.2 / 1.08 (measured) | a 30-index glass disc, lit and additive, 2-3 draws on the line (measured) | power: CZ-805 and AUG, Shanghai 2026-11-19 (#138); glass: CZ-805 (#137, #139); reticle: bars and chevron (2026-11-24); eyepiece: census, Prologue 2026-12-04 (M39 10.6, M16A4 11.2, AK-12 14.7 cm) |
+| PSO-1 (`pso`) | magnified | 4 (assumed) | - | 0.38 | 6 | 15.2 / 1.59 (measured) | - (open) | reticle: rangefinder and chevron (SV-98, Shanghai 2026-11-24); eyepiece: census, M39, Prologue 2026-12-04 |
+| PKA (`pka`) | magnified | 3.4 (assumed) | - | 0.38 | 8 | 19.5 / 1.55 (measured) | 28 pixels on the line (Type 88) (measured) | Type 88, Shanghai 2026-11-25 and Prologue 2026-12-04 (the stray tests); eyepiece: census, Prologue 2026-12-04 (M39 18.6, AK-12 20.5-20.8 cm) |
+| CP1_Prismatic (`prisma`) | magnified | 3.4 (assumed) | - | 0.38 | 8 | 14.6 / 1.4 (measured) | - (open) | eyepiece: census, M39, Prologue 2026-12-04 (13.9-15.4 cm) |
+| M145 (`m145`) | magnified | 3.4 (assumed) | - | 0.38 | 8 | 20 / 1.6 (measured) | - (open) | eyepiece: census, Prologue 2026-12-04 (M39 18.7, AK-12 21.5 cm) |
 | JGM-4 (`jgm4`) | magnified | 4 (assumed) | - | 0.38 | 8 | - | - (open) | - |
-| Compact4X (`compact4x`) | magnified | 4 (assumed) | - | 0.38 | 8 | - | - (open) | #165: both spellings |
+| Compact4X (`compact4x`) | magnified | 4 (assumed) | - | 0.38 | 8 | 10.9 / 1.05 (measured) | - (open) | #165: both spellings; eyepiece: census, M39, Prologue 2026-12-04 |
 | PKS-07 (`pks`) | magnified | 7 (assumed) | - | 0.38 | 4.2 | - | - (open) | SV-98, Shanghai 2026-11-25 (#165): chevrons and scale in the eyepiece |
 | CL6X (`cl6x`) | magnified | 6 (assumed) | 4.08 | 0.38 | 5 | - | - (open) | power: SRS, Shanghai 2026-11-19 (#138) |
 | VisionKing (`visionking`) | magnified | 8 (assumed) | - | 0.38 | 5 | - | - (open) | - |

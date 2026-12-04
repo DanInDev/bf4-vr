@@ -94,7 +94,12 @@ Each step: gate green, the monitor sweep's contact sheet, a headset row; the cat
 classifier reads it), `docs/optics.md` generated from it (`tools/optics_doc.py`, checked by the gate), pipe `optic`. The
 census tool itself (eyepiece per optic) is still to do. O2 done: `stereo/optic_model` (tests), the glass lit by it, the scope
 render planned by its reach, the glass dark without a picture, the glass draws remembered by identity, the virtual
-eyepiece at the catalog's eyepiece for every magnifying optic (AIM-29). Next: the eyepiece per optic (census), then O3 (the
+eyepiece at the catalog's eyepiece for every magnifying optic (AIM-29).
+
+**State 2026-12-04 (`optics/eyepiece-census`):** the eyepiece census is done for the ACOG, PSO-1, PKA, CP1, M145 and Compact4X
+(the eye render's depth-stencil at a lens draw, `depthprobe optic`; `re/notes/weapon.md` "Eyepiece census"); the distance is
+the gun's mount's, so a live finder (`stereo/eyepiece_finder`) measures each gun's own and the virtual eyepiece sits on it
+(AIM-30). Open: the rifle scopes' eyepieces (the fake hold of a bolt gun puts the glove before the eye). Next: O3 (the
 glass drawn from the catalog, depth-tested), and O5, whose strays were in most second-eye shots of this run.
 
 ## Settings
