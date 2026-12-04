@@ -320,6 +320,13 @@ namespace bfvr::stereo
 		constexpr std::uint32_t aa_smaa_1x = 4;
 		constexpr std::uint32_t aa_smaa_t2x = 5;
 		bool smaa_downgraded{};
+		// #146: +0x25A LensFlaresEnable (typeinfo; the live object as above). A camera's flare (the sun's haze, its
+		// streaks and ghost shapes) has no place in front of the eyes: off unless the setting asks for it.
+		constexpr std::size_t lens_flares_enable = 0x25a;
+		std::atomic<bool> lens_flares_wanted{};
+		bool lens_flares_written{};
+		std::uint8_t lens_flares_game{ 1 };
+		std::atomic<std::uint64_t> lens_flare_writes{};
 
 		// SMAA T2x blends the previous frame, which in pair mode is the other eye: run it as SMAA 1x
 		// while pairing and give the game its T2x back afterwards.
@@ -351,6 +358,45 @@ namespace bfvr::stereo
 				}
 				smaa_downgraded = false;
 			}
+		}
+
+		// Holds LensFlaresEnable at the setting while the mod runs; gives the game's value back otherwise.
+		void guard_lens_flares()
+		{
+			std::uint64_t settings{};
+			std::uint8_t value{};
+			if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(world_render_settings_global), &settings, sizeof(settings), nullptr) || !settings
+				|| !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(settings + lens_flares_enable), &value, sizeof(value), nullptr) || value > 1)
+			{
+				return;
+			}
+			const auto write = [&](std::uint8_t wanted) {
+				WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<LPVOID>(settings + lens_flares_enable), &wanted, sizeof(wanted), nullptr);
+				++lens_flare_writes;
+			};
+			if (safety::mod_disabled())
+			{
+				if (lens_flares_written && value != lens_flares_game)
+				{
+					write(lens_flares_game);
+				}
+				lens_flares_written = false;
+				return;
+			}
+			if (!lens_flares_written)
+			{
+				lens_flares_game = value;
+			}
+			const std::uint8_t wanted = lens_flares_wanted.load(std::memory_order_relaxed) ? lens_flares_game : 0;
+			if (value != wanted)
+			{
+				write(wanted);
+				if (!lens_flares_written)
+				{
+					log::write("camera: the game's lens flares %s (setting lens_flares)", wanted ? "kept" : "off");
+				}
+			}
+			lens_flares_written = true;
 		}
 
 		std::uint8_t* renderer_view_params()
@@ -594,6 +640,7 @@ namespace bfvr::stereo
 			if (index % 64 == 0)
 			{
 				guard_temporal_aa(pair_render.load(std::memory_order_relaxed));
+				guard_lens_flares();
 			}
 
 			rendered_view tag;
@@ -1068,6 +1115,11 @@ namespace bfvr::stereo
 	void set_steady_walk(bool enabled)
 	{
 		steady_walk_on = enabled;
+	}
+
+	void set_lens_flares(bool on)
+	{
+		lens_flares_wanted = on;
 	}
 
 	void current_view_crop(float& horizontal, float& vertical)

@@ -267,6 +267,7 @@ namespace bfvr::core
 			stereo::set_gun_fov_life_size(true);
 			stereo::set_view_crop(store.real("view_crop_h", 1.0f), store.real("view_crop_v", 1.0f));
 			stereo::set_view_crop_bottom(store.real("view_crop_bottom", 0.0f));
+			stereo::set_lens_flares(store.boolean("lens_flares", false));
 			stereo::set_steady_walk(true);
 			stereo::set_ipd_scale(store.real("ipd_scale", 1.0f));
 			body::set_arm_ik(store.boolean("arm_ik", true));
