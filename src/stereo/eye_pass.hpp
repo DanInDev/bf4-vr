@@ -74,6 +74,11 @@ namespace bfvr::stereo
 	void set_eyepiece_glass(bool on);
 	// O4 (setting gun_depth_clamp): the first-person draws without depth clipping, so the near plane does not cut them.
 	void set_gun_depth_clamp(bool on);
+	// Rifle scopes (zoom_card): their own crosshair read once per gun and optic from the zoom model, for the glass.
+	void set_scope_reticle_capture(bool on);
+	// Pipe "scopecapture [clear|hold 0|1]": the capture state; clear forgets every captured art and failure (captured
+	// anew); research: hold 1 keeps the zoom model forced and its parts hidden after a capture (what the eye sees then).
+	std::string scope_capture_command(const std::string& argument);
 	// #139: the optic's own glass showed the picture in the last 300 ms (the scope plan then renders a wide picture).
 	bool scope_glass_shown();
 	// Research (pipe "glassdebug 0|1|2"): 1 the glass mask's lens quads in colour and the sight line's point magenta; 2 the

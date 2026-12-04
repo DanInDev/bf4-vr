@@ -63,6 +63,8 @@ namespace bfvr::stereo
 		std::atomic<float> optic_level_fov{};
 		std::atomic<std::uint64_t> optic_id{};
 		std::atomic<std::uint64_t> optic_key{}; // O1: the gun, its optic and the level (the eyepiece finder's memory)
+		std::atomic<std::uint64_t> gun_kit{};
+		std::atomic<bool> optic_zoom_card{};
 		std::atomic<bool> optic_magnifier{};
 		std::atomic<float> optic_field{ 0.38f };
 		std::atomic<float> optic_exit_pupil{ 0.004f };
@@ -161,6 +163,7 @@ namespace bfvr::stereo
 				logged_kit = kit;
 			}
 			body::set_gun_kit(kit);
+			gun_kit = kit;
 		}
 		optic_level_fov = sight.valid ? reticle_level_fov(sight.level_fov, sight.levels, static_cast<int>(std::size(sight.level_fov)), sight.selected, magnifier) : 0.0f;
 		if (sight.valid && sight.selected > 0)
@@ -217,6 +220,7 @@ namespace bfvr::stereo
 		if (sight.valid && sight.attachments_known)
 		{
 			weapon::set_zoom_mesh_card(record && record->zoom_card); // kept through a frame the sight state drops out
+			optic_zoom_card = record && record->zoom_card;
 		}
 		optic_eye_relief = record ? record->eye_relief : 0.0f;
 		const bool eyepiece_known = record && record->eyepiece_known != weapon::known::open && record->eyepiece > 0.0f && record->eyepiece_radius > 0.0f;
@@ -309,6 +313,16 @@ namespace bfvr::stereo
 	std::uint64_t optic_key_now()
 	{
 		return optic_key.load(std::memory_order_relaxed);
+	}
+
+	std::uint64_t gun_kit_now()
+	{
+		return gun_kit.load(std::memory_order_relaxed);
+	}
+
+	bool optic_zoom_card_now()
+	{
+		return optic_zoom_card.load(std::memory_order_relaxed);
 	}
 
 	bool optic_is_magnifier_now()
