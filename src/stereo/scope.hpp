@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 
+#include "body/arm_pose.hpp"
 #include "stereo/tracking.hpp"
 
 // Magnified sights (live setting scope): while the game aims down a sight that zooms its world view
@@ -50,6 +51,11 @@ namespace bfvr::stereo
 	// typical one (the same optic sits differently on each gun: stereo/eyepiece_finder measures the gun's own and wins once
 	// confirmed), else 14.8 cm and 2 cm. True when the catalog knows it (false: the stand-in).
 	bool optic_eyepiece_now(float& distance, float& radius);
+	// O4: the held optic's eye relief (metres behind its eyepiece, the real optic's; 0 unknown), and where its exit pupil is
+	// in tracking space: that far behind this gun's measured eyepiece (else the catalog's), on the line `direction` (unit,
+	// out of the optic) through the game's eye point; the eye point itself when neither eyepiece nor relief is known.
+	float optic_eye_relief_now();
+	void optic_pupil(const body::weapon_points& points, const float (&direction)[3], float (&pupil)[3]);
 	// Pipe "optic": the held optic's catalog record, the sighting eye in its frame and the optic model's reach, and the
 	// eye pass's glass counters.
 	std::string optic_report();

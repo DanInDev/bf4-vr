@@ -31,6 +31,7 @@ namespace bfvr::weapon
 		// the game's own aim puts the eye and so where the optic's exit pupil sits.
 		float field{ 0.38f };     // apparent half field, as a slope (the field stop; Great Destroyer's 0.38)
 		float exit_pupil{};       // radius, metres, of the real optic's class (objective / power); the VR eye box is its floor
+		float eye_relief{};       // metres behind the eyepiece where the exit pupil sits (the real optic's); 0 = at the eye point
 		float eyepiece{};         // metres ahead of the eye point: the eyepiece glass (0 = open)
 		float eyepiece_radius{};  // metres (0 = open)
 		known eyepiece_known{ known::open };

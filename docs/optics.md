@@ -6,8 +6,10 @@ records), `src/stereo/optic_model.cpp` (how light comes through), the glass in `
 
 ## How an optic is shown (O2, 2026-12-04)
 
-A magnifying optic passes the world at slope / power through its **exit pupil**, a small disc at the game's eye point on
-the sight line (where the game's own aim puts the eye). A ray from the eye at slope `s` off the line shows the world when
+A magnifying optic passes the world at slope / power through its **exit pupil**, a small disc on the sight line the
+optic's real eye relief behind its eyepiece (O4: the record's `eye_relief`, behind this gun's measured eyepiece, else the
+catalog's; the game's eye point when neither is known; the M39's eye point is 10.5 cm behind its ACOG, a real ACOG's eye
+relief 3.8 cm). A ray from the eye at slope `s` off the line shows the world when
 it crosses that disc (`|eye offset + s * distance back| < exit pupil`) and lies inside the field stop. So, as through a
 real scope, the picture grows from a bright spot as the eye comes up behind the sight, narrows to a tunnel too far back or
 pressed in, and shows a dark crescent off to the side. Nothing switches: the scope picture is rendered from 2 cm before any
@@ -35,6 +37,11 @@ light could come through (`optic_model::reach`), and the glass shows dark until 
   eyepiece uses it, and while the game's aim has given no sample yet, the sight line's hip estimate moves onto its
   centre (by at most 5 mm). Pipe `optic` reports it (`eyepiece_finder=`, `measured_eyepiece=`).
 
+- **Pressed to the eye (O4):** the eye render's near plane (6 cm, shared by world and gun) no longer cuts the gun: the
+  first-person draws are drawn without depth clipping (setting `gun_depth_clamp`, panel row "Gun close to eye"), so a
+  housing nearer than 6 cm is drawn whole at the plane's depth. The world's near plane stays (a 1 cm one made distant
+  terrain flicker in Great Destroyer).
+
 Pipe `optic` reports the held optic's record, the eye in its frame (`off`, `behind`), `reach`, and the glass counters
 (`light_on_line`, `dark`, `remembered`, `exit`). The sweep script of 2026-12-04 (the eye brought in along the line, on a
 diagonal and sideways, `optic` and `eyeshot2` at each step) is the check for a new optic.
@@ -49,36 +56,36 @@ diagonal and sideways, `optic` and `eyeshot2` at each step) is the check for a n
 - **Exit pupils** are assumed from the optic's class, never measured (there is nothing in the game to measure).
 
 <!-- optic catalog: tools/optics_doc.py -->
-| Optic | Kind | Power (nominal) | Campaign zoom data | Field | Exit pupil mm | Eyepiece cm ahead / radius | Glass in the eye render | Evidence |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Magnifier (`magnifier`) | magnifier | 1.73 (measured) | 1.73 | 0.38 | 7 | 14.8 / 1.45 (measured) | its own lens draws, 3 on the line (CZ-805 + EOTech, Shanghai); none found in the Prologue (AUG, 2026-12-04) (measured) | power: CZ-805 and AUG, Shanghai 2026-11-19 (#138); eyepiece: AK-12 housing in ADS, 14.8 cm ahead, rear opening 1.45 cm (2026-11-04) |
-| PK-AS (`pkas`) | reflex | 1 (measured) | 1 | 0.38 | 60 | - | a 6-index reticle quad among its blended draws (measured) | CZ-805, Shanghai 2026-11-19 (#137, #138); black at the hip |
-| EOTech (`eotech`) | reflex, clear at the hip | 1 (measured) | 1 | 0.38 | 60 | - | 150 @5991, 18 @6471 blended (measured) | CZ-805 and SCAR-H, Shanghai and Baku (#137, #138) |
-| Holo (`holo`) | reflex, clear at the hip | 1 (assumed) | - | 0.38 | 60 | - | - (open) | - |
-| Kobra (`kobra`) | reflex | 1 (assumed) | - | 0.38 | 60 | - | - (open) | name in Shanghai's unlocks (#165) |
-| RX01 (`rx01`) | reflex | 1 (assumed) | - | 0.38 | 60 | - | - (open) | BF4's Reflex (RDS): the crate UMP-45's (2026-11-21) |
-| RDS (`rds`) | reflex | 1 (assumed) | - | 0.38 | 60 | - | - (open) | - |
-| Reflex (`reflex`) | reflex | 1 (assumed) | - | 0.38 | 60 | - | - (open) | - |
-| Coyotee (`coyote`) | reflex | 1 (assumed) | - | 0.38 | 60 | - | - (open) | BF4 spells it Coyotee (#165) |
-| HD-33 (`hd33`) | reflex | 1 (assumed) | - | 0.38 | 60 | - | - (open) | - |
-| Mini (`mini`) | reflex | 1 (assumed) | - | 0.38 | 60 | - | - (open) | - |
-| TruBrite (`trubrite`) | reflex | 1 (assumed) | - | 0.38 | 60 | - | - (open) | the Armory's lists (2026-11-25) |
-| ACOG (`acog`) | magnified | 4 (assumed) | 2.74 | 0.38 | 8 | 11.2 / 1.08 (measured) | a 30-index glass disc, lit and additive, 2-3 draws on the line (measured) | power: CZ-805 and AUG, Shanghai 2026-11-19 (#138); glass: CZ-805 (#137, #139); reticle: bars and chevron (2026-11-24); eyepiece: census, Prologue 2026-12-04 (M39 10.6, M16A4 11.2, AK-12 14.7 cm) |
-| PSO-1 (`pso`) | magnified | 4 (assumed) | - | 0.38 | 6 | 15.2 / 1.59 (measured) | - (open) | reticle: rangefinder and chevron (SV-98, Shanghai 2026-11-24); eyepiece: census, M39, Prologue 2026-12-04 |
-| PKA (`pka`) | magnified | 3.4 (assumed) | - | 0.38 | 8 | 19.5 / 1.55 (measured) | 28 pixels on the line (Type 88) (measured) | Type 88, Shanghai 2026-11-25 and Prologue 2026-12-04 (the stray tests); eyepiece: census, Prologue 2026-12-04 (M39 18.6, AK-12 20.5-20.8 cm) |
-| CP1_Prismatic (`prisma`) | magnified | 3.4 (assumed) | - | 0.38 | 8 | 14.6 / 1.4 (measured) | - (open) | eyepiece: census, M39, Prologue 2026-12-04 (13.9-15.4 cm) |
-| M145 (`m145`) | magnified | 3.4 (assumed) | - | 0.38 | 8 | 20 / 1.6 (measured) | - (open) | eyepiece: census, Prologue 2026-12-04 (M39 18.7, AK-12 21.5 cm) |
-| JGM-4 (`jgm4`) | magnified | 4 (assumed) | - | 0.38 | 8 | - | - (open) | - |
-| Compact4X (`compact4x`) | magnified | 4 (assumed) | - | 0.38 | 8 | 10.9 / 1.05 (measured) | - (open) | #165: both spellings; eyepiece: census, M39, Prologue 2026-12-04 |
-| PKS-07 (`pks`) | magnified | 7 (assumed) | - | 0.38 | 4.2 | - | - (open) | SV-98, Shanghai 2026-11-25 (#165): chevrons and scale in the eyepiece |
-| CL6X (`cl6x`) | magnified | 6 (assumed) | 4.08 | 0.38 | 5 | - | - (open) | power: SRS, Shanghai 2026-11-19 (#138) |
-| VisionKing (`visionking`) | magnified | 8 (assumed) | - | 0.38 | 5 | - | - (open) | - |
-| VariableZoom (`variablezoom`) | magnified | 8 (assumed) | - | 0.38 | 5 | - | - (open) | O6: more than one power |
-| Hunter (`hunter`) | magnified | 6 (assumed) | - | 0.38 | 5 | - | - (open) | - |
-| Ballistic_Scope (`ballistic`) | magnified | 14 (assumed) | - | 0.38 | 3 | - | - (open) | reticle: fine crosshair (SRS, Shanghai 2026-11-24) |
-| Rifle_Scope (`scope`) | magnified | 6 (assumed) | 5.45 | 0.38 | 5 | - | hip model: closed eyepiece, 3 lens draws ahead of it, none on the line (virtual eyepiece) (measured) | SRS, Shanghai 2026-11-19 (#138, #139); reticle: mil-dot crosshair (2026-11-24) |
-| IRNV (`irnv`) | none | 1 (measured) | 1 | 0.38 | 8 | - | a 6-index additive quad (measured) | CZ-805, Shanghai (#137, #165): the game's aim turns the whole view green |
-| ATN_Thor (`atnthor`) | none | 1 (assumed) | - | 0.38 | 8 | - | - (open) | thermal; also spelled ATN-Thor (#165) |
+| Optic | Kind | Power (nominal) | Campaign zoom data | Field | Exit pupil mm | Eye relief cm | Eyepiece cm ahead / radius | Glass in the eye render | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Magnifier (`magnifier`) | magnifier | 1.73 (measured) | 1.73 | 0.38 | 7 | 7 | 14.8 / 1.45 (measured) | its own lens draws, 3 on the line (CZ-805 + EOTech, Shanghai); none found in the Prologue (AUG, 2026-12-04) (measured) | power: CZ-805 and AUG, Shanghai 2026-11-19 (#138); eyepiece: AK-12 housing in ADS, 14.8 cm ahead, rear opening 1.45 cm (2026-11-04) |
+| PK-AS (`pkas`) | reflex | 1 (measured) | 1 | 0.38 | 60 | - | - | a 6-index reticle quad among its blended draws (measured) | CZ-805, Shanghai 2026-11-19 (#137, #138); black at the hip |
+| EOTech (`eotech`) | reflex, clear at the hip | 1 (measured) | 1 | 0.38 | 60 | - | - | 150 @5991, 18 @6471 blended (measured) | CZ-805 and SCAR-H, Shanghai and Baku (#137, #138) |
+| Holo (`holo`) | reflex, clear at the hip | 1 (assumed) | - | 0.38 | 60 | - | - | - (open) | - |
+| Kobra (`kobra`) | reflex | 1 (assumed) | - | 0.38 | 60 | - | - | - (open) | name in Shanghai's unlocks (#165) |
+| RX01 (`rx01`) | reflex | 1 (assumed) | - | 0.38 | 60 | - | - | - (open) | BF4's Reflex (RDS): the crate UMP-45's (2026-11-21) |
+| RDS (`rds`) | reflex | 1 (assumed) | - | 0.38 | 60 | - | - | - (open) | - |
+| Reflex (`reflex`) | reflex | 1 (assumed) | - | 0.38 | 60 | - | - | - (open) | - |
+| Coyotee (`coyote`) | reflex | 1 (assumed) | - | 0.38 | 60 | - | - | - (open) | BF4 spells it Coyotee (#165) |
+| HD-33 (`hd33`) | reflex | 1 (assumed) | - | 0.38 | 60 | - | - | - (open) | - |
+| Mini (`mini`) | reflex | 1 (assumed) | - | 0.38 | 60 | - | - | - (open) | - |
+| TruBrite (`trubrite`) | reflex | 1 (assumed) | - | 0.38 | 60 | - | - | - (open) | the Armory's lists (2026-11-25) |
+| ACOG (`acog`) | magnified | 4 (assumed) | 2.74 | 0.38 | 8 | 3.8 | 11.2 / 1.08 (measured) | a 30-index glass disc, lit and additive, 2-3 draws on the line (measured) | power: CZ-805 and AUG, Shanghai 2026-11-19 (#138); glass: CZ-805 (#137, #139); reticle: bars and chevron (2026-11-24); eyepiece: census, Prologue 2026-12-04 (M39 10.6, M16A4 11.2, AK-12 14.7 cm) |
+| PSO-1 (`pso`) | magnified | 4 (assumed) | - | 0.38 | 6 | 6.8 | 15.2 / 1.59 (measured) | - (open) | reticle: rangefinder and chevron (SV-98, Shanghai 2026-11-24); eyepiece: census, M39, Prologue 2026-12-04 |
+| PKA (`pka`) | magnified | 3.4 (assumed) | - | 0.38 | 8 | 6 | 19.5 / 1.55 (measured) | 28 pixels on the line (Type 88) (measured) | Type 88, Shanghai 2026-11-25 and Prologue 2026-12-04 (the stray tests); eyepiece: census, Prologue 2026-12-04 (M39 18.6, AK-12 20.5-20.8 cm) |
+| CP1_Prismatic (`prisma`) | magnified | 3.4 (assumed) | - | 0.38 | 8 | 7 | 14.6 / 1.4 (measured) | - (open) | eyepiece: census, M39, Prologue 2026-12-04 (13.9-15.4 cm) |
+| M145 (`m145`) | magnified | 3.4 (assumed) | - | 0.38 | 8 | 7 | 20 / 1.6 (measured) | - (open) | eyepiece: census, Prologue 2026-12-04 (M39 18.7, AK-12 21.5 cm) |
+| JGM-4 (`jgm4`) | magnified | 4 (assumed) | - | 0.38 | 8 | 6 | - | - (open) | - |
+| Compact4X (`compact4x`) | magnified | 4 (assumed) | - | 0.38 | 8 | 3.8 | 10.9 / 1.05 (measured) | - (open) | #165: both spellings; eyepiece: census, M39, Prologue 2026-12-04 |
+| PKS-07 (`pks`) | magnified | 7 (assumed) | - | 0.38 | 4.2 | 6.8 | - | - (open) | SV-98, Shanghai 2026-11-25 (#165): chevrons and scale in the eyepiece |
+| CL6X (`cl6x`) | magnified | 6 (assumed) | 4.08 | 0.38 | 5 | 9 | - | - (open) | power: SRS, Shanghai 2026-11-19 (#138) |
+| VisionKing (`visionking`) | magnified | 8 (assumed) | - | 0.38 | 5 | 9 | - | - (open) | - |
+| VariableZoom (`variablezoom`) | magnified | 8 (assumed) | - | 0.38 | 5 | 9 | - | - (open) | O6: more than one power |
+| Hunter (`hunter`) | magnified | 6 (assumed) | - | 0.38 | 5 | 9 | - | - (open) | - |
+| Ballistic_Scope (`ballistic`) | magnified | 14 (assumed) | - | 0.38 | 3 | 9 | - | - (open) | reticle: fine crosshair (SRS, Shanghai 2026-11-24) |
+| Rifle_Scope (`scope`) | magnified | 6 (assumed) | 5.45 | 0.38 | 5 | 9 | - | hip model: closed eyepiece, 3 lens draws ahead of it, none on the line (virtual eyepiece) (measured) | SRS, Shanghai 2026-11-19 (#138, #139); reticle: mil-dot crosshair (2026-11-24) |
+| IRNV (`irnv`) | none | 1 (measured) | 1 | 0.38 | 8 | - | - | a 6-index additive quad (measured) | CZ-805, Shanghai (#137, #165): the game's aim turns the whole view green |
+| ATN_Thor (`atnthor`) | none | 1 (assumed) | - | 0.38 | 8 | - | - | - (open) | thermal; also spelled ATN-Thor (#165) |
 <!-- end of optic catalog -->
 
 ## Findings on the way (2026-12-04, Prologue)

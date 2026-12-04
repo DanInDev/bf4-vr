@@ -1988,8 +1988,17 @@ float4 ps_glass(v2p i) : SV_Target
 						float p[3]{};
 						to_view(eye, points.sight_eye, p);
 						p[0] -= eye_shift;
-						place = optic_model::place(p, r, u, along);
 						eyepiece_source = eyepiece_in_view(eye, eye_shift, points, along, eyepiece_centre, eyepiece_radius);
+						// O4: the exit pupil the optic's eye relief behind its eyepiece (scope optic_pupil, the same rule).
+						const float relief = optic_eye_relief_now();
+						if (relief > 0.0f && eyepiece_source >= 1)
+						{
+							for (int i = 0; i < 3; ++i)
+							{
+								p[i] = eyepiece_centre[i] - along[i] * relief;
+							}
+						}
+						place = optic_model::place(p, r, u, along);
 						if (eyepiece_source == 2)
 						{
 							++eyepiece_from_finder;
@@ -3373,12 +3382,121 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 		}
 
 		// A draw marker in the probe (stage 'D', slot = index count) ties bindings to draws.
+		// O4 (setting gun_depth_clamp): the first-person draws (the gun and the arms: stencil reference 32, always, replace;
+		// 23 of an eye render's draws in the Prologue) keep what is nearer than the game's near plane (6 cm: depth =
+		// 1 - 0.06 / distance) instead of losing it: an eye pressed to an optic as to a real one (an ACOG's eye relief is
+		// 3.8 cm) saw its housing sliced open from 5 cm. Their rasteriser state is swapped for a copy without depth clipping,
+		// so that part is drawn at the plane's depth. Not the near plane itself: Great Destroyer's 1 cm one made far
+		// mountains and the sun's glare flicker in the 24-bit depth (bf3-vr-gd views.cpp, reverted there).
+		std::atomic<bool> gun_depth_clamp_on{ true };
+		std::atomic<std::uint64_t> gun_depth_clamped{};
+		struct clamp_cache
+		{
+			ID3D11DepthStencilState* state{};
+			UINT reference{};
+			bool first_person{};
+			struct raster
+			{
+				ID3D11RasterizerState* original{};
+				ComPtr<ID3D11RasterizerState> clamped;
+			} rasters[16];
+			int next{};
+		} clamp; // render thread
+
+		class depth_clamp_scope
+		{
+		public:
+			explicit depth_clamp_scope(ID3D11DeviceContext* c)
+			{
+				if (!in_eye_render || scope_rendering || !gun_depth_clamp_on.load(std::memory_order_relaxed))
+				{
+					return;
+				}
+				ComPtr<ID3D11DepthStencilState> state;
+				UINT reference = 0;
+				c->OMGetDepthStencilState(&state, &reference);
+				if (!state)
+				{
+					return;
+				}
+				if (state.Get() != clamp.state || reference != clamp.reference)
+				{
+					D3D11_DEPTH_STENCIL_DESC d{};
+					state->GetDesc(&d);
+					clamp.state = state.Get();
+					clamp.reference = reference;
+					clamp.first_person = reference == 32 && d.StencilEnable && (d.StencilWriteMask & 0x20) != 0 && d.FrontFace.StencilFunc == D3D11_COMPARISON_ALWAYS
+						&& d.FrontFace.StencilPassOp == D3D11_STENCIL_OP_REPLACE;
+				}
+				if (!clamp.first_person)
+				{
+					return;
+				}
+				c->RSGetState(&old_);
+				ID3D11RasterizerState* clamped = clamped_for(c, old_.Get());
+				if (clamped)
+				{
+					c_ = c;
+					c->RSSetState(clamped);
+					++gun_depth_clamped;
+				}
+			}
+			~depth_clamp_scope()
+			{
+				if (c_)
+				{
+					c_->RSSetState(old_.Get());
+				}
+			}
+			depth_clamp_scope(const depth_clamp_scope&) = delete;
+			depth_clamp_scope& operator=(const depth_clamp_scope&) = delete;
+
+		private:
+			static ID3D11RasterizerState* clamped_for(ID3D11DeviceContext* c, ID3D11RasterizerState* original)
+			{
+				for (const auto& r : clamp.rasters)
+				{
+					if (r.clamped && r.original == original)
+					{
+						return r.clamped.Get();
+					}
+				}
+				D3D11_RASTERIZER_DESC desc{ D3D11_FILL_SOLID, D3D11_CULL_BACK, FALSE, 0, 0.0f, 0.0f, TRUE, FALSE, FALSE, FALSE };
+				if (original)
+				{
+					original->GetDesc(&desc);
+				}
+				if (!desc.DepthClipEnable)
+				{
+					return nullptr;
+				}
+				desc.DepthClipEnable = FALSE;
+				ComPtr<ID3D11Device> device;
+				c->GetDevice(&device);
+				auto& slot = clamp.rasters[clamp.next];
+				ComPtr<ID3D11RasterizerState> made;
+				if (!device || FAILED(device->CreateRasterizerState(&desc, &made)))
+				{
+					return nullptr;
+				}
+				// The game's state stays alive while it is bound: keyed by its pointer, a freed and reused one is only
+				// mistaken for another of the same kind of draw.
+				slot.original = original;
+				slot.clamped = made;
+				clamp.next = (clamp.next + 1) % static_cast<int>(sizeof(clamp.rasters) / sizeof(clamp.rasters[0]));
+				return slot.clamped.Get();
+			}
+			ID3D11DeviceContext* c_{};
+			ComPtr<ID3D11RasterizerState> old_;
+		};
+
 		void STDMETHODCALLTYPE draw_indexed_detour(ID3D11DeviceContext* c, UINT count, UINT start, INT base)
 		{
 			if (skip_draw(c))
 			{
 				return;
 			}
+			const depth_clamp_scope near_kept(c);
 			if (probing.load(std::memory_order_relaxed) && probe_bindings.size() < 20000)
 			{
 				probe_bindings.push_back({ 'D', count, nullptr, 0, 0 });
@@ -3436,6 +3554,7 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 			{
 				probe_bindings.push_back({ 'D', count, nullptr, 0, instances });
 			}
+			const depth_clamp_scope near_kept(c);
 			muzzle_quads::note_instanced(c, count, instances, first);
 			original_draw_indexed_instanced(c, count, instances, start, base, first);
 			extra_mesh::after_draw(c, count, start, base, instances);
@@ -4407,6 +4526,11 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 		eyepiece_glass_on = on;
 	}
 
+	void set_gun_depth_clamp(bool on)
+	{
+		gun_depth_clamp_on = on;
+	}
+
 	bool scope_glass_shown()
 	{
 		return scope_glass_on.load(std::memory_order_relaxed) && GetTickCount64() - glass_shown_at.load(std::memory_order_relaxed) < 300;
@@ -4490,9 +4614,9 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 				static_cast<unsigned long long>(glass_dark.load()), glass_remembered_seen.load(), glass_exit_seen.load(),
 				static_cast<unsigned long long>(eyepiece_from_finder.load()));
 			report += model_text;
-			char disc_text[160];
-			std::snprintf(disc_text, sizeof(disc_text), "\n  eyepiece_glass=%d discs=%llu disc_glass=%llu source=%d disc_exit=%d",
-				eyepiece_glass_on.load() ? 1 : 0, static_cast<unsigned long long>(eyepiece_discs.load()), static_cast<unsigned long long>(eyepiece_disc_glass.load()),
+			char disc_text[256];
+			std::snprintf(disc_text, sizeof(disc_text), "\n  gun_depth_clamp=%d clamped=%llu eyepiece_glass=%d discs=%llu disc_glass=%llu source=%d disc_exit=%d",
+				gun_depth_clamp_on.load() ? 1 : 0, static_cast<unsigned long long>(gun_depth_clamped.load()), eyepiece_glass_on.load() ? 1 : 0, static_cast<unsigned long long>(eyepiece_discs.load()), static_cast<unsigned long long>(eyepiece_disc_glass.load()),
 				eyepiece_disc_source.load(), eyepiece_disc_exit.load());
 			report += disc_text;
 			report += "\n  " + eyepiece_finder_report();

@@ -32,7 +32,7 @@ Stages 3-5 are thresholds and latches decided anew every eye render. Stage 6 und
 | Flicker the first time a magnifier comes up; a pause fixes it | Lazy set-up at the first raise: five MinHook installs (each suspends every thread), shader compiles, the glass mask, and an arena table of 8 against 11 arenas | Headset log 08:35:52 (157 ms of hook installs; 19,889 arena lines). **Fixed** on `stereo/scope-warmup` (AIM-28) |
 | The picture pops in when approaching | Binary state: glass found on the line or not, the `open_glass` latch, the virtual eyepiece, the eye box. A real optic has no switch: the exit pupil fills in as the eye reaches eye relief | Code (stage 4). Monitor 2026-12-04: the AUG magnifier in the Prologue never found its glass (`on_line=0` from 16 cm to 1.5 cm behind, eye on the line): 1x through the tube, no picture at all |
 | Edges look wrong when the head moves | Edges are not optics: a slope-threshold field stop and eye box, a glass shape taken from lens draws that only draw where no first-person geometry is (their shape is not the glass), and a glass kept or dropped by size | `re/notes/weapon.md` "The picture in the optic's own glass" |
-| The view clips through the scope | Not yet measured. Candidates: the eye's near plane against the eyepiece (Great Destroyer uses 1 cm for world and gun), the scope render's near plane, gun parts in the scope render, second-eye strays over the glass | Owner's report; to measure first (O4) |
+| The view clips through the scope | The eye render's 6 cm near plane cut the first-person housing (sliced from 5 cm, gone at 3 cm); the picture died pressed in because the exit pupil sat at the game's eye point, 10.5 cm behind the M39's ACOG (a real ACOG's eye relief is 3.8 cm) | Monitor 2026-12-04 (O4). **Fixed** on `optics/o4-clipping`: depth clamp for the first-person draws, exit pupil at the real eye relief (AIM-32) |
 | Doubled gun pieces, a dark square, a lost picture after a switch (#162, #164) | The second eye replays the first eye's draws; now and then a whole draw keeps the first eye's camera | Monitor 2026-12-04: 4-6 of 20 second-eye shots draw the whole gun shifted by about the eye spacing, with or without the 32-arena table and the GPU copy of fresh blocks (that copy costs 195 -> 150 fps and is not merged) |
 
 ## Target architecture
@@ -65,8 +65,8 @@ measure. This removes "glass not found" (the AUG magnifier above) and the draw-s
 
 **4. The picture always ready while an optic is near the eye.** The scope render runs at a fixed size per optic
 whenever the optic is within reach of the eye, with nothing to start at a threshold; its set-up is made at the level load
-(done for the hooks and shaders). The eye's near plane comes down to about 1 cm while an optic is close, once O4 shows
-that is the clipping.
+(done for the hooks and shaders). The near plane stays at 6 cm; the first-person draws are drawn without depth clipping
+instead (O4), so a housing pressed to the eye is not cut.
 
 **5. The second eye.** The replay is the root of the stray class (#162, #164 and the doubled gun). First find which draws
 fail on an outlier frame (pipe `eyeskip` / `meshprobe` on a captured stray). Then choose: a per-eye world render
@@ -107,6 +107,12 @@ hands and tube wall cover it; the AUG magnifier shows its 1.73x in the Prologue;
 switch (AIM-31). The lens-draw search, the open-glass latch and the depth-free virtual eyepiece remain only for optics
 with no known eyepiece (the rifle scopes) and for an eye render with no lens draw. Next: O4 (the
 glass drawn from the catalog, depth-tested), and O5, whose strays were in most second-eye shots of this run.
+
+**State 2026-12-04 (`optics/o4-clipping`):** O4 done for the ACOG on the M39: the 6 cm near plane cut the housing; the
+first-person draws now skip depth clipping (`gun_depth_clamp`), the housing stays whole down to 0.75 cm; each optic has its
+real eye relief in the catalog and the exit pupil sits there, so the picture is lit from 0 to 6.5 cm behind the eyepiece
+(AIM-32). Not measured: the scope render's own near plane (no cut seen in its picture). Open, found on the way: the AUG
+magnifier's glass shows the mod's fallback dot instead of the front reflex sight's ring and cross (`glass_arts=0`). Next: O5.
 
 ## Settings
 
