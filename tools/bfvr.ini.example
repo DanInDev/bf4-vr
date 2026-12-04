@@ -419,6 +419,10 @@ hip_accuracy = 1
 # a few mm). As through a real optic the picture fades in as your eye comes up behind the sight: within this of the eye
 # point the whole field, farther back a narrowing tunnel, off to the side the crescent scope shadow. Larger = more forgiving.
 scope_eye_box = 1.5
+# O1: the view through a scope fills the optic's own housing. The same optic sits differently on each gun (an ACOG up to
+# 4 cm further forward or back), so the mod measures the gun's own eyepiece from the eye image the first time you look
+# through it (a fraction of a second) and remembers it for the session. 0 = the optic's typical place from the catalog.
+eyepiece_finder = 1
 # Magnifying sights (the AK-12's flip magnifier): while the game aims through one, the world is
 # rendered once more from the sight with the lens's narrow view and shown on the lens, with a red dot
 # on the sight line. Costs one extra world render while aiming. scope_zoom multiplies the game's own

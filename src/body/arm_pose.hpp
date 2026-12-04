@@ -111,6 +111,9 @@ namespace bfvr::body
 		float sight_eye[3]{};
 		float sight_direction[3]{ 0, 0, 1 };
 		bool sight_from_ads{}; // measured in the game's aim down sights (else the hip pose's estimate)
+		// O1: the hip estimate before the optic-axis correction (Wep_Root axes); valid while !sight_from_ads.
+		bool has_sight_estimate{};
+		float sight_estimate[3]{};
 		bool has_rail{};
 		float rail[3]{};       // Wep_Extra1 (forward rail: light, laser)
 		bool has_support{};
@@ -148,6 +151,9 @@ namespace bfvr::body
 		float belt_end[3]{};
 	};
 	weapon_points latest_weapon_points();
+	// O1 (stereo/eyepiece_finder): moves the hip estimate of the sight line square to it (Wep_Root x, y, metres) onto the
+	// optic's measured axis; the game's own aim line, once seen, is left alone. valid false: no correction.
+	void set_sight_axis_offset(bool valid, float x, float y);
 
 	// #65: the muzzle flash. The game places it from Wep_Aim as its animation has it (the flat gun; the mod does not move
 	// Wep_Aim), not where the mod draws the gun (re/notes/weapon.md "The muzzle flash"). aim: Wep_Aim (+z the barrel; the

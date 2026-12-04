@@ -16,6 +16,7 @@
 #include "stereo/lens_math.hpp"
 #include "stereo/optic_model.hpp"
 #include "stereo/scope_compose.hpp"
+#include "stereo/eyepiece_finder.hpp"
 #include "stereo/scope_math.hpp"
 #include "weapon/optic_catalog.hpp"
 #include "weapon/sight_state.hpp"
@@ -59,6 +60,7 @@ namespace bfvr::stereo
 		std::atomic<float> optic_power{};
 		std::atomic<float> optic_level_fov{};
 		std::atomic<std::uint64_t> optic_id{};
+		std::atomic<std::uint64_t> optic_key{}; // O1: the gun, its optic and the level (the eyepiece finder's memory)
 		std::atomic<bool> optic_magnifier{};
 		std::atomic<float> optic_field{ 0.38f };
 		std::atomic<float> optic_exit_pupil{ 0.004f };
@@ -142,10 +144,36 @@ namespace bfvr::stereo
 				id = (id ^ static_cast<unsigned char>(*c)) * 1099511628211ull;
 			}
 			optic_id = (id ^ static_cast<std::uint64_t>(sight.selected)) * 1099511628211ull;
+			std::uint64_t key = optic_id.load();
+			for (const char* c = sight.optic; *c; ++c)
+			{
+				key = (key ^ static_cast<unsigned char>(*c)) * 1099511628211ull;
+			}
+			optic_key = key;
 		}
 		else
 		{
 			optic_id = 0;
+			optic_key = 0;
+		}
+		// O1: the optic's measured eyepiece centre is its axis; the hip estimate of the line moves onto it, square to the line
+		// and only by up to 5 mm (census 2026-12-04: ACOG 1.8-2.7 mm below the estimate, Compact 4x 3.8, PKA 1.8). The
+		// stencil marks hands as well as the gun: a line that misses the optic (the SRS in a fake-hand hold, the glove in
+		// front of the eye) measures something else, which must not drag the line away.
+		{
+			const body::weapon_points estimate = body::latest_weapon_points();
+			float centre[3]{}, radius = 0.0f;
+			bool axis = false;
+			if (estimate.has_sight_estimate && eyepiece_measured(optic_key.load(), centre, radius))
+			{
+				const float dx = centre[0] - estimate.sight_estimate[0], dy = centre[1] - estimate.sight_estimate[1];
+				axis = dx * dx + dy * dy < 0.005f * 0.005f;
+				body::set_sight_axis_offset(axis, dx, dy);
+			}
+			if (!axis)
+			{
+				body::set_sight_axis_offset(false, 0.0f, 0.0f);
+			}
 		}
 		optic_magnifier = magnifier;
 		// O1: the held optic's record (the magnifier's when it is flipped in) gives the optic model its field and exit pupil.
@@ -232,6 +260,11 @@ namespace bfvr::stereo
 	std::uint64_t optic_id_now()
 	{
 		return optic_id.load(std::memory_order_relaxed);
+	}
+
+	std::uint64_t optic_key_now()
+	{
+		return optic_key.load(std::memory_order_relaxed);
 	}
 
 	bool optic_is_magnifier_now()

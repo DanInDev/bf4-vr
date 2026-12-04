@@ -26,7 +26,10 @@
 #include "common/log.hpp"
 #include "safety/mp_guard.hpp"
 #include "body/arm_pose.hpp"
+#include "stereo/aim_depth.hpp"
 #include "stereo/constant_patch.hpp"
+#include "stereo/eyepiece_finder.hpp"
+#include "stereo/eyepiece_math.hpp"
 #include "stereo/eye_math.hpp"
 #include "stereo/extra_mesh.hpp"
 #include "stereo/muzzle_quads.hpp"
@@ -1237,6 +1240,7 @@ namespace bfvr::stereo
 		std::atomic<float> glass_reach_seen{};
 		std::atomic<int> glass_exit_seen{}; // research: the source line of draw_lens_picture's last early return
 		std::atomic<std::uint64_t> glass_dark{}; // glass composed dark, with no picture ready
+		std::atomic<std::uint64_t> eyepiece_from_finder{}; // virtual eyepieces placed by the finder's measurement
 		std::atomic<float> scope_eye_box_m{ glass_eye_box }; // setting scope_eye_box (#139, owner 2026-11-24)
 		std::atomic<std::uint64_t> glass_fallbacks{};
 		std::atomic<ULONGLONG> glass_shown_at{};
@@ -1927,6 +1931,22 @@ float4 ps_glass(v2p i) : SV_Target
 						{
 							eyepiece_centre[i] = p[i] + along[i] * eyepiece_distance;
 						}
+						// O1: this gun's own eyepiece, once the finder has measured it (stereo/eyepiece_finder), in the gun's frame.
+						float centre_gun[3]{}, measured_radius = 0.0f;
+						if (points.has_root && eyepiece_measured(optic_key_now(), centre_gun, measured_radius))
+						{
+							float local[3]{}, v[3]{};
+							rotate_by(points.root_rotation, centre_gun, local);
+							for (int i = 0; i < 3; ++i)
+							{
+								local[i] += points.root[i];
+							}
+							to_view(eye, local, v);
+							v[0] -= eye_shift;
+							std::memcpy(eyepiece_centre, v, sizeof(v));
+							eyepiece_radius = measured_radius;
+							++eyepiece_from_finder;
+						}
 					}
 				}
 				const optic_model::optic model{ fresh ? lens_image.magnification : optic_power_now(), optic_field_now(),
@@ -2397,8 +2417,117 @@ float4 probe(float4 position : SV_Position) : SV_Target
 
 		// art: the game's 6-index reticle quad (our reticle lens draws it); else another lens draw of the optic (a scope's
 		// glass: drawn as the game draws it, and only marked into the glass mask; false when it is not wanted there).
+		// O1: what the eyepiece finder needs from this eye render, when it wants a measurement: a magnifying optic, this eye
+		// within 1.2 cm of the sight line and 2-25 cm behind the game's eye point.
+		bool eyepiece_request_for(ID3D11DeviceContext* c, int which, eyepiece_request& request)
+		{
+			const std::uint64_t key = optic_key_now();
+			if (optic_power_now() < glass_min_power || !eyepiece_finder_wants(key) || projection_sx <= 0.0f || projection_sy <= 0.0f || !world_projection_valid)
+			{
+				return false;
+			}
+			pose eye;
+			{
+				const std::lock_guard guard(lens_eye_lock);
+				if (!lens_eye_valid)
+				{
+					return false;
+				}
+				eye = lens_eye;
+			}
+			float along[3]{}, line_up[3]{}, r[3]{}, u[3]{};
+			{
+				const std::lock_guard guard(lens_axes_lock);
+				if (!lens_axes_valid)
+				{
+					return false;
+				}
+				std::memcpy(along, lens_along, sizeof(along));
+				std::memcpy(line_up, lens_up, sizeof(line_up));
+			}
+			const float length = std::sqrt(along[0] * along[0] + along[1] * along[1] + along[2] * along[2]);
+			if (length < 1e-4f || !lens_axes(along, line_up, r, u))
+			{
+				return false;
+			}
+			for (float& v : along)
+			{
+				v /= length;
+			}
+			const body::weapon_points points = body::latest_weapon_points();
+			if (!points.has_sight || !points.has_root || GetTickCount64() - points.at > 250)
+			{
+				return false;
+			}
+			const float eye_shift = (which == 1 ? block_shift() : 0.0f) - lens_extra_dx[which == 1 ? 1 : 0].load(std::memory_order_relaxed);
+			request = eyepiece_request{};
+			request.key = key;
+			to_view(eye, points.sight_eye, request.frame.eye_point);
+			request.frame.eye_point[0] -= eye_shift;
+			std::memcpy(request.frame.along, along, sizeof(along));
+			std::memcpy(request.frame.right, r, sizeof(r));
+			std::memcpy(request.frame.up, u, sizeof(u));
+			float place[3]{};
+			eyepiece_math::eye_in_frame(request.frame, place);
+			if (!(place[0] < -0.02f && place[0] > -0.25f) || place[1] * place[1] + place[2] * place[2] > 0.012f * 0.012f)
+			{
+				return false;
+			}
+			D3D11_VIEWPORT viewport{};
+			UINT viewports = 1;
+			c->RSGetViewports(&viewports, &viewport);
+			if (viewports != 1 || viewport.Width < 64.0f || viewport.Height < 64.0f)
+			{
+				return false;
+			}
+			request.viewport[0] = viewport.TopLeftX;
+			request.viewport[1] = viewport.TopLeftY;
+			request.viewport[2] = viewport.Width;
+			request.viewport[3] = viewport.Height;
+			request.sx = projection_sx;
+			request.sy = projection_sy;
+			request.depth_a = world_projection_copy[10];
+			request.depth_b = world_projection_copy[14];
+			// view -> gun: gun = conj(root) * (eye + eye_rotation * (v + shift) - root)
+			const float conjugate[4]{ -points.root_rotation[0], -points.root_rotation[1], -points.root_rotation[2], points.root_rotation[3] };
+			for (int k = 0; k < 3; ++k)
+			{
+				const float axis[3]{ k == 0 ? 1.0f : 0.0f, k == 1 ? 1.0f : 0.0f, k == 2 ? 1.0f : 0.0f };
+				float local[3]{}, gun[3]{};
+				rotate_by(eye.orientation, axis, local);
+				rotate_by(conjugate, local, gun);
+				for (int row = 0; row < 3; ++row)
+				{
+					request.view_to_gun[row][k] = gun[row];
+				}
+			}
+			const float shift_view[3]{ eye_shift, 0.0f, 0.0f };
+			float shifted[3]{}, offset[3]{}, translation[3]{};
+			rotate_by(eye.orientation, shift_view, shifted);
+			for (int i = 0; i < 3; ++i)
+			{
+				offset[i] = eye.position[i] + shifted[i] - points.root[i];
+			}
+			rotate_by(conjugate, offset, translation);
+			for (int row = 0; row < 3; ++row)
+			{
+				request.view_to_gun[row][3] = translation[row];
+			}
+			return true;
+		}
+
 		bool draw_reticle_lens(ID3D11DeviceContext* c, UINT count, UINT start, INT base, bool art = true)
 		{
+			{
+				// Research (pipe depthprobe optic ... eye): the eye render's depth-stencil at the optic's lens draws, which
+				// (unlike the HUD's) holds the first-person gun. O1: the eyepiece finder reads it there too.
+				ComPtr<ID3D11DepthStencilView> depth_view;
+				c->OMGetRenderTargets(0, nullptr, &depth_view);
+				aim_depth_capture_eye(c, depth_view.Get(), glass_eye);
+				eyepiece_request request;
+				const bool wanted = depth_view && eyepiece_request_for(c, glass_eye, request);
+				eyepiece_finder_step(c, depth_view.Get(), wanted ? &request : nullptr);
+			}
 			if (!art && !(scope_glass_on.load(std::memory_order_relaxed) && optic_power_now() >= glass_min_power && glass_quads < glass_max_quads))
 			{
 				return false;
@@ -4081,11 +4210,13 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 			static_cast<unsigned long long>(scope_quad_reads.load()), glass_arts_seen.load());
 		report += art_text;
 		{
-			char model_text[200];
-			std::snprintf(model_text, sizeof(model_text), "\n  model eye=(%.4f %.4f behind %.4f) reach=%.4f light_on_line=%.3f dark=%llu remembered=0x%x exit=%d",
+			char model_text[240];
+			std::snprintf(model_text, sizeof(model_text), "\n  model eye=(%.4f %.4f behind %.4f) reach=%.4f light_on_line=%.3f dark=%llu remembered=0x%x exit=%d measured_eyepiece=%llu",
 				glass_place_seen[0].load(), glass_place_seen[1].load(), glass_place_seen[2].load(), glass_reach_seen.load(), glass_field_seen.load(),
-				static_cast<unsigned long long>(glass_dark.load()), glass_remembered_seen.load(), glass_exit_seen.load());
+				static_cast<unsigned long long>(glass_dark.load()), glass_remembered_seen.load(), glass_exit_seen.load(),
+				static_cast<unsigned long long>(eyepiece_from_finder.load()));
 			report += model_text;
+			report += "\n  " + eyepiece_finder_report();
 		}
 		for (int k = 0; k < glass_max_arts && k < glass_arts_seen.load(); ++k)
 		{

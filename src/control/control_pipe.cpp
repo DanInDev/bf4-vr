@@ -640,7 +640,7 @@ namespace bfvr::control
 			if (command == "eyeprobe2") return stereo::probe_eye_pass(argument, true);
 			if (command == "meshprobe") return stereo::extra_mesh::probe(argument);
 			if (command == "meshcopy") return stereo::extra_mesh::set_research_copy(argument);
-			if (command == "depthprobe") return stereo::aim_depth_report();
+			if (command == "depthprobe") return argument.rfind("optic ", 0) == 0 ? stereo::aim_depth_optic_grid(argument.substr(6)) : stereo::aim_depth_report();
 			if (command == "dump") return dump_image(argument);
 			if (command == "peek") return peek(argument);
 			if (command == "peekmany") return peek_many(argument);

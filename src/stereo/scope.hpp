@@ -40,12 +40,15 @@ namespace bfvr::stereo
 	// #145: the held optic's identity (the gun and its selected level; 0 when none) and whether that level is a flip
 	// magnifier (it has its own open glass, never a virtual eyepiece). Any thread.
 	std::uint64_t optic_id_now();
+	// O1: the gun, its optic's unlock name and the selected level (0 when none): the eyepiece finder's key.
+	std::uint64_t optic_key_now();
 	bool optic_is_magnifier_now();
 	// O1/O2: the held optic's field stop (slope) and exit pupil (radius, metres) from its catalog record (weapon/optic_catalog).
 	float optic_field_now();
 	float optic_exit_pupil_now();
-	// O3 step: the held optic's eyepiece, metres ahead of the game's eye point on the line, and its radius; the catalog's
-	// when measured, else 14.8 cm and 2 cm (the AK-12 magnifier's housing, the virtual eyepiece's old disc).
+	// O3 step: the held optic's eyepiece, metres ahead of the game's eye point on the line, and its radius: the catalog's
+	// typical one (the same optic sits differently on each gun: stereo/eyepiece_finder measures the gun's own and wins once
+	// confirmed), else 14.8 cm and 2 cm.
 	void optic_eyepiece_now(float& distance, float& radius);
 	// Pipe "optic": the held optic's catalog record, the sighting eye in its frame and the optic model's reach, and the
 	// eye pass's glass counters.
