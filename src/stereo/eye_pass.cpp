@@ -18,6 +18,7 @@
 #include <memory>
 #include <mutex>
 #include <unordered_map>
+#include <unordered_set>
 
 #include <d3dcompiler.h>
 #include <MinHook.h>
@@ -134,7 +135,14 @@ namespace bfvr::stereo
 		};
 		constexpr ULONGLONG arena_idle_ms = 1000;
 		std::mutex arena_lock;
-		arena arenas[8];
+		// Headset 2026-12-04: with a magnified optic up BF4 mapped 11 arenas; a table of 8
+		// dropped one ~160 times a second, and a dropped arena's blocks were neither read back nor keyed by their
+		// generation. pipe eyearenas <n> caps the table for an A/B.
+		constexpr int max_arenas = 32;
+		std::atomic<int> arena_cap{ max_arenas };
+		std::atomic<std::uint64_t> arena_evictions{};
+		std::unordered_set<const void*> arenas_logged; // under arena_lock: each arena logged once
+		arena arenas[max_arenas];
 		int arena_count{};
 		constexpr UINT min_arena_size = 0x10000;
 
@@ -163,14 +171,14 @@ namespace bfvr::stereo
 			const std::uint8_t* cpu{};
 			UINT size{};
 		};
-		readback readbacks[8];
+		readback readbacks[max_arenas];
 		int readback_count{};
 
 		// Before the first eye: the job-written blocks it binds are complete, the render thread's own
 		// blocks of eye 1 are not (eye 2 never binds those, it writes its own).
 		void begin_readback()
 		{
-			arena current[8];
+			arena current[max_arenas];
 			int count{};
 			{
 				const std::lock_guard guard(arena_lock);
@@ -296,21 +304,26 @@ namespace bfvr::stereo
 			if ((desc.BindFlags & D3D11_BIND_CONSTANT_BUFFER) && desc.Usage == D3D11_USAGE_DYNAMIC && desc.ByteWidth >= min_arena_size
 				&& resource != eye_buffer.Get())
 			{
+				const int cap = std::clamp(arena_cap.load(std::memory_order_relaxed), 1, max_arenas);
 				int slot_index = arena_count;
-				if (arena_count >= 8)
+				if (arena_count >= cap)
 				{
 					slot_index = 0;
 					for (int i = 1; i < arena_count; ++i)
 					{
 						slot_index = arenas[i].last_map < arenas[slot_index].last_map ? i : slot_index;
 					}
+					++arena_evictions;
 				}
 				else
 				{
 					++arena_count;
 				}
 				arenas[slot_index] = { resource, static_cast<const std::uint8_t*>(data), desc.ByteWidth, GetTickCount64() };
-				log::write("eye pass: constant arena %p, %u bytes", static_cast<void*>(resource), desc.ByteWidth);
+				if (arenas_logged.insert(resource).second)
+				{
+					log::write("eye pass: constant arena %p, %u bytes (%d tracked)", static_cast<void*>(resource), desc.ByteWidth, arena_count);
+				}
 				return true;
 			}
 			return false;
@@ -3014,6 +3027,10 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 				log::write("eye pass: eye constant buffer creation failed");
 			}
 			eye_context = context;
+			// Headset 2026-12-04: made at the first magnified raise, the scope's hooks (each MinHook enable suspends every
+			// thread: 157 ms for the five) and shaders froze the game and the view flickered; made here, with the pass.
+			install_scope_scissor(context.Get());
+			prepare_scope_compose(device);
 			std::vector<std::uint8_t> zeros(65536);
 			D3D11_BUFFER_DESC poison_desc{};
 			poison_desc.ByteWidth = 65536;
@@ -3780,6 +3797,23 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 		return "eyeskip " + std::to_string(from) + ".." + std::to_string(to) + " (last eye-2 draw count " + std::to_string(eye2_draws) + ")";
 	}
 
+	std::string set_arena_cap(int cap)
+	{
+		if (cap >= 1 && cap <= max_arenas)
+		{
+			arena_cap = cap;
+			const std::lock_guard guard(arena_lock);
+			arena_count = std::min(arena_count, cap);
+		}
+		int count = 0;
+		{
+			const std::lock_guard guard(arena_lock);
+			count = arena_count;
+		}
+		return "eyearenas cap=" + std::to_string(arena_cap.load()) + " tracked=" + std::to_string(count) + " evictions="
+			+ std::to_string(arena_evictions.load());
+	}
+
 	std::string set_discard_fix(int on)
 	{
 		if (on == 0 || on == 1)
@@ -4056,11 +4090,11 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 		std::snprintf(text, sizeof(text), "eye_frames=%llu eye_pairs=%llu eye_rejected=%llu eye_abandoned=%llu eye_ms=%.2f eye_readback_ms=%.2f eye_windows=%u "
 			"eye_redirected=%llu eye_blocks=%llu eye_overflows=%llu eye_late=%llu eye_late_patched=%llu eye_vp_shifted=%llu eye_view_blocks=%llu "
 			"gpu_ms eye1=%.2f eye2=%.2f scope=%.2f scope_renders=%llu scope_hidden=%llu scope_ms=%.2f (worker %llu us, wait %llu us, render %llu us, compose %llu us) "
-			"arena_discards eye1=%llu eye2=%llu stale_after_discard=%llu discard_fix=%d",
+			"arena_discards eye1=%llu eye2=%llu stale_after_discard=%llu discard_fix=%d arena_evictions=%llu",
 			frames.load(), pairs.load(), rejected.load(), abandoned.load(), extra_ms.load(), readback_ms.load(), patch_windows.load(), bindings_redirected.load(),
 			blocks_patched.load(), eye_buffer_overflows.load(), late_blocks.load(), late_patched.load(), view_projections_shifted.load(), per_view_blocks_shifted.load(),
 			gpu_eye_ms[0].load(), gpu_eye_ms[1].load(), gpu_eye_ms[2].load(), scope_renders.load(), scope_hidden_blocks.load(), scope_ms.load(), scope_prepare_us.load(), scope_wait_us.load(), scope_render_us.load(), scope_compose_us.load(),
-			arena_discards_eye1.load(), arena_discards_eye2.load(), stale_after_discard.load(), discard_fix.load() ? 1 : 0);
+			arena_discards_eye1.load(), arena_discards_eye2.load(), stale_after_discard.load(), discard_fix.load() ? 1 : 0, arena_evictions.load());
 		return text;
 	}
 

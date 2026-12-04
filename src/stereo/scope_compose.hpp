@@ -14,6 +14,9 @@ namespace bfvr::stereo
 	// round, premultiplied, with a dot at the centre (the sight line) into the scope image.
 	// The context's pipeline state is restored. False when the image could not be made.
 	bool compose_scope(ID3D11DeviceContext* context, ID3D11Texture2D* back_buffer, float aspect, const scope_request& request);
+	// Builds the pipeline ahead of the first magnified sight (its shaders compile at run time): headset 2026-12-04,
+	// made at the first raise it froze the game long enough to flicker the view.
+	void prepare_scope_compose(ID3D11Device* device);
 
 	struct scope_image
 	{

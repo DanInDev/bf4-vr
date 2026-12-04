@@ -2036,3 +2036,29 @@ or copying them into the eye buffer and shifting only the camera rows with a sma
 Test pitfalls: piping `tools\optic_shots.ps1` into `Select-Object -First n` stops the script before its shots. During
 an hour of optic tests in the weapon cache room the mission went on by itself (black screen, the car drive, then
 "Reach the Hotel" in an alley); later `dev-run -Resume` may start there.
+
+## The first magnified raise, the arena table and the stray again (2026-12-04, headset log + monitor, Release, Prologue)
+
+**First-raise flicker (owner, headset: the view flickered the first time a magnifier came up; a pause fixed it).** The
+session's `bfvr.log` shows what the first magnified raise did: the scope scissor's five hooks were installed then
+(08:35:52.636 to .793, 157 ms: each `MH_EnableHook` suspends every thread), the compose shaders compiled, the 2160x2160
+glass mask was made, and the eye pass met new constant arenas. It tracked 8; with the scope up BF4 maps 11 (monitor: the
+first raise adds arenas 8 and 9), so the table dropped the oldest about 160 times a second and logged every re-add
+(19,889 `constant arena` lines in one session; a dropped arena is neither read back nor keyed by its generation). Now
+(`stereo/scope-warmup`): the scissor hooks and the compose pipeline are made with the eye pass's own hooks at the level
+load, the table holds 32 (`eyearenas <n>` caps it for an A/B, `status` `arena_evictions=`), each arena is logged once.
+Monitor: hooks at the load, nothing at the first raise, evictions 0 with 9 arenas. Headset: AIM-28.
+
+**The GPU copy of fresh blocks (`eyepass/fresh-blocks`, `eyefresh`), measured again: no gain here.** Prologue, Type 88 +
+PKA held at the right eye (`tools/stray_check.ps1 -Configs`, branch `eyepass/arena-table`), 20 second-eye shots each,
+scored on the gun's own pixels (the rest of the outdoor scene moves): arenas 8 / no copy 6 of 20 outliers, arenas 32 /
+no copy 4 of 20, arenas 32 / copy 5 of 20. The outliers are **the whole gun drawn in another place** (shifted by about the
+eye spacing at its distance), sometimes a translucent second forearm or a sliver of the optic (`glassdebug` shot with
+both fixes on). Cost of the copy at a steady pose: 195-198 fps off, 148-152 on (CPU waits for the first eye). Not
+merged: the stray is not only blocks bound after a discard; it is the replay of the first eye's draws with patched
+constants failing for whole draws now and then.
+
+**The AUG magnifier's glass is not found in the Prologue.** AUG + magnifier, flipped (`magnification=1.725`), the right
+eye 0.1-0.2 cm off the line from 16 cm behind to 1.5 cm: `on_line=0/0/0`, `areas=0/0/0`, `glass_composed` does not
+move; the eye sees the world at 1x through the magnifier's tube (no picture). It worked on 2026-11-24 in Shanghai
+(1.72x). Not investigated further yet; the optics architecture brief (`docs/tasks/optics-architecture.md`) takes it.
