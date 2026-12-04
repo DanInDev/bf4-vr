@@ -50,6 +50,11 @@ int main()
 		expect(r.power >= 1.0f && (r.kind != optic_kind::magnified || r.power > 1.25f), "a magnified optic magnifies");
 		expect(r.sp_power == 0.0f || r.sp_power >= 1.0f, "a measured power is a power");
 		expect((r.eyepiece == 0.0f) == (r.eyepiece_known == known::open), "an eyepiece is given exactly when it is known");
+		// O4: every magnifying optic has its real eye relief (30-100 mm), and it is inside the census's eyepiece distance.
+		const bool magnifying = r.kind == optic_kind::magnified || r.kind == optic_kind::magnifier;
+		expect(!magnifying || (r.eye_relief >= 0.03f && r.eye_relief <= 0.1f), "a magnifying optic has its eye relief");
+		expect(magnifying || r.eye_relief == 0.0f, "an optic without an exit pupil has no eye relief");
+		expect(r.eyepiece == 0.0f || r.eye_relief < r.eyepiece, "the exit pupil lies ahead of the game's eye point");
 		expect(r.glass_known == known::open || (r.glass && r.glass[0]), "a known glass says how it is seen");
 		expect(r.power_known != known::measured || (r.evidence && r.evidence[0]), "a measurement names its evidence");
 		// A later record must not be shadowed by an earlier key that is its prefix ("pka" after "pkas" is fine, the reverse is not).

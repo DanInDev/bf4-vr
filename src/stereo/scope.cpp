@@ -64,6 +64,7 @@ namespace bfvr::stereo
 		std::atomic<bool> optic_magnifier{};
 		std::atomic<float> optic_field{ 0.38f };
 		std::atomic<float> optic_exit_pupil{ 0.004f };
+		std::atomic<float> optic_eye_relief{}; // O4: metres behind the eyepiece, the real optic's (catalog)
 		constexpr float default_eyepiece = 0.148f, default_eyepiece_radius = 0.02f;
 		std::atomic<float> optic_eyepiece{ default_eyepiece };
 		std::atomic<float> optic_eyepiece_radius{ default_eyepiece_radius };
@@ -181,6 +182,7 @@ namespace bfvr::stereo
 		const weapon::optic_record* record = magnifier ? weapon::optic_by_key("magnifier") : (sight.valid && sight.optic[0] ? weapon::find_optic(sight.optic) : nullptr);
 		optic_field = record ? record->field : 0.38f;
 		optic_exit_pupil = record ? record->exit_pupil : 0.004f;
+		optic_eye_relief = record ? record->eye_relief : 0.0f;
 		const bool eyepiece_known = record && record->eyepiece_known != weapon::known::open && record->eyepiece > 0.0f && record->eyepiece_radius > 0.0f;
 		optic_eyepiece = eyepiece_known ? record->eyepiece : default_eyepiece;
 		optic_eyepiece_radius = eyepiece_known ? record->eyepiece_radius : default_eyepiece_radius;
@@ -210,8 +212,12 @@ namespace bfvr::stereo
 			// With the glass on, the picture is read by angle (the optic's glass or a virtual eyepiece): the wide render.
 			const scope_math::lens& optic = store.boolean("scope_glass", true) ? glass_lens : magnifier_lens;
 			const scope_math::plan plan = scope_math::plan_scope(eye, points.sight_eye, points.root_rotation, points.sight_direction, next.magnification, optic);
-			// O2: the sighting eye in the optic's frame (off the line, and back from the eye point along it).
-			const float to_point[3]{ points.sight_eye[0] - eye.position[0], points.sight_eye[1] - eye.position[1], points.sight_eye[2] - eye.position[2] };
+			// O2: the sighting eye in the optic's frame (off the line, and back from the exit pupil along it). O4: the exit pupil
+			// sits the optic's eye relief behind its eyepiece (this gun's measured one, else the catalog's), not at the game's
+			// eye point (10.5 cm behind the M39's ACOG, whose real eye relief is 3.8 cm).
+			float pupil[3]{};
+			optic_pupil(points, direction, pupil);
+			const float to_point[3]{ pupil[0] - eye.position[0], pupil[1] - eye.position[1], pupil[2] - eye.position[2] };
 			const optic_model::eye_place place{ off[sighting], 0.0f, to_point[0] * direction[0] + to_point[1] * direction[1] + to_point[2] * direction[2] };
 			const optic_model::optic model{ next.magnification, optic_field.load(), (std::max)(optic_exit_pupil.load(), 0.01f * store.real("scope_eye_box", 1.5f)) };
 			last_place = place;
@@ -282,6 +288,44 @@ namespace bfvr::stereo
 	float optic_exit_pupil_now()
 	{
 		return optic_exit_pupil.load(std::memory_order_relaxed);
+	}
+
+	float optic_eye_relief_now()
+	{
+		return optic_eye_relief.load(std::memory_order_relaxed);
+	}
+
+	void optic_pupil(const body::weapon_points& points, const float (&direction)[3], float (&pupil)[3])
+	{
+		for (int i = 0; i < 3; ++i)
+		{
+			pupil[i] = points.sight_eye[i];
+		}
+		const float relief = optic_eye_relief.load(std::memory_order_relaxed);
+		float distance = 0.0f, radius = 0.0f, centre[3]{};
+		const bool known = optic_eyepiece_now(distance, radius);
+		if (!(relief > 0.0f) || !points.has_sight)
+		{
+			return;
+		}
+		if (points.has_root && eyepiece_measured(optic_key.load(std::memory_order_relaxed), centre, radius))
+		{
+			// The measured centre in the gun's frame: its distance ahead of the eye point along the line.
+			const float* q = points.root_rotation;
+			const float t[3]{ 2 * (q[1] * centre[2] - q[2] * centre[1]), 2 * (q[2] * centre[0] - q[0] * centre[2]), 2 * (q[0] * centre[1] - q[1] * centre[0]) };
+			const float world[3]{ points.root[0] + centre[0] + q[3] * t[0] + (q[1] * t[2] - q[2] * t[1]),
+				points.root[1] + centre[1] + q[3] * t[1] + (q[2] * t[0] - q[0] * t[2]), points.root[2] + centre[2] + q[3] * t[2] + (q[0] * t[1] - q[1] * t[0]) };
+			distance = (world[0] - points.sight_eye[0]) * direction[0] + (world[1] - points.sight_eye[1]) * direction[1] + (world[2] - points.sight_eye[2]) * direction[2];
+		}
+		else if (!known)
+		{
+			return; // the stand-in eyepiece says nothing of where the exit pupil is
+		}
+		const float ahead = distance - relief;
+		for (int i = 0; i < 3; ++i)
+		{
+			pupil[i] += direction[i] * ahead;
+		}
 	}
 
 	bool optic_eyepiece_now(float& distance, float& radius)

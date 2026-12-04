@@ -264,5 +264,8 @@ branch; green branches are collected on `night/<date>`; three failed attempts pa
 - 2026-12-04 (eyepiece census): the HUD-time depth-stencil (`aim_depth`, the dot's) has **no first-person gun**; read the
   eye render's depth-stencil at a lens draw (`depthprobe optic <file> 4 eye`, stencil 0x20 = gun and arms). The rendered
   eye includes `physical_stance_lift()`, the gun's points do not. A bolt gun's fake-hand hold puts the glove before the eye.
+- 2026-12-04 (O4): with fake grips held, moving the right fake hand back past the head enters the holster zones (the C4,
+  the MP412 Rex come up); there is no holster-off setting: reload the level and give the gun again. `givegun` attachment
+  names are case-sensitive (`U_M39EBR_Acog`, not `_ACOG`: "no attachment").
 - Repo Python tools run as `python -E -P tools\<tool>.py`; disassembly of the in-memory image:
   `python -E tools\disasm.py <dump.exe> <address> --full` (the dump stays outside git).

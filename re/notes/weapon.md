@@ -2153,3 +2153,28 @@ depth = b / distance - a, unit-tested). `ps_glass` takes it as the glass (`glass
 - Dead end: a fake off hand cannot be put in front of the sight line to show the occlusion: at 12 cm before the eye the
   arm's solver swings the arm up over the gun. The tube wall seen from the side is the test instead.
 - `givegun` names are case-sensitive: the M39's ACOG is `U_M39EBR_Acog` (`U_M39EBR_ACOG`: "no attachment").
+
+## What cuts an optic open when the eye is pressed to it (2026-12-04, monitor, Release, Prologue, O4)
+
+Measured with the M39 + ACOG, `fakehead 0.064`, the gun held by fake hands and the eye moved along the sight line past
+the game's eye point (scratch press series, `eyeshot2` at each step).
+
+- **The near plane cut the gun, not the world.** The eye render's projection is depth = b / distance - a with a = -1,
+  b = -0.06 (`world_projection_copy[10]`, `[14]`): a 6 cm near plane shared by the world and the first-person draws. With
+  the eye 5 cm from the ACOG's rear the housing was sliced, at 3 cm it was cut away and the world showed through.
+- **Fix: depth clamp for the first-person draws only** (setting `gun_depth_clamp`, panel row "Gun close to eye"). In the
+  eye render a draw whose depth-stencil state writes stencil ref 32 (0x20, ALWAYS, REPLACE: the 23 gun and arm draws) gets
+  a clone of its rasterizer state with `DepthClipEnable = FALSE` (`depth_clamp_scope` in `draw_indexed_detour` and
+  `draw_indexed_instanced_detour`, a 16-entry cache of clones). Geometry nearer than 6 cm is drawn at the plane's depth
+  instead of being cut. With it the housing stayed whole down to 0.75 cm from the eye; no arm blobs seen;
+  `clamped=` ~1.2 million draws in the run. The scope render is not touched (`scope_rendering`).
+- Dead end (not tried here, learned from Great Destroyer `src/views.cpp`): lowering the global near plane to 1 cm made far
+  mountains and sun glare flicker with the 24-bit depth, and was reverted there. Never move the shared near plane.
+- **The picture vanished pressed in because the exit pupil was at the game's eye point**, 10.5 cm behind the M39's ACOG
+  eyepiece, where a real ACOG's exit pupil sits 3.8 cm behind it. The catalog now has each optic's real eye relief
+  (`eye_relief`: ACOG and Compact4X 3.8 cm, PSO-1/PKS 6.8, magnifier, PRISMA, M145 7, PKA, JGM4 6, rifle scopes 9) and the
+  exit pupil sits that far behind the measured eyepiece (else the catalog's), on the line (`scope::optic_pupil`, the same
+  rule in `draw_lens_picture`). Pressed series after it: fully lit from 0 to 6.5 cm behind the eyepiece, vignetted at
+  8 cm, as a real ACOG (before it the light came through only round the game's eye point, 10.5 cm back).
+- Pitfall: holding the fake grips while moving the right fake hand back past the head enters the holster zones (gadget
+  slot: the C4; hip: the MP412 Rex); there is no setting to turn the holsters off. Reload the level and give the gun again.
