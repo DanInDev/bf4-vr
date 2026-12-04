@@ -210,6 +210,7 @@ namespace bfvr::body
 		bool floor_gun_hanging{}; // #38: on the sling (barrel down at the body), not lying on the floor
 		std::atomic<bool> gun_on_ray{ true };     // live setting gun_pose (aim / animated)
 		std::atomic<bool> gun_in_hand{ true };    // a primary or secondary gun is drawn (weapon_swap)
+		std::atomic<std::uint64_t> gun_kit{};     // the drawn gun and optic (set_gun_kit; 0 unknown)
 		std::atomic<bool> sight_axis_valid{};     // O1: the optic's measured axis (set_sight_axis_offset)
 		std::atomic<float> sight_axis_x{}, sight_axis_y{};
 		std::atomic<float> support_weight{};       // two-handed hold, 0..1: the off hand is drawn on the gun
@@ -310,7 +311,19 @@ namespace bfvr::body
 			bool has_ads_sight{};
 			ik::vec3 ads_eye;
 			ik::vec3 ads_direction{ 0, 0, 1 };
-			ik::vec3 sampled_gun;    // IK_Joint_RightHand in Wep_Root axes: another gun resets the samples
+			// The game's aim camera from the optic bone (Wep_Root axes) at the last settled aim, and its barrel cosine:
+			// what the ADS sample took or refused (pipe gunlook).
+			ik::vec3 ads_candidate;
+			float ads_candidate_cos{};
+			bool ads_candidate_taken{};
+			unsigned long long ads_candidates{};
+			unsigned long long sample_resets{}; // the grip moved: taken for a gun swap (from, to: pipe gunlook)
+			ik::vec3 reset_from;
+			ik::vec3 reset_to;
+			std::uint64_t reset_kits[2]{};
+			unsigned long long kits_restored{};
+			ik::vec3 sampled_gun;    // IK_Joint_RightHand in Wep_Root axes: another gun resets the samples (kit unknown)
+			std::uint64_t sampled_kit{}; // set_gun_kit's: another kit resets them
 			// #62: Wep_Mag (the magazine's top in the magwell) in Wep_Root axes, taken while the magazine is in the gun.
 			ik::vec3 magazine_top;
 			bool has_magazine_top{};
@@ -328,6 +341,23 @@ namespace bfvr::body
 		// -0.159), SCAR-H holographic (0.001, 0.036, -0.141)).
 		constexpr ik::vec3 default_eye_from_optic{ 0.0f, 0.035f, -0.15f };
 		gun_geometry geometry;
+		// The samples of the last guns in hand, by kit (set_gun_kit), restored when that gun comes back.
+		struct kit_samples
+		{
+			std::uint64_t kit{};
+			bool has_sight{};
+			ik::vec3 sight_eye;
+			ik::vec3 sight_direction{ 0, 0, 1 };
+			bool has_ads_sight{};
+			ik::vec3 ads_eye;
+			ik::vec3 ads_direction{ 0, 0, 1 };
+			bool has_magazine_top{};
+			ik::vec3 magazine_top;
+			bool has_support_reach{};
+			ik::vec3 support_reach;
+		};
+		kit_samples kit_memory[8];
+		std::size_t kit_memory_next{};
 		// Physical reload: where the gun's magazine and slide are (published each evaluation) and
 		// where the magazine should be drawn (set by weapon/physical_reload).
 		weapon_points points;
@@ -1156,14 +1186,75 @@ namespace bfvr::body
 					// +-13 degrees seen), and only within 5 degrees of the barrel (no sight is further off).
 					const ik::bone_transform eye = ik::compose(to_gun, ik::model_of(local, rig.parents, rig.camera));
 					const ik::vec3 forward = ik::normalize(ik::rotate(eye.rotation, ik::vec3{ 0, 0, 1 }));
-					// The gun in hand, by where its grip sits: a swap forgets both samples.
+					// The gun in hand, by its kit (else where its grip sits): a swap forgets both samples. Not by the grip
+					// while the kit is known: the game's bolt cycling takes the hand 15 cm to the bolt (M40A5, 2026-12-04),
+					// which forgot the scope's aim line after every shot.
 					const ik::vec3 gun_grip = geometry.has_ik[1] ? geometry.ik_hand[1].position : geometry.hand[1].position;
-					if (ik::length(gun_grip - geometry.sampled_gun) > 0.01f)
+					const std::uint64_t kit = gun_kit.load(std::memory_order_relaxed);
+					const bool swapped = kit != 0 ? kit != geometry.sampled_kit : ik::length(gun_grip - geometry.sampled_gun) > 0.01f;
+					if (kit != 0 && !swapped)
 					{
+						geometry.sampled_gun = gun_grip;
+					}
+					if (swapped)
+					{
+						++geometry.sample_resets;
+						geometry.reset_kits[0] = geometry.sampled_kit;
+						geometry.reset_kits[1] = kit;
+						geometry.reset_from = geometry.sampled_gun;
+						geometry.reset_to = gun_grip;
+						// Another gun: its sight line, magwell and handguard are sampled afresh, or come back from when it
+						// was last in hand (the rifle after a knife strike or the pistol: its aim line is not lost).
+						if (geometry.sampled_kit != 0)
+						{
+							kit_samples* slot = nullptr;
+							for (kit_samples& m : kit_memory)
+							{
+								if (m.kit == geometry.sampled_kit)
+								{
+									slot = &m;
+								}
+							}
+							if (!slot)
+							{
+								slot = &kit_memory[kit_memory_next];
+								kit_memory_next = (kit_memory_next + 1) % std::size(kit_memory);
+							}
+							slot->kit = geometry.sampled_kit;
+							slot->has_sight = geometry.has_sight;
+							slot->sight_eye = geometry.sight_eye;
+							slot->sight_direction = geometry.sight_direction;
+							slot->has_ads_sight = geometry.has_ads_sight;
+							slot->ads_eye = geometry.ads_eye;
+							slot->ads_direction = geometry.ads_direction;
+							slot->has_magazine_top = geometry.has_magazine_top;
+							slot->magazine_top = geometry.magazine_top;
+							slot->has_support_reach = geometry.has_support_reach;
+							slot->support_reach = geometry.support_reach;
+						}
 						geometry.has_sight = false;
 						geometry.has_ads_sight = false;
-						geometry.has_magazine_top = false; // another gun: its magwell and handguard are sampled afresh
+						geometry.has_magazine_top = false;
 						geometry.has_support_reach = false;
+						for (const kit_samples& m : kit_memory)
+						{
+							if (kit != 0 && m.kit == kit)
+							{
+								geometry.has_sight = m.has_sight;
+								geometry.sight_eye = m.sight_eye;
+								geometry.sight_direction = m.sight_direction;
+								geometry.has_ads_sight = m.has_ads_sight;
+								geometry.ads_eye = m.ads_eye;
+								geometry.ads_direction = m.ads_direction;
+								geometry.has_magazine_top = m.has_magazine_top;
+								geometry.magazine_top = m.magazine_top;
+								geometry.has_support_reach = m.has_support_reach;
+								geometry.support_reach = m.support_reach;
+								++geometry.kits_restored;
+								break;
+							}
+						}
+						geometry.sampled_kit = kit;
 						geometry.sampled_gun = gun_grip;
 					}
 					const double now = steady_seconds();
@@ -1179,16 +1270,23 @@ namespace bfvr::body
 					{
 						geometry.aiming_since = now;
 					}
+					// Only a camera that really sits behind the optic is the game's ADS (not the hip pose while the game
+					// ignores the aim button).
+					const ik::vec3 from_optic = rig.optic < 0 ? ik::vec3{} : eye.position - ik::compose(to_gun, ik::model_of(local, rig.parents, rig.optic)).position;
+					const bool on_optic = rig.optic < 0 || ik::ads_eye_behind_optic(from_optic);
+					if (geometry.aiming_since >= 0.0 && now - geometry.aiming_since > ads_settle_seconds)
+					{
+						geometry.ads_candidate = from_optic;
+						geometry.ads_candidate_cos = forward.z;
+						geometry.ads_candidate_taken = on_optic && forward.z > sight_min_cos;
+						++geometry.ads_candidates;
+					}
 					if (now - geometry.fired_at > sight_quiet_seconds && forward.z > sight_min_cos)
 					{
 						const float keep = geometry.has_sight ? 0.9f : 0.0f;
 						geometry.sight_direction = ik::normalize(geometry.sight_direction * keep + forward * (1.0f - keep));
 						geometry.sight_eye = geometry.sight_eye * keep + eye.position * (1.0f - keep);
 						geometry.has_sight = true;
-						// Only a camera that really sits behind the optic is the game's ADS (not the hip pose while
-						// the game ignores the aim button).
-						const bool on_optic = rig.optic < 0
-							|| ik::ads_eye_behind_optic(eye.position - ik::compose(to_gun, ik::model_of(local, rig.parents, rig.optic)).position);
 						if (geometry.aiming_since >= 0.0 && now - geometry.aiming_since > ads_settle_seconds && on_optic)
 						{
 							const float ads_keep = geometry.has_ads_sight ? 0.9f : 0.0f;
@@ -3990,6 +4088,11 @@ namespace bfvr::body
 		gun_in_hand = gun;
 	}
 
+	void set_gun_kit(std::uint64_t kit)
+	{
+		gun_kit = kit;
+	}
+
 	void set_support_hand(float weight)
 	{
 		support_weight = std::fmax(0.0f, std::fmin(1.0f, weight));
@@ -4314,6 +4417,15 @@ namespace bfvr::body
 			yaw_pitch(barrel, a), yaw_pitch(barrel_game, b), yaw_pitch(ray, c), yaw_pitch(drawn_aim, d), overridden ? 1 : 0,
 			between(barrel, drawn_aim), between(barrel_game, drawn_aim), between(barrel, ray),
 			r.weapon_position.x, r.weapon_position.y, r.weapon_position.z, hands.grip[1].position[0], hands.grip[1].position[1], hands.grip[1].position[2]);
+		if (length > 0 && length < static_cast<int>(sizeof(text)))
+		{
+			length += std::snprintf(text + length, sizeof(text) - length,
+				"ads_sight=%d candidates=%llu last_eye_from_optic=(%.3f,%.3f,%.3f) cos=%.4f taken=%d resets=%llu last=(%.3f,%.3f,%.3f)->(%.3f,%.3f,%.3f) kit=%016llx->%016llx restored=%llu\n",
+				geometry.has_ads_sight ? 1 : 0, geometry.ads_candidates, geometry.ads_candidate.x, geometry.ads_candidate.y, geometry.ads_candidate.z,
+				geometry.ads_candidate_cos, geometry.ads_candidate_taken ? 1 : 0, geometry.sample_resets, geometry.reset_from.x, geometry.reset_from.y,
+				geometry.reset_from.z, geometry.reset_to.x, geometry.reset_to.y, geometry.reset_to.z, static_cast<unsigned long long>(geometry.reset_kits[0]),
+				static_cast<unsigned long long>(geometry.reset_kits[1]), geometry.kits_restored);
+		}
 		if (geometry.valid)
 		{
 			for (int hand = 0; hand < 2 && length > 0 && length < static_cast<int>(sizeof(text)); ++hand)

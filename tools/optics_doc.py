@@ -13,7 +13,7 @@ DOC = ROOT / "docs" / "optics.md"
 BEGIN = "<!-- optic catalog: tools/optics_doc.py -->"
 END = "<!-- end of optic catalog -->"
 FIELDS = ["key", "name", "kind", "power", "power_known", "sp_power", "clear_at_hip", "field", "exit_pupil", "eye_relief", "eyepiece",
-          "eyepiece_radius", "eyepiece_known", "glass", "glass_known", "evidence"]
+          "eyepiece_radius", "eyepiece_known", "glass", "glass_known", "zoom_card", "zoom_card_known", "evidence"]
 
 
 def split_top(text):
@@ -56,16 +56,17 @@ def number(value, unit=1.0, digits=2):
 
 
 def table():
-    rows = ["| Optic | Kind | Power (nominal) | Campaign zoom data | Field | Exit pupil mm | Eye relief cm | Eyepiece cm ahead / radius | Glass in the eye render | Evidence |",
-            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+    rows = ["| Optic | Kind | Power (nominal) | Campaign zoom data | Field | Exit pupil mm | Eye relief cm | Eyepiece cm ahead / radius | Glass in the eye render | Zoom model | Evidence |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for r in records():
         known = lambda k: r[k].split("::")[-1] if "::" in r[k] else r[k]
         kind = r["kind"].split("::")[-1]
         eyepiece = "-" if known("eyepiece_known") == "open" else f"{number(r['eyepiece'], 100, 1)} / {number(r['eyepiece_radius'], 100, 2)} ({known('eyepiece_known')})"
         glass = r["glass"].strip('"') or "-"
+        zoom = "-" if known("zoom_card_known") == "open" else ("a black card: the hip model is drawn" if r["zoom_card"] == "true" else "the optic") + f" ({known('zoom_card_known')})"
         rows.append(f"| {r['name'].strip(chr(34))} (`{r['key'].strip(chr(34))}`) | {kind}{', clear at the hip' if r['clear_at_hip'] == 'true' else ''} | "
                     f"{number(r['power'])} ({known('power_known')}) | {number(r['sp_power'])} | {number(r['field'], 1, 2)} | {number(r['exit_pupil'], 2000, 1)} | {number(r['eye_relief'], 100, 1)} | "
-                    f"{eyepiece} | {glass} ({known('glass_known')}) | {r['evidence'].strip(chr(34)) or '-'} |")
+                    f"{eyepiece} | {glass} ({known('glass_known')}) | {zoom} | {r['evidence'].strip(chr(34)) or '-'} |")
     return "\n".join(rows)
 
 

@@ -267,5 +267,9 @@ branch; green branches are collected on `night/<date>`; three failed attempts pa
 - 2026-12-04 (O4): with fake grips held, moving the right fake hand back past the head enters the holster zones (the C4,
   the MP412 Rex come up); there is no holster-off setting: reload the level and give the gun again. `givegun` attachment
   names are case-sensitive (`U_M39EBR_Acog`, not `_ACOG`: "no attachment").
+- 2026-12-04 (rifle scopes): pipe `holster zones off` stops the holster zones for press tests (until `zones on`). A
+  scoped bolt gun's sight line is only right after the game's aim was seen once (`ads_trigger 1`, `pad 0 0 0 0 4000 0000 1 0`,
+  `gunlook` `ads_sight=1`); before that it runs through the action. Fake hands moved 20 cm at once trigger the melee gesture
+  (the knife comes up for 0.4 s).
 - Repo Python tools run as `python -E -P tools\<tool>.py`; disassembly of the in-memory image:
   `python -E tools\disasm.py <dump.exe> <address> --full` (the dump stays outside git).

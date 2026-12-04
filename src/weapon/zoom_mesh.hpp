@@ -21,6 +21,9 @@ namespace bfvr::weapon
 	// weapon/two_handed, each update: an eye looks into the lens from behind (latched; sight_lens_cone). With
 	// sight_lens the zoom mesh is shown only then (owner 2026-11-15: elsewhere it shows the optic open at the top).
 	void set_sight_in_view(bool in_view);
+	// stereo/scope, each update: the held optic's zoom mesh is a black card with a hole (the rifle scopes, the catalog's
+	// zoom_card): the zoom mesh is never forced then, the hip model (the real scope) is drawn.
+	void set_zoom_mesh_card(bool card);
 	// Present thread, once per frame.
 	void update_zoom_mesh();
 	// Pipe "zoommesh [0..1|off]": state; research: hold the factor at a value whatever the eye does.

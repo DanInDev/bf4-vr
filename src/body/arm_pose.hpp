@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 #include "body/body_size.hpp"
@@ -311,6 +312,10 @@ namespace bfvr::body
 	void set_gun_on_ray(bool on_ray);
 	// A primary or secondary gun is in hand (gun_pose applies to guns only, not gadgets or grenades).
 	void set_gun_in_hand(bool gun);
+	// The drawn gun and its optic (stereo/scope: a hash of their unlock names; 0 unknown). The sight line and the other
+	// samples taken from the game's animation belong to it: a new kit forgets them. While unknown, a grip that moves in
+	// the gun's frame stands for a swap, which the game's own bolt cycling and reloads also do.
+	void set_gun_kit(std::uint64_t kit);
 	// Two-handed hold (0..1): the off hand is drawn on the handguard, blended by the weight.
 	void set_support_hand(float weight);
 	// Where the gun's animation holds the off hand relative to the gun hand, across the barrel, in
