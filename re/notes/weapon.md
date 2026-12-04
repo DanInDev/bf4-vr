@@ -2178,3 +2178,8 @@ the game's eye point (scratch press series, `eyeshot2` at each step).
   8 cm, as a real ACOG (before it the light came through only round the game's eye point, 10.5 cm back).
 - Pitfall: holding the fake grips while moving the right fake hand back past the head enters the holster zones (gadget
   slot: the C4; hip: the MP412 Rex); there is no setting to turn the holsters off. Reload the level and give the gun again.
+- **The single dot in the AUG magnifier's pictures is not a lost holo** (2026-12-04, same run): `givegun U_SteyrAug 0
+  U_SteyrAug_Magnifier` gives the magnifier and no reflex sight (the Prologue has none for the AUG; folded, the rail in
+  front is bare), so no art reaches the glass (`glass_arts=0`) and `ps_glass` draws the mod's fallback aim point. The
+  CZ-805 with `U_CZ805_EOTech U_CZ805_Magnifier` (both in the Prologue): `glass_arts=1`, `art_size=0.038`, the EOTech's
+  ring, four ticks and centre dot magnified in the glass. Test magnifiers with a reflex sight given alongside.

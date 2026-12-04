@@ -111,8 +111,9 @@ glass drawn from the catalog, depth-tested), and O5, whose strays were in most s
 **State 2026-12-04 (`optics/o4-clipping`):** O4 done for the ACOG on the M39: the 6 cm near plane cut the housing; the
 first-person draws now skip depth clipping (`gun_depth_clamp`), the housing stays whole down to 0.75 cm; each optic has its
 real eye relief in the catalog and the exit pupil sits there, so the picture is lit from 0 to 6.5 cm behind the eyepiece
-(AIM-32). Not measured: the scope render's own near plane (no cut seen in its picture). Open, found on the way: the AUG
-magnifier's glass shows the mod's fallback dot instead of the front reflex sight's ring and cross (`glass_arts=0`). Next: O5.
+(AIM-32). Not measured: the scope render's own near plane (no cut seen in its picture). The single dot in the AUG
+magnifier's test pictures is the mod's fallback aim point: the test AUG carries only the magnifier (no reflex sight in
+the Prologue for it); the CZ-805 with EOTech and magnifier shows the EOTech's ring, ticks and dot magnified. Next: O5.
 
 ## Settings
 
