@@ -151,6 +151,7 @@ namespace bfvr::weapon::ladder
 				}
 				if (mounting_ <= 0.0f || !in.hands[mount_hand_].grip || !usable(mount_hand_))
 				{
+					out.ended = !in.hands[mount_hand_].grip ? mount_end::let_go : !usable(mount_hand_) ? mount_end::hand_busy : mount_end::timed_out;
 					out.events[mount_hand_] = event::released;
 					mounting_ = 0.0f;
 					mount_hand_ = -1;
@@ -183,10 +184,16 @@ namespace bfvr::weapon::ladder
 						mounting_ = above ? config_.step_off_seconds : config_.mount_seconds;
 						out.events[h] = event::grabbed;
 					}
+					else
+					{
+						out.missed[h] = true;
+						out.missed_at[h] = to_local(in.ladder, in.hands[h].palm_world);
+					}
 				}
 			}
 			if (mount_hand_ >= 0)
 			{
+				out.phase = mount_;
 				// Getting onto the ladder, the hand already on its rung. The stick is in the soldier's frame, who faces
 				// the ladder meanwhile (the adapter turns the game's aim into it).
 				out.mount = true;
@@ -194,6 +201,21 @@ namespace bfvr::weapon::ladder
 				const float l = length(in_flat);
 				out.mount_direction = l > 1e-4f ? scale(in_flat, 1.0f / l) : v3{};
 				out.mount_stick = mount_ == mount_kind::step_off ? -config_.step_off_stick : mount_ == mount_kind::catch_it ? 1.0f : config_.walk_on_stick;
+				if (mount_ != mount_kind::walk_on && in.has_body_at)
+				{
+					// Facing the ladder (along -out), the soldier's right is up x out (not the entity's own right row, whose
+					// sign the scanned ladders do not promise): strafe onto its centre line.
+					const v3& u = in.ladder.up;
+					const v3& o = in.ladder.out;
+					const v3 soldier_right{ u.y * o.z - u.z * o.y, u.z * o.x - u.x * o.z, u.x * o.y - u.y * o.x };
+					const float across = dot(sub(in.body_at, in.ladder.foot), soldier_right);
+					if (std::fabs(across) > config_.line_tolerance)
+					{
+						const float push = std::clamp(-config_.line_gain * across, -1.0f, 1.0f);
+						// Below the game's dead zone a push does nothing: at least just past it.
+						out.mount_side = std::copysign(std::max(std::fabs(push), config_.curve.dead + 0.1f), push);
+					}
+				}
 				out.holding[mount_hand_] = true;
 				out.rung[mount_hand_] = mount_rung_;
 			}
