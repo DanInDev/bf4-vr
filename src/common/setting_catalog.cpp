@@ -23,7 +23,7 @@ namespace bfvr::settings
 			{ "hud_layer", "Start-up", "When the game starts", "Sharp HUD layer", "The HUD drawn on its own layer", "0=Off|1=On|2=Live", false, true },
 			{ "xr_runtime", "Start-up", "When the game starts", "VR runtime", "Auto: SteamVR when it is running", "auto=Auto|steamvr=SteamVR|system=Windows", false, true },
 			// View
-			{ "foveation", "View", "Rendering", "Foveated rendering", "Softer edges for more frame rate", "off=Off|light=Light|medium=Medium|strong=Strong" },
+			{ "foveation", "View", "Rendering", "Low-spec vignette", "Weaker PCs: blurrier view edges, more frame rate (NVIDIA)", "off=Off|light=Light|medium=Medium|strong=Strong" },
 			{ "view_crop_h", "View", "Rendering", "Rendered width", "Part of the lens that is drawn", "" },
 			{ "view_crop_v", "View", "Rendering", "Rendered height", "Part of the lens that is drawn", "" },
 			{ "view_crop_bottom", "View", "Rendering", "Trim the bottom edge", "Degrees cut off for a sharper picture", "" },
@@ -55,6 +55,8 @@ namespace bfvr::settings
 			{ "off_hand_pose", "Body", "Hands", "Free hand pose", "Animated turns the hand with the game's rifle pose", "neutral=As you hold the controller|animated=Animated (research)", true },
 			{ "rack_grip", "Body", "Hands", "Charging handle grip", "Fist: over or under, by where you grab", "fist=Fist|auto=Pinch or hook|pinch=Pinch|hook=Hook" },
 			{ "empty_hand_turn", "Body", "Hands", "Empty hands: wrist turn", "Degrees the thumbs turn in, no weapon out", "" },
+			{ "empty_hand_yaw", "Body", "Hands", "Empty hands: turn sideways", "Degrees the fronts turn in, towards each other", "" },
+			{ "empty_hand_pitch", "Body", "Hands", "Empty hands: tilt", "Degrees the fronts tilt up (- down)", "" },
 			{ "forearm_twist", "Body", "Hands", "Forearm twist", "Share of a wrist turn spread along the forearm", "" },
 			// #151: what is drawn on your body; changes show live on the chest.
 			{ "slot_models_ahead", "Body", "Items on your body", "Grenade and knife off the chest", "Metres ahead of their grab spots", "" },

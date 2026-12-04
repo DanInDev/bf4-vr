@@ -121,6 +121,28 @@ The full walk-through, with what each button changes, picture-quality tips, upda
 4. Press **Start Battlefield 4** and continue your campaign. The **VR mode** switch on the Play tab goes back to
    normal play on the monitor and back again; each mode keeps its own BF4 settings.
 
+### Recommended settings
+
+BF4's own **Options > Video**, with VR mode on (the setup sets most of these; check them if you changed video
+settings in the game):
+
+| Setting | Recommended | Why |
+| --- | --- | --- |
+| Antialiasing Post | **Off** | It blurs the whole headset image |
+| Antialiasing Deferred (MSAA) | **Off** | Frame time the headset needs more; the lenses soften edges anyway |
+| Motion blur, weapon depth of field | **Off** | Blur that your eyes and head should make, not the game |
+| Vertical sync | **Off** | The headset paces the frames |
+| Resolution Scale | **100%** | Raise in steps only while the headset still holds its refresh rate |
+
+On the mod's panel (hold **≡**):
+
+- **Low-spec vignette** (View > Rendering, NVIDIA cards): **Off** on a strong PC. On a weaker one, Light or Medium
+  renders the edges of your view blurrier, where the lens blurs them anyway, for more frame rate.
+- The defaults are the developer's own tuned values (hands, HUD, knife on the chest, cutscenes in 3D); change what
+  does not fit you. Calibrate your body once (Body > Calibration).
+
+More picture-quality notes: [docs/INSTALL.md](docs/INSTALL.md#picture-quality).
+
 > [!IMPORTANT]
 > BF4-VR is for the **single-player campaign only**. It switches itself off outside the campaign, but always
 > switch **VR mode** off (or use **Remove mod**) in the launcher before playing multiplayer. See [docs/SAFETY.md](docs/SAFETY.md).
@@ -161,17 +183,17 @@ With no hand on a rung the **left stick** climbs as before.
 
 ### Driving
 
-By default you drive with a **steering wheel** in front of you, and the view rides with the car.
+By default you drive with the **left stick**, and the view rides with the car. A **steering wheel** in front of you
+is the other choice.
 
-| Control | Steering wheel (default) | Left stick |
+| Control | Left stick (default) | Steering wheel |
 | --- | --- | --- |
-| Steer | Squeeze **both grips** to hold the wheel, then turn it | **Left stick** sideways |
-| Throttle | **Right trigger** | **Left stick** forward |
-| Brake / reverse | **Left trigger** | **Left stick** back |
+| Steer | **Left stick** sideways | Squeeze **both grips** to hold the wheel, then turn it |
+| Throttle | **Left stick** forward | **Right trigger** |
+| Brake / reverse | **Left stick** back | **Left trigger** |
 
-Let go of the wheel and the **left stick** still drives. To drive with the stick only, set **Drive with** to
-**Left stick** on the panel (**Controls > Driving**); **Wheel turn for full lock** sets how far the wheel turns
-(less is quicker steering).
+To drive with the wheel, set **Drive with** to **Steering wheel** on the panel (**Controls > Driving**); let go of it
+and the left stick still drives. **Wheel turn for full lock** sets how far the wheel turns (less is quicker steering).
 
 ### Settings and remapping
 

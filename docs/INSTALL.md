@@ -72,8 +72,11 @@ BF4's own **Options > Video** still apply on top of the mod:
 - **Resolution Scale** (Advanced): renders more pixels than the 2160x2160 image and scales them down. Sharper
   far away; costs frame time roughly with the pixel count (125% is about 1.6 times the pixels). Raise it in steps
   while the headset still holds its refresh rate.
-- **Antialiasing Post** stays **Off** (the setup sets it). **Antialiasing Deferred** (MSAA) smooths edges without
-  blurring; 2x or 4x if the frame rate allows.
+- **Antialiasing**: both **Off** (owner's recommendation, 2026-12-04). **Antialiasing Post** blurs the whole headset
+  image (the setup sets it off, but a change in the game's own menu sticks in the VR copy: check it). **Antialiasing
+  Deferred** (MSAA) costs frame time the headset needs more; the lenses soften edges anyway.
+- **Low-spec vignette** (the mod's panel, View > Rendering; NVIDIA): Off on a strong PC; Light or Medium blurs the edges
+  of the view for more frame rate on a weaker one.
 - Steam Link's own streaming quality (bitrate, codec) also decides how sharp distant detail looks.
 
 ## Updating

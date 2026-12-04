@@ -1410,7 +1410,7 @@ namespace bfvr::xr
 			}
 			const stereo::pose centre = stereo::eye_math::centre_pose(head);
 			const float eye[3]{ centre.position[0], centre.position[1], centre.position[2] };
-			const ui::reticle_quad placed = ui::place_reticle(point, eye, store.real("reticle_size", 1.0f) * 3.14159265f / 180.0f);
+			const ui::reticle_quad placed = ui::place_reticle(point, eye, store.real("reticle_size", 0.6f) * 3.14159265f / 180.0f);
 			reticle_quad = { XR_TYPE_COMPOSITION_LAYER_QUAD };
 			reticle_quad.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
 			reticle_quad.space = space;
@@ -1492,7 +1492,7 @@ namespace bfvr::xr
 			const std::string mode = store.text("vignette", "off");
 			config.mode = mode == "turning" ? ui::vignette_mode::turning : mode == "moving" ? ui::vignette_mode::moving
 				: mode == "both" ? ui::vignette_mode::both : ui::vignette_mode::off;
-			config.strength = store.real("vignette_strength", 0.7f);
+			config.strength = store.real("vignette_strength", 0.3f);
 			comfort_vignette.configure(config);
 			float yaw_rate{}, speed{};
 			stereo::body_motion(yaw_rate, speed);
@@ -1599,8 +1599,8 @@ namespace bfvr::xr
 		int head_hud_layers(XrCompositionLayerQuad (&out)[4])
 		{
 			settings::registry& store = settings::global();
-			const float distance = store.real("hud_distance", 1.5f);
-			const float width = store.real("hud_width", 1.3f);
+			const float distance = store.real("hud_distance", 0.3f);
+			const float width = store.real("hud_width", 1.0f);
 			const float height = width * static_cast<float>(hud_swapchain_height) / static_cast<float>(hud_swapchain_width);
 			const float right = 0.01f * store.real("hud_right", 0.0f), up = 0.01f * store.real("hud_up", 0.0f); // #156
 			const struct { const char* toggle; stereo::hud_layout::uv_rect rect; } pieces[] = {
@@ -1639,7 +1639,7 @@ namespace bfvr::xr
 			{
 				view.position[axis] = 0.5f * (eye_poses[0].position[axis] + eye_poses[1].position[axis]);
 			}
-			const float distance = store.real("hud_marker_distance", 10.0f);
+			const float distance = store.real("hud_marker_distance", 2.0f);
 			int count = 0;
 			if (store.boolean("hud_show_main", true))
 			{
@@ -1691,7 +1691,7 @@ namespace bfvr::xr
 			// #56: the mag check (gun upside down, magazine looked at) and/or the side inspect (#26).
 			input::gestures::gun_inspect_config inspect = ammo_gesture.config();
 			inspect.hand = left_handed ? 0 : 1;
-			const std::string mode = store.text("hud_ammo_gesture", "magcheck");
+			const std::string mode = store.text("hud_ammo_gesture", "both");
 			inspect.mag_check = mode != "side";
 			inspect.side = mode != "magcheck";
 			inspect.upside_down = std::cos(store.real("hud_magcheck_roll", 120.0f) * degrees);

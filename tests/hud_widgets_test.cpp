@@ -74,10 +74,11 @@ int main()
 		{
 			expect(store.boolean(e.setting, !e.shown_by_default) == e.shown_by_default, "registry default matches the table");
 		}
-		// #51: score pop-ups and hit markers ended up far below the player with the body HUD: hidden by default.
-		if (std::string(e.setting) == "hud_show_score" || std::string(e.setting) == "hud_show_hit_markers")
+		// #51: score pop-ups ended up far below the player with the body HUD: hidden by default. Hit markers too until
+		// the owner's defaults of 2026-12-04 (shown, with the projected HUD 2 m out).
+		if (std::string(e.setting) == "hud_show_score")
 		{
-			expect(!e.shown_by_default, "score pop-ups and hit markers are hidden by default (#51)");
+			expect(!e.shown_by_default, "score pop-ups are hidden by default (#51)");
 		}
 	}
 

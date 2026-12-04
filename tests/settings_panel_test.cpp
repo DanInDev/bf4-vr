@@ -204,7 +204,7 @@ namespace
 		sample(store);
 		settings_panel panel(default_pages(store));
 		auto items = panel.draw(store, "");
-		expect(has_text(items, "Foveated rendering") && has_text(items, "Off") && has_text(items, "RENDERING") && has_text(items, "Save"),
+		expect(has_text(items, "Low-spec vignette") && has_text(items, "Off") && has_text(items, "RENDERING") && has_text(items, "Save"),
 			"names, choice names, headings and buttons drawn");
 		expect(!has_text(items, "Unsaved changes"), "nothing unsaved yet");
 		panel.hover(at(panel, panel.plus_button(3, store), store));
