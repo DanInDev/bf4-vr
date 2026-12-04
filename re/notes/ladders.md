@@ -160,6 +160,23 @@ beyond what was asked counts as the game's own move.
 
 Not checked on the monitor: other ladder models.
 
+### Lined up before the catch (2026-12-04)
+
+The owner's headset run had trouble getting on from the roof. Release build on the monitor (~120 fps, the roof
+checkpoint, hand on the hooks at (171.62, 73.60, -52.70)): standing **0.42 m beside the ladder's centre line** he backed
+off, went airborne at 1.62 s, was pushed towards the ladder at 1.70 s and **fell past it** to the alley (Falling at 2.23 s);
+from **0.21 m** the same caught at the top. The backing stick was straight back (stick x 0), so how far beside the ladder
+you knelt was how far beside it you fell. Now (`climb_config::line_gain`, `line_tolerance`) the step-off and the catch
+also strafe onto the line (the soldier faces the ladder then, so his right is up x out; not the scanned entity's right
+row, whose sign is not promised): from 0.49 m and 0.78 m beside it he was within 4 cm by the edge and caught at the top
+both times (2.1 and 2.3 s, view 73.34 and 73.36). The walk-on from the ground keeps no sideways push (BF4 takes the
+ladder from the side). Each mount now logs its phases, the view across and out from the ladder, squeezes near it that
+took nothing, and why it gave up (`ladders: mount ...`, `ladders: state a -> b`).
+
+Getting back onto the roof after a fall: this level has no grenades to die by, and walking onto the ladder with the
+stick then holding it forward stepped him back off at the foot; `dev-run -Resume -Preset bf4-release -NoBuild` (about
+a minute and a half) resumes on the roof.
+
 ## Dead ends
 
 - Watching writes to the state object's ladder foot (`watch`) only finds `0x140B46355` in `0x140B46272`: a copy of a
@@ -172,8 +189,8 @@ Not checked on the monitor: other ladder models.
 ## Open
 
 - Other ladder models (rung spacing, the top's hooks; `top_grab` assumes this model's hooks).
-- Getting on at the top falls past the ladder when the catch comes late (1 of 3 at 4 fps); at 90 fps for the headset
-  (CLIMB-2). Once on, the rails' tops are not a hold for climbing (only for getting on).
+- Getting on at the top fell past the ladder when standing beside its line (fixed 2026-12-04, lined up first) or when
+  the catch came late (1 of 3 at 4 fps); the feel at 90 fps is for the headset (CLIMB-2). Once on, the rails' tops are not a hold for climbing (only for getting on).
 - The background scan took 0.27-0.48 s after each load here; until it has run a reach from the ground finds no ladder
   (walking into it works, and adds it).
 - The headless runs are ~4 fps; the feel at 90 fps (lag, the follow rate) is for the headset (CLIMB-1/2/3).

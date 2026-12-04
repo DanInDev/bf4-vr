@@ -264,6 +264,80 @@ namespace bfvr::weapon
 		float last_body_y{};
 		std::uint64_t grabs{}, mounts{}, frames_driven{};
 		ULONGLONG last_tick{};
+		// The mount's log (CLIMB-2, 2026-12-04: the headset log had nothing to tell a failed roof mount by).
+		ladder::mount_phase logged_phase{};
+		ULONGLONG mount_started_at{}, mount_seen_at{};
+		int logged_state = -1;
+
+		const char* phase_name(ladder::mount_phase phase)
+		{
+			switch (phase)
+			{
+			case ladder::mount_phase::walk_on: return "walk on";
+			case ladder::mount_phase::step_off: return "step off the top";
+			case ladder::mount_phase::catch_it: return "falling, push to the ladder";
+			default: return "none";
+			}
+		}
+
+		const char* end_name(ladder::mount_end end)
+		{
+			switch (end)
+			{
+			case ladder::mount_end::timed_out: return "timed out";
+			case ladder::mount_end::let_go: return "hand opened";
+			case ladder::mount_end::hand_busy: return "hand busy or untracked";
+			default: return "-";
+			}
+		}
+
+		void log_mount(const ladder::climb_in& in, const ladder::climb_out& out, int state, ULONGLONG now)
+		{
+			const float seconds = mount_started_at ? static_cast<float>(now - mount_started_at) / 1000.0f : 0.0f;
+			for (int h = 0; h < 2; ++h)
+			{
+				const v3& at = out.missed_at[h];
+				const float rails = in.ladder.length > 0.0f ? in.ladder.length : 10.39f;
+				if (out.missed[h] && std::fabs(at.x) < 0.9f && std::fabs(at.z) < 0.7f && at.y > -0.5f && at.y < rails + 1.0f)
+				{
+					log::write("ladders: %s squeeze near the ladder took nothing: palm at x %.2f y %.2f z %.2f (ladder frame; rails %.2f, feet %.2f)",
+						h == 0 ? "left" : "right", at.x, at.y, at.z, rails, in.has_feet ? in.feet_y - in.ladder.foot.y : -1.0f);
+				}
+			}
+			if (out.phase != logged_phase)
+			{
+				if (logged_phase == ladder::mount_phase::none)
+				{
+					mount_started_at = now;
+				}
+				const int h = out.holding[0] ? 0 : 1;
+				const v3 hold = ladder::to_local(in.ladder, out.rung[h]);
+				const v3 body = ladder::to_local(in.ladder, in.body_at);
+				char hand[96] = "";
+				if (out.holding[h])
+				{
+					std::snprintf(hand, sizeof(hand), ", %s hand at x %.2f y %.2f z %.2f", h == 0 ? "left" : "right", hold.x, hold.y, hold.z);
+				}
+				log::write("ladders: mount %s -> %s at %.2f s: state %d view %.3f (%.2f across the ladder, %.2f out) feet %.3f%s", phase_name(logged_phase),
+					phase_name(out.phase), out.phase == ladder::mount_phase::none ? seconds : 0.0f, state, in.body_y, body.x, body.z,
+					in.has_feet ? in.feet_y : 0.0f, hand);
+				logged_phase = out.phase;
+			}
+			if (out.ended != ladder::mount_end::none)
+			{
+				log::write("ladders: mount gave up after %.2f s: %s (state %d, view %.3f)", seconds, end_name(out.ended), state, in.body_y);
+			}
+			if (out.phase != ladder::mount_phase::none || out.ended != ladder::mount_end::none)
+			{
+				mount_seen_at = now;
+			}
+			// The soldier's state through a mount and 3 s after it: on (3), in the air (2), falling (4), on the ground (0).
+			if (state != logged_state && mount_seen_at && now - mount_seen_at < 3000)
+			{
+				log::write("ladders: state %d -> %d at %.2f s, view %.3f", logged_state, state, static_cast<float>(now - mount_started_at) / 1000.0f, in.body_y);
+			}
+			logged_state = state;
+		}
 
 		v3 rotate(const float (&q)[4], const v3& v)
 		{
@@ -380,6 +454,8 @@ namespace bfvr::weapon
 			last_body_y = points.world_origin[1];
 		}
 		in.body_y = last_body_y;
+		in.has_body_at = fresh;
+		in.body_at = { points.world_origin[0], points.world_origin[1], points.world_origin[2] };
 		if (fresh && points.has_floor)
 		{
 			// The soldier's ground (the rig's AITrajectory bone, OpenXR LOCAL) in the world: is he above the rung he takes?
@@ -462,6 +538,7 @@ namespace bfvr::weapon
 		}
 
 		const ladder::climb_out out = climb.update(in);
+		log_mount(in, out, last_state, now);
 		for (int h = 0; h < 2; ++h)
 		{
 			const float at[3]{ out.rung[h].x, out.rung[h].y, out.rung[h].z };
@@ -479,7 +556,7 @@ namespace bfvr::weapon
 			// Straight ahead: the game takes the soldier onto a ladder only while he faces it (LadderAcceptAngle, 33
 			// degrees), and a hand reaching for a rung has him facing it. (The soldier's yaw copies at +0x34C/+0x4D8 read
 			// 0 off the ladder on the monitor, 2026-11-26, so no turned push is built from them.)
-			stick_x = 0.0f;
+			stick_x = out.mount_side;
 			stick_y = out.mount_stick;
 			if (stick_mode.exchange(2) != 2)
 			{

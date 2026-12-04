@@ -457,8 +457,11 @@ int main()
 		r.in.has_feet = true;
 		r.in.feet_y = 64.205f;
 		r.reach_rung(1);
+		r.in.has_body_at = true;
+		r.in.body_at = to_world(r.in.ladder, { 0.4f, 1.6f, 0.6f });
 		const climb_out out = r.step(false, true);
 		expect(out.mount && near(out.mount_stick, 0.8f), "from the ground: walk on, stick forward");
+		expect(out.mount_side == 0.0f, "walking on from the ground: no sideways push (BF4 takes it from the side)");
 	}
 	{
 		// From the roof (monitor 2026-11-26): a hand on the hooks over the edge, the soldier steps back off it, and once
@@ -484,10 +487,30 @@ int main()
 			hand.palm_world = { 172.3f, in.feet_y + 1.0f, -52.70f };
 		}
 		c.update(in);
-		in.hands[1].palm_world = { 171.62f, 63.115f + 10.50f, -52.65f };
+		in.hands[1].palm_world = { 171.62f, 63.115f + 11.20f, -52.65f };
 		in.hands[1].grip = true;
 		climb_out out = c.update(in);
+		expect(!out.mount && out.missed[1] && near(out.missed_at[1].y, 11.20f, 0.001f) && !out.missed[0], "a squeeze above the hooks: a miss, its place in the ladder's frame");
+		in.hands[1].grip = false;
+		c.update(in);
+		in.hands[1].palm_world = { 171.62f, 63.115f + 10.50f, -52.65f };
+		in.hands[1].grip = true;
+		out = c.update(in);
 		expect(out.mount && out.holding[1] && out.mount_stick < -0.3f && out.events[1] == event::grabbed, "a hand on the hooks: the soldier backs off the edge");
+		expect(out.phase == mount_phase::step_off && !out.missed[1], "the phase: stepping off");
+		expect(out.mount_side == 0.0f, "no body position known: no sideways push");
+		// Lined up with the ladder while stepping off (monitor 2026-12-04: 0.42 m beside the line he fell past it).
+		in.has_body_at = true;
+		in.body_at = to_world(f, { 0.42f, f.length + 1.4f, -0.9f });
+		out = c.update(in);
+		expect(out.mount_side < -0.9f, "0.42 m to the ladder's right: strafe left, hard");
+		in.body_at = to_world(f, { -0.06f, f.length + 1.4f, -0.9f });
+		out = c.update(in);
+		expect(out.mount_side > 0.39f && out.mount_side < 0.5f, "6 cm to its left: a small push right, past the dead zone");
+		in.body_at = to_world(f, { 0.02f, f.length + 1.4f, -0.9f });
+		out = c.update(in);
+		expect(out.mount_side == 0.0f, "on the line: none");
+		in.body_at = to_world(f, { 0.0f, f.length + 1.4f, -0.9f });
 		out = c.update(in);
 		expect(out.mount && out.mount_stick < -0.3f, "still backing while on the roof");
 		in.airborne = true;
@@ -497,10 +520,12 @@ int main()
 		in.body_y -= 0.6f;
 		out = c.update(in);
 		expect(out.mount && near(out.mount_stick, 1.0f) && out.holding[1], "falling: towards the ladder, the hand on it");
+		expect(out.phase == mount_phase::catch_it, "the phase: the catch");
 		in.airborne = false;
 		in.on_ladder = true;
 		out = c.update(in);
 		expect(!out.mount && out.holding[1], "caught: on the ladder, the hand keeps its hold");
+		expect(out.phase == mount_phase::none && out.ended == mount_end::none, "on: no phase, nothing given up");
 	}
 	{
 		// Backing off the top that never leaves the roof gives up (nothing pushes on forever).
@@ -520,11 +545,22 @@ int main()
 		in.hands[0].grip = true;
 		climb_out out = c.update(in);
 		expect(out.mount && out.mount_stick < 0.0f, "the top: backing off");
+		bool timed_out = false;
 		for (int i = 0; i < 300; ++i)
 		{
 			out = c.update(in);
+			timed_out = timed_out || out.ended == mount_end::timed_out;
 		}
 		expect(!out.mount && !out.holding[0], "never off the roof within its time: gives up");
+		expect(timed_out, "...and says it timed out");
+		in.hands[0].grip = false;
+		c.update(in);
+		in.hands[0].grip = true;
+		out = c.update(in);
+		expect(out.mount, "a fresh squeeze at the top again");
+		in.hands[0].grip = false;
+		out = c.update(in);
+		expect(!out.mount && out.ended == mount_end::let_go, "the hand opened: gives up, let go");
 	}
 	if (failures == 0)
 	{

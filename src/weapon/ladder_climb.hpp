@@ -71,11 +71,18 @@ namespace bfvr::weapon::ladder
 		bool have_ladder{};
 		frame ladder;      // the ladder the soldier is on, or the nearest known one while on the ground
 		float body_y{};    // the character's world height now
+		bool has_body_at{};
+		v3 body_at;        // the view's origin in the world (across the ladder: lined up with it?)
 		float speed{ 2.0f }; // the climbing state's speed in use (m/s)
 		hand_in hands[2];  // 0 = left (off hand), 1 = right
 	};
 
 	enum class event { none, grabbed, released };
+	// Getting onto the ladder: walking on from the ground; from the top, backing off the edge, then (falling) pushing
+	// towards the ladder for the game's catch.
+	enum class mount_phase { none, walk_on, step_off, catch_it };
+	// Why a mount ended without the soldier on the ladder.
+	enum class mount_end { none, timed_out, let_go, hand_busy };
 
 	struct climb_out
 	{
@@ -88,6 +95,13 @@ namespace bfvr::weapon::ladder
 		bool mount{};        // off the ladder, a hand took a rung: get onto the ladder
 		v3 mount_direction;  // world, horizontal unit: towards the ladder
 		float mount_stick{}; // left stick forward meanwhile, the soldier facing the ladder (back: step off the top)
+		float mount_side{};  // left stick right meanwhile: off the top, sideways onto the ladder's centre line
+		mount_phase phase{}; // the mount's phase this frame (none once on the ladder)
+		mount_end ended{};   // this frame a mount gave up, and why
+		// A fresh squeeze off the ladder, with a ladder near, that took neither a rung nor the top: where the palm was in
+		// the ladder's frame (x across, y up from the foot, z out of the wall). For the log: a reach that just missed.
+		bool missed[2]{};
+		v3 missed_at[2];
 	};
 
 	struct climb_config
@@ -106,6 +120,11 @@ namespace bfvr::weapon::ladder
 		float step_off_stick{ 0.5f };
 		float step_off_seconds{ 2.5f }; // backing to the edge (the roof's edge can be a metre behind)
 		float catch_seconds{ 1.2f };
+		// Off the top, the soldier strafes onto the ladder's centre line while he backs off and falls (monitor 2026-12-04,
+		// Release: 0.21 m beside the line caught at the top, 0.42 m fell past the ladder to the alley): this much stick per
+		// metre off the line, nothing within line_tolerance.
+		float line_gain{ 3.0f };
+		float line_tolerance{ 0.04f };
 		// Getting on, the game moves the body itself for a moment (monitor: up 0.9 m and back): the hands drive
 		// nothing until it has stood still this long, or this long at most.
 		float settle_still{ 0.25f };
@@ -148,7 +167,8 @@ namespace bfvr::weapon::ladder
 		float still_seconds_{};
 		float settle_y_{};
 		float mounting_{};   // seconds left getting onto the ladder
-		enum class mount_kind { none, walk_on, step_off, catch_it } mount_{ mount_kind::none };
+		using mount_kind = mount_phase;
+		mount_kind mount_{ mount_kind::none };
 		float mount_y_{};    // stepping off the top: the view's highest since the hand took hold
 		int mount_hand_{ -1 };
 		v3 mount_rung_;
