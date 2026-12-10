@@ -2217,8 +2217,20 @@ float4 ps_glass(v2p i) : SV_Target
 			target_texture->GetDesc(&target_desc);
 			if (glass)
 			{
+				// The virtual eyepiece reads no mask: it can come before any lens draw made one (an ACOG given by `givegun`
+				// crashed here on a null mask, 2026-12-10).
 				D3D11_TEXTURE2D_DESC mask_desc{};
-				lens_reticle.mask->GetDesc(&mask_desc);
+				mask_desc.Width = target_desc.Width;
+				mask_desc.Height = target_desc.Height;
+				if (lens_reticle.mask)
+				{
+					lens_reticle.mask->GetDesc(&mask_desc);
+				}
+				else if (!virtual_eyepiece)
+				{
+					glass_exit_seen = 2222;
+					return false;
+				}
 				float along[3]{}, line_up[3]{}, r[3]{}, u[3]{};
 				{
 					const std::lock_guard guard(lens_axes_lock);

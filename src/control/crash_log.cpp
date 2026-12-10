@@ -72,6 +72,12 @@ namespace bfvr::control
 				RtlVirtualUnwind(UNW_FLAG_NHANDLER, image_base, context.Rip, function, &context, &handler_data, &establisher, nullptr);
 			}
 			log::write("  stack:%s", line);
+			// The mod's own module base, for turning its frames above into map-file offsets (a release build has no symbols).
+			MEMORY_BASIC_INFORMATION own{};
+			if (VirtualQuery(reinterpret_cast<const void*>(&fatal), &own, sizeof(own)))
+			{
+				log::write("  mod module base %p", own.AllocationBase);
+			}
 #else
 			(void)info;
 #endif
