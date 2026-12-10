@@ -269,3 +269,29 @@ the game's own scale is lower); 0.05 or BloomEnable 0 with flares off 5.3-5.4 % 
 effect: setting `lens_flares` (default 0), held by the camera hook every 64 copies, the game's value given back on a
 multiplayer guard trip.
 
+
+## Frame memory (2026-12-10, measured: not overflowing)
+
+The question came from Great Destroyer (BF3, `src/framemem.h`): its native extra views overflowed the game's per-frame
+block ("shaderFrame", 16 MB in BF3), and requests past the end return null that nothing checks (bones copied to address 0).
+BF4 has the same design, x64:
+
+- Shader system: vtable `0x141DCEB00` ("ShaderSystem"); settings in use `+0xA8` (`ShaderSystemSettings`,
+  `FrameMemoryBufferSize` at `+0x10`), settings waiting `+0xB0`, block `+0xB8`.
+- Block (0x30 bytes, constructor `0x14064C840(block, allocator, size, alignment 16, name)`, named by `0x140BCF400`):
+  `+0x00` buffer, `+0x08` size, `+0x0C` alignment, `+0x10` owned (word), `+0x14` used, `+0x18` allocator, `+0x20` name.
+- Request `0x14064D980`: rounds up, `lock xadd [block+0x14]`, returns null past `+0x08` (the use grows also for a refused
+  request). Emptied by `0x140E37ED0` (`mov dword [rcx+0x14],0`), the last call of the frame start (vtable slot 9,
+  `0x140BB4D30`, which first takes waiting settings through slot 30 `0x140BCF400`). BF3 empties it at the render's end;
+  BF4 at the frame start.
+
+`src/stereo/frame_memory.cpp` hooks slot 9 and reads the use before the game empties it; the eye pass marks the use before
+and after the game's eye, after the second eye and after the scope render (pipe `framemem [reset]`). Debug build, headless,
+2160x2160, `SP_Airfield` boat fight under fire: size **32.00 MB** (the settings say the same), peak **1.84 MB** (6 %),
+0 of 15,899 frames over; the build before the render 1.81 MB, the game's eye render +0.01 MB, the second eye +0.01 MB;
+the main menu 0.55 MB. One shader system (no other `self` seen). The scope render was not reached in that scripted scene;
+it runs the same per-view render as the second eye.
+
+So the replay design keeps the block nearly empty: the extra eye and the scope reuse the game's draw lists instead of
+building their own. Enlarging the block (GD's fix) has nothing to fix in BF4. Native views (`SplitScreenTestViewCount`)
+would build a second set of lists: about doubling the build share, still far from 32 MB.

@@ -32,6 +32,7 @@
 #include "stereo/eyepiece_math.hpp"
 #include "stereo/eye_math.hpp"
 #include "stereo/extra_mesh.hpp"
+#include "stereo/frame_memory.hpp"
 #include "stereo/muzzle_quads.hpp"
 #include "stereo/scope.hpp"
 #include "stereo/scope_compose.hpp"
@@ -4361,7 +4362,9 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 			reticle_capture_begin_eye(0);
 			in_eye_render = true;
 			muzzle_quads::begin_pass();
+			frame_memory::mark(frame_memory::stage::eye1_start);
 			original_per_view_render(renderer, slot, context);
+			frame_memory::mark(frame_memory::stage::eye1_end);
 			muzzle_quads::end_pass();
 			in_eye_render = false;
 			end_state_dump();
@@ -4477,6 +4480,7 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 			in_eye_render = true;
 			muzzle_quads::begin_pass();
 			original_per_view_render(renderer, slot, context);
+			frame_memory::mark(frame_memory::stage::eye2_end);
 			muzzle_quads::end_pass();
 			in_eye_render = false;
 			extra_mesh::end_render();
@@ -4515,6 +4519,7 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 			if (scope_this_frame)
 			{
 				render_scope(renderer, slot, context, scope);
+				frame_memory::mark(frame_memory::stage::scope_end);
 				gpu_stamp(3);
 				gpu_ring[gpu_index].scope = true;
 			}

@@ -44,7 +44,7 @@ lens flares off (setting lens_flares)". The 08:36 session predates the flare swi
 | --- | --- | --- | --- |
 | Two eyes | `GameRenderSettings.SplitScreenTestViewCount = 2` on the live settings object (`src/views.cpp` `SetViewCount`): the engine itself builds two complete views per frame ("Root", "SecondaryRoot"), each with its own main, cull and **first-person** camera; the mod only rewrites the cameras in the view builder | The game renders one eye; the eye pass replays its draws for the second eye with constant blocks patched (`constant_patch`) | F1, F3: with native views no draw can keep the other eye's camera |
 | BF4 has the same switch | **Yes, unexplored:** `GameRenderSettings +0x70 SplitScreenTestViewCount`, `+0x74 SplitScreenTestCase` (typeinfo). Our October attempt (`viewcount`, `research_views`, `re/notes/stereo-rendering.md`) forced the count inside the view setup `0x140848B00` and crashed the render thread; it never set the engine's own setting | | |
-| The frame's memory | `src/framemem.h`: the game's per-frame block (`shaderFrame`, 16 MB: `ShaderSystemSettings.FrameMemoryBufferSize`) feeds every draw list, matrix and bone set of a frame and **nothing checks a request**. Sized for one view, it overflowed with two eyes plus a scope (bones copied to address 0). They enlarge it to 64 MB, measure each frame's use and drop the scope view from a frame that would pass 85 % | **Not known to us**: no note or code mentions it. BF4 has the field, `ShaderSystemSettings +0x10 FrameMemoryBufferSize` (typeinfo). We run a third world render for every magnified optic and magnifier | F1, F2: a full block hands later draws garbage matrices and bones; all scoped clips glitch, and the AUG clips have the magnifier (a scope render at the hip) |
+| The frame's memory | `src/framemem.h`: the game's per-frame block (`shaderFrame`, 16 MB: `ShaderSystemSettings.FrameMemoryBufferSize`) feeds every draw list, matrix and bone set of a frame and **nothing checks a request**. Sized for one view, it overflowed with two eyes plus a scope (bones copied to address 0). They enlarge it to 64 MB, measure each frame's use and drop the scope view from a frame that would pass 85 % | **Measured 2026-12-10: not the cause.** BF4's block is **32 MB** (twice BF3's) and a busy level frame uses **1.8 MB** (6 %); 0 of 15,899 frames went over. Our second eye and scope picture replay the game's render (`original_per_view_render`) instead of building new draw lists, and the second eye adds **0.01 MB**. GD's overflow came from its native extra views, which each build a whole frame's lists | F1, F2: ruled out as their cause (step 1 below) |
 | First-person pose | Re-skins the arms and gun as their bones are uploaded (`skin.cpp`), per view | Arm pose edited in the pose conversion hook `0x140716050` | F2 |
 | Where the scope picture goes | On the game's own glass draw, in the lit HDR scene pass, before the tone map: only the pixel shader is swapped, the picture is linear light (`scopeview::Picture`), so it gets the eye's own exposure, bloom and tone map | A third render with its own post chain, tone-mapped, laid onto the eye's finished image (`eye_pass.cpp` 2188: "tonemapped, as the scope picture is") | F4: own exposure in a dark hallway gives the blown-out, milky picture |
 | Finding the glass | A draw key per sight; the glass draw itself carries the picture | Per eye render: occlusion probes, size thresholds, an `open_glass` latch, a virtual eyepiece | F4: the black DMR ACOG and the AUG magnifier "never found its glass" (`optics-architecture.md`) are this |
@@ -53,11 +53,15 @@ lens flares off (setting lens_flares)". The 08:36 session predates the flare swi
 
 ## Next steps, in order
 
-1. **Measure the frame memory block** (F1, F2, F5). Find BF4's shader system and its block (GD's layout: settings
-   `+0x58`, block `+0x60`, the block's `used` at `+0x10`; BF4 is x64, so offsets differ: REA on the allocator that reads
-   `FrameMemoryBufferSize`). Add `framemem` to pipe `status` (peak per frame, size). Monitor check: an M249 with a magnified optic aimed
-   in the Prologue with `fakehead`: if the peak reaches the size while the stray rate (`tools/stray_check.ps1`) is high,
-   enlarge the block at start-up (GD: 64 MB) and check the stray rate drops to 0 of 20.
+1. **Measure the frame memory block**: done 2026-12-10, **ruled out**. BF4's shader system (vtable `0x141DCEB00`)
+   holds the block at `+0xB8` (0x30 bytes: buffer `+0x00`, size `+0x08`, used `+0x14`), its settings at `+0xA8`; the frame
+   start (slot 9, `0x140BB4D30`) empties it. `src/stereo/frame_memory.cpp` hooks that frame start and reads the use just
+   before it is emptied, and the eye pass marks each stage (pipe `framemem`; `bfvr.log` says when a frame goes over).
+   Debug build, headless, `SP_Airfield` boat fight under fire, 2160x2160: size 32.00 MB (settings 32.00), peak 1.84 MB,
+   0 frames over in 15,899; the game's build 1.81 MB, its eye render +0.01 MB, our second eye +0.01 MB. Not measured:
+   the scope render (the game refused a gun switch in the scripted boat; the SCAR-H has a holo sight). It runs the same
+   per-view render as the second eye, so a similar share is expected; the meter will show it in any session with a
+   magnified optic. Enlarging the block is therefore not worth doing; F1/F2 point at the replay itself (steps 3 and 2).
 2. **Name the red rectangles** (F6). Live on a red lamp (clip 8's crane): `frametrace` one frame where a box shows,
    find the draw (blend, texture, shader); try `+0x25D LensFlareOcclusionEnable` and the flare entities; check whether
    it is the first eye, the second, or the scope render (`eyeshot` / `eyeshot2` / `scopeshot`).
