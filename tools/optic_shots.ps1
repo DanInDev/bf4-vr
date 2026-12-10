@@ -1,11 +1,11 @@
-param([string]$OutDir, [string]$Give = 'givegun U_SteyrAug 0 U_SteyrAug_ACOG', [string]$Name = 'acog_close', [float]$Behind = 4.0)
+param([string]$OutDir, [string]$Give = 'givegun U_SteyrAug 0 U_SteyrAug_ACOG', [string]$Name = 'acog_close', [float]$Behind = 4.0, [switch]$Keep, [float]$OffX = -0.024)
 # Monitor look at one optic: the right eye on its sight line, $Behind cm behind its eye point (fake hold); prints the scope
 # and glass counters (`scope`: glass_arts, open_glass, field) and saves <Name>_eye1.png, <Name>_eye2.png, <Name>_lens.png.
 $ErrorActionPreference = 'Continue'
 Set-Location (Split-Path -Parent $PSScriptRoot)
 function Pipe([string]$c) { (tools\pipe.ps1 $c) -join "`n" }
 function Hands([double]$dx, [double]$dy, [double]$dz) {
-	Pipe ('fakehand 0 0 {0:0.000} {1:0.000} {2:0.000} {3:0.000} {4:0.000} {5:0.000}' -f (-0.024 + $dx), (-0.158 + $dy), (-0.60 + $dz), (0.054 + $dx), (-0.166 + $dy), (-0.30 + $dz)) | Out-Null
+	Pipe ('fakehand 0 0 {0:0.000} {1:0.000} {2:0.000} {3:0.000} {4:0.000} {5:0.000}' -f ($OffX + $dx), (-0.158 + $dy), (-0.60 + $dz), (0.054 + $dx), (-0.166 + $dy), (-0.30 + $dz)) | Out-Null
 }
 function Eye() {
 	Start-Sleep -Milliseconds 350
@@ -59,6 +59,7 @@ foreach ($eye in 1, 2) {
 	1..3 | ForEach-Object { Pipe "$cmd $file" | Out-Null; Start-Sleep -Milliseconds 300 }
 }
 Pipe "scopeshot $(Join-Path $OutDir ($Name + '_lens.png'))" | Out-Null
+if ($Keep) { return } # the hold stays (its grip ends after 9 s); restore free_hands, use_reach, fakehand and fakehead by hand
 Pipe 'pad 0 0 0 0 100 0000' | Out-Null
 Pipe 'setting set free_hands 1' | Out-Null
 Pipe 'setting set use_reach 1' | Out-Null

@@ -342,6 +342,29 @@ namespace bfvr::body
 		// The ADS eye point from Wep_Scope1, Wep_Root axes (monitor 2026-11-04: AK-12 red dot (0.001, 0.035,
 		// -0.159), SCAR-H holographic (0.001, 0.036, -0.141)).
 		constexpr ik::vec3 default_eye_from_optic{ 0.0f, 0.035f, -0.15f };
+		// Kits whose Wep_Scope1 is not under the sight: the game's aim camera from that bone, measured with the game's aim
+		// (pipe gunlook last_eye_from_optic). Without it the line ran through the gun's body and a headset eye never
+		// reached it, so the red dot never showed (AIM-22). Kit: scope.cpp's hash of "<weapon>/<optic>".
+		struct measured_eye
+		{
+			std::uint64_t kit;
+			ik::vec3 eye_from_optic;
+		};
+		constexpr measured_eye measured_eyes[]{
+			{ 0x2a21008a07f05abaull, { 0.0f, 0.154f, -0.465f } }, // U_UMP45 + U_UMP45_RX01, Shanghai 2026-12-10
+		};
+
+		ik::vec3 eye_from_optic_for(std::uint64_t kit)
+		{
+			for (const measured_eye& m : measured_eyes)
+			{
+				if (m.kit == kit)
+				{
+					return m.eye_from_optic;
+				}
+			}
+			return default_eye_from_optic;
+		}
 		gun_geometry geometry;
 		// The samples of the last guns in hand, by kit (set_gun_kit), restored when that gun comes back.
 		struct kit_samples
@@ -2276,7 +2299,7 @@ namespace bfvr::body
 					if (!geometry.has_ads_sight)
 					{
 						sight_eye = rig.optic >= 0
-							? ik::rotate(ik::conjugate(gun.rotation), ik::model_of(local, rig.parents, rig.optic).position - gun.position) + default_eye_from_optic
+							? ik::rotate(ik::conjugate(gun.rotation), ik::model_of(local, rig.parents, rig.optic).position - gun.position) + eye_from_optic_for(gun_kit.load(std::memory_order_relaxed))
 							: geometry.sight_eye;
 						points.has_sight_estimate = true;
 						points.sight_estimate[0] = sight_eye.x;

@@ -64,6 +64,7 @@ namespace bfvr::weapon
 		sight_dot_line dot_line;
 		bool dot_seen[2]{}; // report
 		bool dot_seen_last{}; // the previous update's dot_seen, either eye (the lens ring's colour)
+		const char* dot_skip = "no_update"; // report: why the last update drew no dot line
 		constexpr float sight_eye_relief = 0.30f;     // up to this far behind the game's eye point
 		constexpr float sight_min_ahead = 0.05f;      // and at least this far in front of it
 		constexpr float sight_optic_clearance = 0.02f; // up to this close behind the optic
@@ -385,6 +386,7 @@ namespace bfvr::weapon
 		dot_seen_last = dot_seen[0] || dot_seen[1];
 		dot_seen[0] = dot_seen[1] = false;
 		const stereo::head_sample head = stereo::latest_head_sample();
+		dot_skip = !sight_line ? "no_sight_line" : !head.valid ? "no_head" : "none";
 		if (sight_line && head.valid)
 		{
 			// The game's eye point sits ~15 cm behind the optic; in VR the eye may come up to the optic
@@ -451,6 +453,14 @@ namespace bfvr::weapon
 			// the game draws no reticle of its own; the AK-12's red dot lens stays black until sight_ads aims.
 			// Only for a red dot or holo among the gun's attachments (iron sights and scopes have none of
 			// ours); while the attachments cannot be read, as before.
+			if (!points.has_optic)
+			{
+				dot_skip = "no_optic_bone";
+			}
+			else if (sight.attachments_known && !sight.optics.reflex)
+			{
+				dot_skip = "not_reflex";
+			}
 			if (points.has_optic && (!sight.attachments_known || sight.optics.reflex))
 			{
 				dot_line.valid = true;
@@ -570,9 +580,9 @@ namespace bfvr::weapon
 			shot_valid ? "" : "invalid", last_shot[0], last_shot[1], last_shot[2], sight_line ? "sight" : drawn_line ? "gun" : "controller", convergence.load(), last_metres, hit_valid ? "(hit)" : "", input::controller_aim_active() ? 1 : 0, last_input.pistol ? 1 : 0, report_along());
 		if (length > 0 && length < static_cast<int>(sizeof(text)))
 		{
-			std::snprintf(text + length, sizeof(text) - length, "\nsight up=%.2f right=%.2f deg from_ads=%d sight_ads=%d aiming=%d changes=%llu dot_seen=%d/%d eye_from_optic=(%.3f %.3f %.3f)"
+			std::snprintf(text + length, sizeof(text) - length, "\nsight up=%.2f right=%.2f deg from_ads=%d sight_ads=%d aiming=%d changes=%llu dot_seen=%d/%d dot_skip=%s eye_from_optic=(%.3f %.3f %.3f)"
 				"\neyes off_line_cm=%.1f/%.1f along_cm=%.1f/%.1f (counts: off <= %.1f, along %.0f..%.0f) reticle=(%.3f %.3f %.3f)\ninput tracked=%d grip=%d busy=%d on_handguard=%d support=(%.3f %.3f) gun_wrist=(%.3f %.3f %.3f) off_wrist=(%.3f %.3f %.3f) mode=%s",
-				sight_degrees[0], sight_degrees[1], sight_from_ads ? 1 : 0, sight_ads.load() ? 1 : 0, sight_aiming ? 1 : 0, sight_changes, dot_seen[0] ? 1 : 0, dot_seen[1] ? 1 : 0, eye_from_optic[0], eye_from_optic[1], eye_from_optic[2],
+				sight_degrees[0], sight_degrees[1], sight_from_ads ? 1 : 0, sight_ads.load() ? 1 : 0, sight_aiming ? 1 : 0, sight_changes, dot_seen[0] ? 1 : 0, dot_seen[1] ? 1 : 0, dot_skip, eye_from_optic[0], eye_from_optic[1], eye_from_optic[2],
 				100.0f * eye_off[0], 100.0f * eye_off[1], 100.0f * eye_along[0], 100.0f * eye_along[1], 100.0f * (sight_aiming ? sight_leave_metres : sight_enter_metres),
 				-100.0f * sight_eye_relief, 100.0f * sight_ahead_limit, last_point[0], last_point[1], last_point[2], in.tracked ? 1 : 0, in.grip ? 1 : 0, in.busy ? 1 : 0, on_handguard(in.gun, in.off_hand, grip.config()) ? 1 : 0, in.support_offset[0], in.support_offset[1],
 				in.gun.position[0], in.gun.position[1], in.gun.position[2], in.off_hand[0], in.off_hand[1], in.off_hand[2], grip.config().lock ? "lock" : "soft");
