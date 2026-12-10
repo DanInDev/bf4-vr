@@ -1906,7 +1906,11 @@ namespace bfvr::body
 			swing(rig.belt[0]);
 			if (rig.magazine >= 0 && !magazine_request.detached)
 			{
+				// The game's own speedloader (Wep_Mag) stays seated in its model; loaded by hand, a real one is dropped
+				// once its rounds are in (owner 2026-12-10: it showed stuck in the open cylinder). The one in the off
+				// hand is the detached Wep_Mag.
 				swing(rig.magazine);
+				local[rig.magazine].scale = 0.001f;
 				magazine_memory.written = local[rig.magazine]; // edit_weapon restores the animated one next frame
 				magazine_memory.has_written = true;
 			}

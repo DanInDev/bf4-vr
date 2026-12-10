@@ -120,6 +120,7 @@ namespace bfvr::weapon
 		bool palmed{};   // AR palming: the off hand also holds the old magazine it caught
 		int palmed_rounds{};
 		bool lid_open{};   // belt: the feed cover is up
+		bool cylinder_loaded{}; // revolver: a speedloader went in since the frame was opened
 		bool belt_laid{ true }; // belt: the box's belt lies on the feed tray
 		bool belt_held{};  // belt: the off hand holds the belt end
 		bool bolt_up{};    // turn bolt: lifted (unlocked); the trigger does nothing (#96)
