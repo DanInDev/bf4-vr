@@ -68,6 +68,20 @@ lens flares off (setting lens_flares)". The 08:36 session predates the flare swi
 3. **Try the engine's own two views** (F1, F3): `SplitScreenTestViewCount = 2` from the front end, as GD does, before
    any level loads; record what the view builder does with view 1 (viewport, first-person camera). If BF4 builds two
    views without the crash the forced count gave, this replaces the second-eye replay and its whole stray family.
+
+   **2026-12-10, step 2:** not reproduced at Shanghai's hotel window (night, red aviation lamps on the towers): 323
+   back-buffer shots over head sweeps of ±40 degrees, Debug at 3 fps and Release at 200 fps, lens flares off and on,
+   show no red box (a red-region search finds only the lamps, 15 px). The game never wrote `LensFlaresEnable` (8 s
+   write watch). The footage's boxes are in a daytime construction level (cranes with red lamps, blue glass towers),
+   which only Replay mission loads (it overwrites the campaign checkpoint): waiting on the owner. What they look like
+   (hard-edged, see-through red, over sky and ground alike, sized from a lamp outward) fits a light or flare element
+   drawn over its screen rectangle without its depth or occlusion rejection; the scope scissor cannot be it (it is
+   active only during the scope render, and clip 8 has no magnified optic).
+
+   **2026-12-10, step 3: no.** BF4 ignores `SplitScreenTestViewCount` (`re/notes/stereo-rendering.md`, Experiments):
+   its views come from the split-screen path (display windows × player views), so the native-view route needs a second
+   display window and player view built by the mod. That is per-eye-rendering work (`docs/tasks/per-eye-rendering.md`),
+   not a setting.
 4. **The scope picture before the tone map, on the glass draw** (F4): the O3/O5 work of `optics-architecture.md` with
    GD's placement: compose in the lit HDR pass so the picture shares the eye's exposure.
 
