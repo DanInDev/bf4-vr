@@ -2696,6 +2696,38 @@ namespace
 			gun_turn = { -std::sin(0.6f), 0.0f, 0.0f, std::cos(0.6f) };
 			r = step(away, false, false);
 			expect(!has(r, reload_event::lid_closed) && gun.state().lid_open, "REX: snapped steeply up it stays open");
+			// Owner 2026-12-10: emptied, it does not shut until a new speedloader is in; then the flick shuts it.
+			const auto flick = [&]()
+			{
+				gun_turn = {};
+				for (int i = 0; i < 3; ++i)
+				{
+					step(away, false, false);
+				}
+				gun_turn = { -std::sin(0.05f), 0.0f, 0.0f, std::cos(0.05f) };
+				bool shut = has(step(away, false, false), reload_event::lid_closed);
+				shut = has(step(away, false, false), reload_event::lid_closed) || shut;
+				return shut;
+			};
+			expect(!flick() && gun.state().lid_open, "REX: emptied, a flick does not shut it before a speedloader is in");
+			expect(gun.close_lid() != reload_event::lid_closed && gun.state().lid_open, "REX: nor a push of the frame");
+			gun_turn = {};
+			step(away, false, false);
+			step(chest, false, false);
+			r = step(chest, true, false);
+			expect(has(r, reload_event::magazine_taken), "REX: a new speedloader from the pouch");
+			r = step(magwell, true, false);
+			expect(has(r, reload_event::magazine_in) && gun.state().magazine_rounds == 6, "REX: the new speedloader in");
+			step(magwell, false, false);
+			expect(flick() && !gun.state().lid_open && gun.rounds_in_gun() == 6, "REX: loaded, the flick shuts it");
+			// Opened full (nothing fired), it shuts again without a speedloader: nothing to load.
+			step(away, false, false);
+			step(away, false, true);
+			for (int i = 0; i < 10; ++i)
+			{
+				step(away, false, false);
+			}
+			expect(gun.state().lid_open && flick() && !gun.state().lid_open, "REX: opened full, the flick shuts it");
 		}
 		{
 			// #132: a hand gripping at the cylinder and moving a little does not open it; swung out a third of the way it does.

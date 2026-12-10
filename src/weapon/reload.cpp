@@ -247,6 +247,7 @@ namespace bfvr::weapon
 			}
 			const int loaded = std::min(chambers - state_.magazine_rounds, state_.held_rounds);
 			state_.magazine_rounds += loaded;
+			state_.cylinder_loaded = true;
 			state_.reserve += state_.held_rounds - loaded;
 			state_.holding = false;
 			state_.held_rounds = 0;
@@ -307,6 +308,7 @@ namespace bfvr::weapon
 			return reload_event::none;
 		}
 		state_.lid_open = true;
+		state_.cylinder_loaded = false;
 		if (state_.chamber)
 		{
 			// Open bolt: the round waiting on the tray is still on the belt.
@@ -335,6 +337,12 @@ namespace bfvr::weapon
 	reload_event reload::close_lid()
 	{
 		if (!(profile_.belt || profile_.revolver) || !state_.lid_open)
+		{
+			return reload_event::none;
+		}
+		// Owner 2026-12-10: an open revolver with empty chambers stays open until a speedloader went in (unless the
+		// pouch is empty: then it shuts on what it has).
+		if (profile_.revolver && !state_.cylinder_loaded && state_.magazine_rounds < profile_.capacity + 1 && state_.reserve > 0)
 		{
 			return reload_event::none;
 		}
