@@ -85,5 +85,14 @@ lens flares off (setting lens_flares)". The 08:36 session predates the flare swi
 4. **The scope picture before the tone map, on the glass draw** (F4): the O3/O5 work of `optics-architecture.md` with
    GD's placement: compose in the lit HDR pass so the picture shares the eye's exposure.
 
+   **2026-12-10, step 4: not started; measure first.** On the way, an ACOG given with the fake hold crashed BF4 (a null glass
+   mask, fixed on `fix/glass-mask-crash`). With that fixed, the M39 ACOG at Shanghai's night window shows its 2.74x picture
+   at the same brightness as the room's view around it, so the exposure mismatch the clips show needs a scene with a dark
+   eye and a bright target (clip 5's hallway and doorway) to be seen. Before rebuilding the composition: a tool that crops
+   the scope render (`scopeshot`) and the eye render (gun lowered, same head) to the same directions and compares their
+   brightness, run in such a scene. If the scope picture is brighter or flatter there, the change is to take the scope
+   render's HDR target before its tone map (its post module, the second call of the world module hook) and compose it in
+   the eye's HDR pass before the eye's tone map, over the eyepiece disc that already marks the glass.
+
 Each step ends with the gate green, a monitor check with raw output on its issue, and a headset row.
 Related: #162, #163, #164, #146, #168, #169, #177.
