@@ -43,7 +43,7 @@ namespace bfvr::game
 		state states[count];
 		std::mutex search_lock;
 		std::mutex unknown_lock;
-		std::set<std::uintptr_t> unknown_logged;
+		std::set<std::uint64_t> unknown_logged;
 
 		struct range
 		{
@@ -310,7 +310,7 @@ namespace bfvr::game
 		}
 	}
 
-	std::uintptr_t at(std::uintptr_t address_179547)
+	std::uintptr_t at(std::uint64_t address_179547)
 	{
 		const int index = index_of(address_179547);
 		if (index < 0)
@@ -325,7 +325,7 @@ namespace bfvr::game
 		return resolve(index);
 	}
 
-	std::uintptr_t at(std::uintptr_t entry_179547, std::uintptr_t offset)
+	std::uintptr_t at(std::uint64_t entry_179547, std::uintptr_t offset)
 	{
 		const std::uintptr_t base = at(entry_179547);
 		return base ? base + offset : 0;

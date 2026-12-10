@@ -275,5 +275,9 @@ branch; green branches are collected on `night/<date>`; three failed attempts pa
   A new engine address goes into `tools/game_addresses.txt` and `tools/address_signatures.py --write`, else `game::at` returns 0 and
   logs it. Pipe `addresses` shows where each one was found; after another EA update run the tool's `--check` on a new dump first.
   The Shanghai briefing ignores a pipe `key 27`: it ends by itself ~80 s after the load.
+- 2026-12-10: **the gate reports a compiler warning only on the run that compiles its file**: a rerun with nothing to
+  rebuild prints PASS though the warning is still there (a bf3 C4305 from the port went green on the second run and red in
+  CI, which builds with `BFVR_WARNINGS_AS_ERRORS=ON`). A FAIL followed by a PASS is a FAIL: read the first run's lines
+  under FAIL. `gh run list --branch dev` shows CI after a push.
 - Repo Python tools run as `python -E -P tools\<tool>.py`; disassembly of the in-memory image:
   `python -E tools\disasm.py <dump.exe> <address> --full` (the dump stays outside git).
