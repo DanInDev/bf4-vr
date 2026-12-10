@@ -35,6 +35,7 @@
 #include "stereo/muzzle_quads.hpp"
 #include "stereo/scope_compose.hpp"
 #include "stereo/first_person_lights.hpp"
+#include "stereo/frame_memory.hpp"
 #include "stereo/foveation.hpp"
 #include "stereo/hud_capture.hpp"
 #include "stereo/stream_view.hpp"
@@ -542,6 +543,11 @@ namespace bfvr::core
 			weapon::install_shot_origin_hook();
 			// The weapon's flashlight and laser light drawn where the gun puts them, not turned with the head (#92).
 			stereo::install_first_person_light_hook();
+			// Measures the game's per-frame memory block (pipe "framemem"); changes nothing.
+			if (config::get_bool("frame_memory_meter", true))
+			{
+				stereo::frame_memory::install();
+			}
 
 			control_enabled = config::get_bool("control_pipe", true);
 			if (control_enabled)

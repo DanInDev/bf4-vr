@@ -37,6 +37,7 @@
 #include "stereo/eye_pass.hpp"
 #include "stereo/muzzle_quads.hpp"
 #include "stereo/first_person_lights.hpp"
+#include "stereo/frame_memory.hpp"
 #include "stereo/aim_depth.hpp"
 #include "stereo/extra_mesh.hpp"
 #include "stereo/gun_pass_fov.hpp"
@@ -945,6 +946,7 @@ namespace bfvr::control
 				}
 				return stereo::first_person_light_report(static_cast<std::uintptr_t>(light), false);
 			}
+			if (command == "framemem") return stereo::frame_memory::report(argument == "reset");
 			if (command == "flash") return stereo::muzzle_quads::pipe_command(argument);
 			if (command == "hipaccuracy") return weapon::hip_accuracy_report();
 			if (command == "unlocks") return weapon::unlock_all_report();
@@ -1121,7 +1123,7 @@ namespace bfvr::control
 				}
 				return watch_writes(static_cast<std::uintptr_t>(address), length, duration_ms, std::strcmp(mode, "rw") == 0);
 			}
-			if (command == "help") return "commands: status | shot <path.png> | hudshot <path.png> | dump <path.exe> | peek <hex address> <length> | peekmany <length> <hex address>... | scan <hex bytes> [max] | poke <hex address> <hex bytes> | pad <lx> <ly> <rx> <ry> [ms] | tshift <slot> <hex offset> <m> | viewcrop [h v] | rendersize | frametrace <path.txt> | worldpass <1|2> [shift m] [0 module|1 renderer] | eyepass <flags 1 twice|2 shifted last|4 restore> [shift m] | eyeshot <path.png> | eyeprobe <prefix> | fakehead <ipd> [yaw deg]|off | fakehand <yaw> [pitch] [left x y z [right x y z]] | off | fakefocus lost|back|off | stereorender aer|pair | viewcount <1|2> [shift m] [viewport] | threads | gunscale [g] | arms | armik [0|1] | haptics [<hand 0|1> <amplitude> <ms>] | hand <l|r> <x y z> [yaw pitch] / off | armaxes <q> | bone <i> <dx> <dy> <dz> | aspect <w/h> | fakeyaw <deg> | pin <slot> <hex offset> <float> | watch <hex address> [length] [ms] [rw] | fplight [hex light | census] | mark [note] | help";
+			if (command == "help") return "commands: status | shot <path.png> | hudshot <path.png> | dump <path.exe> | peek <hex address> <length> | peekmany <length> <hex address>... | scan <hex bytes> [max] | poke <hex address> <hex bytes> | pad <lx> <ly> <rx> <ry> [ms] | tshift <slot> <hex offset> <m> | viewcrop [h v] | rendersize | frametrace <path.txt> | worldpass <1|2> [shift m] [0 module|1 renderer] | eyepass <flags 1 twice|2 shifted last|4 restore> [shift m] | eyeshot <path.png> | eyeprobe <prefix> | fakehead <ipd> [yaw deg]|off | fakehand <yaw> [pitch] [left x y z [right x y z]] | off | fakefocus lost|back|off | stereorender aer|pair | viewcount <1|2> [shift m] [viewport] | threads | gunscale [g] | arms | armik [0|1] | haptics [<hand 0|1> <amplitude> <ms>] | hand <l|r> <x y z> [yaw pitch] / off | armaxes <q> | bone <i> <dx> <dy> <dz> | aspect <w/h> | fakeyaw <deg> | pin <slot> <hex offset> <float> | watch <hex address> [length] [ms] [rw] | fplight [hex light | census] | framemem [reset] | mark [note] | help";
 			return "error: unknown command '" + command + "' (try help)";
 		}
 

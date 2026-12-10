@@ -512,3 +512,8 @@ menu_hint = 1
 # The panel's tuning pages (Skeleton, Advanced: hand poses, items on the body, grab zones, the pose
 # editor, HUD offsets) for experienced players. Off for a new player; saved like any setting.
 show_advanced = 0
+
+# Measures the game's memory for one frame (the block its draw lists, matrices and bones come from; the
+# brief docs/tasks/footage-flicker-optics.md, step 1). Changes nothing; pipe `framemem [reset]` shows it, and
+# bfvr.log says when a frame asked for more than the block holds.
+frame_memory_meter = 1

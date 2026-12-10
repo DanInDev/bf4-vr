@@ -125,6 +125,7 @@ add_library(bfvr_runtime STATIC
 	src/stereo/muzzle_quads.cpp
 	src/stereo/light_rebase.cpp
 	src/stereo/first_person_lights.cpp
+	src/stereo/frame_memory.cpp
 	src/input/physical_stance.cpp
 	src/input/trigger_latch.cpp
 	src/input/release_gate.cpp
@@ -450,6 +451,9 @@ if(BFVR_BUILD_TESTS)
 	target_link_libraries(bfvr_gun_recoil_test PRIVATE bfvr_common)
 	add_executable(bfvr_scripted_view_test tests/scripted_view_test.cpp src/stereo/scripted_view.cpp)
 	target_link_libraries(bfvr_scripted_view_test PRIVATE bfvr_common)
+	# The frame memory meter (src/stereo/frame_memory_math.hpp); exits non-zero on failure.
+	add_executable(bfvr_frame_memory_test tests/frame_memory_test.cpp)
+	target_link_libraries(bfvr_frame_memory_test PRIVATE bfvr_common)
 	add_executable(bfvr_stereo_hold_test tests/stereo_hold_test.cpp src/stereo/stereo_hold.cpp)
 	target_link_libraries(bfvr_stereo_hold_test PRIVATE bfvr_common)
 	add_executable(bfvr_steady_camera_test tests/steady_camera_test.cpp src/stereo/steady_camera.cpp)
@@ -542,6 +546,7 @@ if(BFVR_BUILD_TESTS)
 	add_test(NAME scripted_view COMMAND bfvr_scripted_view_test)
 	add_test(NAME steady_camera COMMAND bfvr_steady_camera_test)
 	add_test(NAME stereo_hold COMMAND bfvr_stereo_hold_test)
+	add_test(NAME frame_memory COMMAND bfvr_frame_memory_test)
 	add_test(NAME stream_math COMMAND bfvr_stream_math_test)
 	add_test(NAME grasp_contact COMMAND bfvr_grasp_contact_test)
 	add_test(NAME hand_collision COMMAND bfvr_hand_collision_test)
