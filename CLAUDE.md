@@ -270,5 +270,8 @@ branch; green branches are collected on `night/<date>`; three failed attempts pa
   scoped bolt gun's sight line is only right after the game's aim was seen once (`ads_trigger 1`, `pad 0 0 0 0 4000 0000 1 0`,
   `gunlook` `ads_sight=1`); before that it runs through the action. Fake hands moved 20 cm at once trigger the melee gesture
   (the knife comes up for 0.4 s).
+- 2026-12-10: **the EA app updated BF4 to 1.8.2.48785** (linked 2026-12-04): every hook refuses on it (`bfvr.log`: "does not match build 179547"),
+  the game runs flat. `docs/tasks/port-1.8.2.48785.md` measures the shift and plans the port. Check the `bf4.exe` version before
+  reading a live result as a code bug.
 - Repo Python tools run as `python -E -P tools\<tool>.py`; disassembly of the in-memory image:
   `python -E tools\disasm.py <dump.exe> <address> --full` (the dump stays outside git).
