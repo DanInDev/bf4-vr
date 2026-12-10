@@ -2251,3 +2251,15 @@ each entity's heat. If the render view carries a FLIR flag, setting it in the sc
 (`render_scope` already swaps the view blocks) would render the scope's world in the game's thermal with no effect on the
 eyes. Not traced: which renderer flag `FLIREnabled` sets.
 
+
+## The UMP-45's RX01: a scope bone far from its sight (2026-12-10, build 48785, monitor, #143)
+
+The UMP-45's Wep_Scope1 sits far down the barrel and low (hip pose: 16 cm below the camera, 47 cm ahead; the M39's sits
+7 cm above). The game's aim camera is (0, 0.154, -0.465) from it (`gunlook` last_eye_from_optic, centred: x 0), outside
+`ads_eye_behind_optic`'s old 40 cm depth, so the aim point was never taken and the fallback line (3.5 cm above the bone)
+ran through the gun's body. A fake hold that puts the eye on that line turns the gun onto its side. Now: the window is
+50 cm and `arm_pose` seeds measured eye points per kit (`measured_eyes`), so the gun stays upright and `twohand`
+reports dot_seen=0/1. **Still open:** eye shots show the drawn RX01 ~10 degrees up and right of the computed line (also
+with sight_ads 0), and no red dot in its lens. `glassdebug` paints scope glass only, so it cannot show a reflex sight's
+line. Next: project the line into the eye shot (eye pose and projection from `status`/`eyepass`) and compare it with
+the drawn sight, or compare Wep_Root with the mesh (`extramesh` `from_root`).
