@@ -13,10 +13,10 @@ namespace bfvr::game
 	// The running build's address for a 179547 address in the table; 0 while it is not found (the game's code is decrypted
 	// some time after start-up: callers that poll ask again) or for an address the table does not have (logged once).
 	// Any thread. A found address is kept; a search that failed is tried again after a second.
-	std::uintptr_t at(std::uintptr_t address_179547);
+	std::uintptr_t at(std::uint64_t address_179547); // 64-bit: the 32-bit bf3 build compiles the same calls
 
 	// The same for a place inside a table entry (a vtable slot, a field of a global object): the entry's own move added.
-	std::uintptr_t at(std::uintptr_t entry_179547, std::uintptr_t offset);
+	std::uintptr_t at(std::uint64_t entry_179547, std::uintptr_t offset);
 
 	// Pipe "addresses": every entry, where it was found and how it was found.
 	std::string report();
