@@ -11,6 +11,7 @@
 #include "common/log.hpp"
 #include "input/haptics.hpp"
 #include "safety/mp_guard.hpp"
+#include "core/game_addresses.hpp"
 
 namespace bfvr::hooks
 {
@@ -23,8 +24,10 @@ namespace bfvr::hooks
 	namespace
 	{
 		// push rbx; sub rsp,50h; mov rax,[rip+1A1775Bh]; movaps [rsp+30h],xmm7
-		constexpr std::uintptr_t rumble_setter = 0x14094D490;
-		constexpr std::uint8_t expected_prologue[] = { 0x40, 0x53, 0x48, 0x83, 0xEC, 0x50, 0x48, 0x8B, 0x05, 0x5B, 0x77, 0xA1, 0x01, 0x0F, 0x29, 0x7C, 0x24, 0x30 };
+		constexpr std::uintptr_t rumble_setter_179547 = 0x14094D490;
+		std::uintptr_t rumble_setter() { return ::bfvr::game::at(static_cast<std::uintptr_t>(rumble_setter_179547)); }
+		// Up to the RIP operand, which moves with the build (the signature checks the rest).
+		constexpr std::uint8_t expected_prologue[] = { 0x40, 0x53, 0x48, 0x83, 0xEC, 0x50, 0x48, 0x8B, 0x05 };
 
 		using rumble_setter_t = void(__fastcall*)(void* pads, float low, float high);
 		rumble_setter_t original{};
@@ -37,7 +40,7 @@ namespace bfvr::hooks
 
 		DWORD WINAPI wait_and_hook(LPVOID)
 		{
-			auto* const target = reinterpret_cast<void*>(rumble_setter);
+			void* target = nullptr;
 			std::uint8_t bytes[sizeof(expected_prologue)]{};
 			for (int attempt = 0; attempt < 600; ++attempt)
 			{
@@ -45,7 +48,7 @@ namespace bfvr::hooks
 				{
 					return 0;
 				}
-				if (ReadProcessMemory(GetCurrentProcess(), target, bytes, sizeof(bytes), nullptr) && std::memcmp(bytes, expected_prologue, sizeof(bytes)) == 0)
+				if ((target = reinterpret_cast<void*>(rumble_setter())) != nullptr && ReadProcessMemory(GetCurrentProcess(), target, bytes, sizeof(bytes), nullptr) && std::memcmp(bytes, expected_prologue, sizeof(bytes)) == 0)
 				{
 					MH_STATUS status = MH_Initialize();
 					if (status == MH_OK || status == MH_ERROR_ALREADY_INITIALIZED)

@@ -14,6 +14,7 @@
 #include "common/log.hpp"
 #include "input/gamepad.hpp"
 #include "safety/mp_rules.hpp"
+#include "core/game_addresses.hpp"
 
 namespace bfvr::safety
 {
@@ -23,7 +24,8 @@ namespace bfvr::safety
 		// LevelData+0x10 level path, +0xA0 IsMultiplayer (1 in the front end, 0 in the campaign). Both
 		// come from the same LevelData, so they always describe the same level (the global "not
 		// multiplayer" byte at 0x142737840 is 0 in the front end and lags behind level loads).
-		constexpr std::uint64_t game_context_global = 0x142670d80;
+		constexpr std::uint64_t game_context_global_179547 = 0x142670d80;
+		std::uintptr_t game_context_global() { return ::bfvr::game::at(static_cast<std::uintptr_t>(game_context_global_179547)); }
 		constexpr DWORD poll_ms = 250;
 
 		struct level_info
@@ -55,7 +57,7 @@ namespace bfvr::safety
 			std::uint64_t path = 0;
 #if defined(_M_X64)
 			std::uint64_t context = 0, level = 0, data = 0;
-			if (!read(game_context_global, context) || !read(context + 0x28, level) || !read(level + 0x38, data) || !read(data + 0x10, path)
+			if (!read(game_context_global(), context) || !read(context + 0x28, level) || !read(level + 0x38, data) || !read(data + 0x10, path)
 				|| !read(data + 0xa0, info.is_multiplayer))
 			{
 				return {};

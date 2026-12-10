@@ -1,4 +1,5 @@
 #include "common/controlled.hpp"
+#include "core/game_addresses.hpp"
 
 #include <windows.h>
 
@@ -7,9 +8,12 @@ namespace bfvr::game
 #if defined(_M_X64)
 	namespace
 	{
-		constexpr std::uintptr_t controlled_global = 0x14230F260;
-		constexpr std::uintptr_t soldier_vtable = 0x141E600C0; // ClientSoldierEntity (typeinfo vtable map)
-		constexpr std::uintptr_t vehicle_vtable = 0x141D3D200; // ClientVehicleEntity (typeinfo; live in the Baku car)
+		constexpr std::uintptr_t controlled_global_179547 = 0x14230F260;
+		std::uintptr_t controlled_global() { return ::bfvr::game::at(static_cast<std::uintptr_t>(controlled_global_179547)); }
+		constexpr std::uintptr_t soldier_vtable_179547 = 0x141E600C0;
+		std::uintptr_t soldier_vtable() { return ::bfvr::game::at(static_cast<std::uintptr_t>(soldier_vtable_179547)); } // ClientSoldierEntity (typeinfo vtable map)
+		constexpr std::uintptr_t vehicle_vtable_179547 = 0x141D3D200;
+		std::uintptr_t vehicle_vtable() { return ::bfvr::game::at(static_cast<std::uintptr_t>(vehicle_vtable_179547)); } // ClientVehicleEntity (typeinfo; live in the Baku car)
 
 		std::uintptr_t read_pointer(std::uintptr_t address)
 		{
@@ -27,9 +31,9 @@ namespace bfvr::game
 		}
 	}
 
-	std::uintptr_t controlled_entity() { return read_pointer(controlled_global); }
-	std::uintptr_t local_soldier() { return controlled_of(soldier_vtable); }
-	std::uintptr_t controlled_vehicle() { return controlled_of(vehicle_vtable); }
+	std::uintptr_t controlled_entity() { return read_pointer(controlled_global()); }
+	std::uintptr_t local_soldier() { return controlled_of(soldier_vtable()); }
+	std::uintptr_t controlled_vehicle() { return controlled_of(vehicle_vtable()); }
 #else
 	std::uintptr_t controlled_entity() { return 0; }
 	std::uintptr_t local_soldier() { return 0; }

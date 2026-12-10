@@ -21,6 +21,7 @@
 #include "weapon/crate_guns.hpp"
 #include "weapon/sight_state.hpp"
 #include "weapon/server_soldier.hpp"
+#include "core/game_addresses.hpp"
 
 namespace bfvr::weapon
 {
@@ -28,16 +29,21 @@ namespace bfvr::weapon
 	namespace
 	{
 		// BF4 179547 (re/notes/weapon.md "Own crate", re/symbols/bf4-179547.md).
-		constexpr std::uintptr_t server_soldier_vtable = 0x141E67BA0;
+		constexpr std::uintptr_t server_soldier_vtable_179547 = 0x141E67BA0;
+		std::uintptr_t server_soldier_vtable() { return ::bfvr::game::at(static_cast<std::uintptr_t>(server_soldier_vtable_179547)); }
 		constexpr int customize_slot = 100; // ServerSoldierEntity: apply a CustomizeSoldierData ({soldier, player, data, 0})
-		constexpr std::uintptr_t customize_function = 0x140FC0F30;
+		constexpr std::uintptr_t customize_function_179547 = 0x140FC0F30;
+		std::uintptr_t customize_function() { return ::bfvr::game::at(static_cast<std::uintptr_t>(customize_function_179547)); }
 		constexpr std::uint8_t customize_prologue[] = { 0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xDA, 0xE8 };
-		constexpr std::uintptr_t unlock_asset_vtable = 0x141E76F40;       // SoldierWeaponUnlockAsset
+		constexpr std::uintptr_t unlock_asset_vtable_179547 = 0x141E76F40;
+		std::uintptr_t unlock_asset_vtable() { return ::bfvr::game::at(static_cast<std::uintptr_t>(unlock_asset_vtable_179547)); }       // SoldierWeaponUnlockAsset
 		// Attachments (optics, grips, barrels: U_<gun>_<part>) are BFUnlockAssets: getType 0x141A36B70 is
 		// lea rax,[0x142BE3090] (typeinfo BFUnlockAsset); ret, and slot 0 of this vtable points at it (2026-11-19, #137).
-		constexpr std::uintptr_t attachment_asset_vtable = 0x141C46540;
+		constexpr std::uintptr_t attachment_asset_vtable_179547 = 0x141C46540;
+		std::uintptr_t attachment_asset_vtable() { return ::bfvr::game::at(static_cast<std::uintptr_t>(attachment_asset_vtable_179547)); }
 		constexpr std::size_t max_attachments = 8;
-		constexpr std::uintptr_t customize_data_vtable = 0x141E77120;     // CustomizeSoldierData (live instances)
+		constexpr std::uintptr_t customize_data_vtable_179547 = 0x141E77120;
+		std::uintptr_t customize_data_vtable() { return ::bfvr::game::at(static_cast<std::uintptr_t>(customize_data_vtable_179547)); }     // CustomizeSoldierData (live instances)
 		constexpr std::size_t customize_data_size = 0x58;
 		constexpr std::uintptr_t soldier_player = 0x240;                  // ServerSoldierEntity -> its player
 
@@ -92,7 +98,7 @@ namespace bfvr::weapon
 			}
 		}
 
-		std::uintptr_t find_unlock_asset(const std::string& debug_id, std::uintptr_t vtable = unlock_asset_vtable)
+		std::uintptr_t find_unlock_asset(const std::string& debug_id, std::uintptr_t vtable = unlock_asset_vtable())
 		{
 			std::uintptr_t found{};
 			scan_heap(vtable, [&](std::uintptr_t asset) {
@@ -157,7 +163,7 @@ namespace bfvr::weapon
 			std::size_t left = ids.size();
 			if (left)
 			{
-				scan_heap(attachment_asset_vtable, [&](std::uintptr_t asset) {
+				scan_heap(attachment_asset_vtable(), [&](std::uintptr_t asset) {
 					char id[96]{};
 					if (read_text(asset + 0x20, id))
 					{
@@ -192,15 +198,15 @@ namespace bfvr::weapon
 		{
 			std::uintptr_t slot_function{};
 			std::uint8_t bytes[sizeof(customize_prologue)]{};
-			return read(server_soldier_vtable + customize_slot * sizeof(std::uintptr_t), slot_function) && slot_function == customize_function
-				&& read(customize_function, bytes) && std::memcmp(bytes, customize_prologue, sizeof(bytes)) == 0;
+			return read(server_soldier_vtable() + customize_slot * sizeof(std::uintptr_t), slot_function) && slot_function == customize_function()
+				&& read(customize_function(), bytes) && std::memcmp(bytes, customize_prologue, sizeof(bytes)) == 0;
 		}
 
 		DWORD call_customize(std::uintptr_t soldier, void* arguments)
 		{
 			__try
 			{
-				reinterpret_cast<void(__fastcall*)(void*, void*)>(customize_function)(reinterpret_cast<void*>(soldier), arguments);
+				reinterpret_cast<void(__fastcall*)(void*, void*)>(customize_function())(reinterpret_cast<void*>(soldier), arguments);
 				return 0;
 			}
 			__except (EXCEPTION_EXECUTE_HANDLER)
@@ -213,7 +219,7 @@ namespace bfvr::weapon
 		{
 			const std::uintptr_t soldier = player_server_soldier();
 			std::uintptr_t vtable{}, player{};
-			if (!soldier || !read(soldier, vtable) || vtable != server_soldier_vtable || !read(soldier + soldier_player, player) || !player)
+			if (!soldier || !read(soldier, vtable) || vtable != server_soldier_vtable() || !read(soldier + soldier_player, player) || !player)
 			{
 				return "error: no player soldier";
 			}
@@ -301,7 +307,7 @@ namespace bfvr::weapon
 			}
 			// A level asset (header 0xB1000003/4), not the class's prototype (0x01000001, 2026-11-16): the copy is
 			// reference counted at +0x08 and the prototype's count let a release free our copy mid-call.
-			scan_heap(customize_data_vtable, [&](std::uintptr_t data) {
+			scan_heap(customize_data_vtable(), [&](std::uintptr_t data) {
 				std::uint32_t header{};
 				if (read(data + 8, header) && (header >> 24) == 0xB1)
 				{
@@ -414,7 +420,7 @@ namespace bfvr::weapon
 		std::string missing;
 		for (std::string part; words >> part && call.attachments.size() < max_attachments;)
 		{
-			if (const std::uintptr_t asset = find_unlock_asset(part, attachment_asset_vtable))
+			if (const std::uintptr_t asset = find_unlock_asset(part, attachment_asset_vtable()))
 			{
 				call.attachments.push_back(asset);
 			}
@@ -455,7 +461,7 @@ namespace bfvr::weapon
 		}
 		std::string out;
 		int found = 0;
-		scan_heap(attachment_asset_vtable, [&](std::uintptr_t asset) {
+		scan_heap(attachment_asset_vtable(), [&](std::uintptr_t asset) {
 			char id[96]{};
 			if (read_text(asset + 0x20, id) && std::strstr(id, text.c_str()) && out.find(std::string(id) + "\n") == std::string::npos)
 			{

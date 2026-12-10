@@ -13,6 +13,7 @@
 #include "common/log.hpp"
 #include "safety/mp_guard.hpp"
 #include "stereo/light_rebase.hpp"
+#include "core/game_addresses.hpp"
 
 namespace bfvr::stereo
 {
@@ -45,7 +46,8 @@ namespace bfvr::stereo
 
 #if defined(_M_X64)
 		// FUN_140CC9C50 (re/symbols/bf4-179547.md "First-person light re-base"): the prologue up to its __chkstk call.
-		constexpr std::uintptr_t rebase_address = 0x140CC9C50;
+		constexpr std::uintptr_t rebase_address_179547 = 0x140CC9C50;
+		std::uintptr_t rebase_address() { return ::bfvr::game::at(static_cast<std::uintptr_t>(rebase_address_179547)); }
 		constexpr std::uint8_t rebase_bytes[] = { 0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x8D,
 			0xAC, 0x24, 0xA8, 0xB3, 0xFF, 0xFF, 0xB8, 0x58, 0x4D, 0x00, 0x00 };
 		using rebase_t = void(__fastcall*)(void* lights, void* renderer, void* view, float* to, float* from);
@@ -130,7 +132,7 @@ namespace bfvr::stereo
 		// The game's code is decrypted after start-up: wait until the function's bytes are there.
 		DWORD WINAPI wait_and_hook(LPVOID)
 		{
-			auto* const target = reinterpret_cast<void*>(rebase_address);
+			void* target = nullptr;
 			std::uint8_t bytes[sizeof(rebase_bytes)]{};
 			for (int attempt = 0; attempt < 600; ++attempt)
 			{
@@ -138,7 +140,7 @@ namespace bfvr::stereo
 				{
 					return 0;
 				}
-				if (ReadProcessMemory(GetCurrentProcess(), target, bytes, sizeof(bytes), nullptr) && std::memcmp(bytes, rebase_bytes, sizeof(bytes)) == 0)
+				if ((target = reinterpret_cast<void*>(rebase_address())) != nullptr && ReadProcessMemory(GetCurrentProcess(), target, bytes, sizeof(bytes), nullptr) && std::memcmp(bytes, rebase_bytes, sizeof(bytes)) == 0)
 				{
 					MH_STATUS status = MH_Initialize();
 					if (status == MH_OK || status == MH_ERROR_ALREADY_INITIALIZED)

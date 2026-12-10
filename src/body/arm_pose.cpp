@@ -33,6 +33,7 @@
 #include "stereo/camera_hook.hpp"
 #include "stereo/extra_mesh.hpp"
 #include "stereo/tracking.hpp"
+#include "core/game_addresses.hpp"
 
 namespace bfvr::body
 {
@@ -43,7 +44,8 @@ namespace bfvr::body
 		// rotation), +0x230 SkeletonAsset (+0x10 name, +0x18 BoneNames, +0x28 Hierarchy Array<Int32>,
 		// count at data-4). The object handed to the conversion holds the local-pose pointer at +0x128
 		// and the model pose at +0x130 (re/notes/skeleton.md).
-		constexpr std::uint64_t pose_conversion = 0x140716050;
+		constexpr std::uint64_t pose_conversion_179547 = 0x140716050;
+		std::uintptr_t pose_conversion() { return ::bfvr::game::at(static_cast<std::uintptr_t>(pose_conversion_179547)); }
 		// push rbx; sub rsp,20h; xor r9d,r9d; mov rbx,rcx; cmp [rcx+16Ah],r9b
 		constexpr std::uint8_t expected_prologue[] = { 0x40, 0x53, 0x48, 0x83, 0xec, 0x20, 0x45, 0x33, 0xc9, 0x48, 0x8b, 0xd9, 0x44, 0x38, 0x89, 0x6a, 0x01 };
 		constexpr std::uint64_t pose_object_local_pose = 0x128;
@@ -3602,7 +3604,7 @@ namespace bfvr::body
 
 		DWORD WINAPI wait_and_hook(LPVOID)
 		{
-			auto* const target = reinterpret_cast<void*>(static_cast<std::uintptr_t>(pose_conversion));
+			void* target = nullptr;
 			std::uint8_t bytes[sizeof(expected_prologue)]{};
 			for (int attempt = 0; attempt < 600; ++attempt)
 			{
@@ -3610,7 +3612,7 @@ namespace bfvr::body
 				{
 					return 0;
 				}
-				if (ReadProcessMemory(GetCurrentProcess(), target, bytes, sizeof(bytes), nullptr) && std::memcmp(bytes, expected_prologue, sizeof(bytes)) == 0)
+				if ((target = reinterpret_cast<void*>(static_cast<std::uintptr_t>(pose_conversion()))) != nullptr && ReadProcessMemory(GetCurrentProcess(), target, bytes, sizeof(bytes), nullptr) && std::memcmp(bytes, expected_prologue, sizeof(bytes)) == 0)
 				{
 					MH_STATUS status = MH_Initialize();
 					if (status == MH_OK || status == MH_ERROR_ALREADY_INITIALIZED)

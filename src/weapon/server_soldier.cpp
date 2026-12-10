@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "common/log.hpp"
+#include "core/game_addresses.hpp"
 
 namespace bfvr::weapon
 {
@@ -20,14 +21,18 @@ namespace bfvr::weapon
 		// BF4 179547, x64 only (re/symbols/bf4-179547.md "The player's server soldier").
 		constexpr std::uintptr_t client_animatable = 0x1e8;               // first-person rig: +0x90 world transform, feet at +0x30
 		constexpr std::uintptr_t client_feet = 0x90 + 0x30;
-		constexpr std::uintptr_t server_soldier_vtable = static_cast<std::uintptr_t>(0x141e67ba0ull);   // ServerSoldierEntity (typeinfo vtable map)
+		constexpr std::uintptr_t server_soldier_vtable_179547 = static_cast<std::uintptr_t>(0x141e67ba0ull);
+		std::uintptr_t server_soldier_vtable() { return ::bfvr::game::at(static_cast<std::uintptr_t>(server_soldier_vtable_179547)); }   // ServerSoldierEntity (typeinfo vtable map)
 		constexpr std::uintptr_t server_position = 0x720;                  // Vec3, the soldier's feet (live: 0.00 m from the client's)
 		// Static soldier tables: soldiers spawned this session, order not fixed.
-		constexpr std::uintptr_t table_a = static_cast<std::uintptr_t>(0x142311d88ull); // stride 0x10
+		constexpr std::uintptr_t table_a_179547 = static_cast<std::uintptr_t>(0x142311d88ull);
+		std::uintptr_t table_a() { return ::bfvr::game::at(table_a_179547); } // stride 0x10
 		constexpr int table_a_count = 16;
-		constexpr std::uintptr_t table_b = static_cast<std::uintptr_t>(0x14237f390ull); // stride 0x20
+		constexpr std::uintptr_t table_b_179547 = static_cast<std::uintptr_t>(0x14237f390ull);
+		std::uintptr_t table_b() { return ::bfvr::game::at(table_b_179547); } // stride 0x20
 		constexpr int table_b_count = 8;
-		constexpr std::uintptr_t single_slot = static_cast<std::uintptr_t>(0x1427248b0ull);
+		constexpr std::uintptr_t single_slot_179547 = static_cast<std::uintptr_t>(0x1427248b0ull);
+		std::uintptr_t single_slot() { return ::bfvr::game::at(single_slot_179547); }
 		constexpr float tolerance_m = 1.0f;
 		constexpr ULONGLONG scan_interval_ms = 3000;
 		constexpr std::size_t max_scan_finds = 256;
@@ -63,7 +68,7 @@ namespace bfvr::weapon
 			soldier_candidate c;
 			c.address = static_cast<std::uint64_t>(address);
 			std::uintptr_t vtable{};
-			c.typed = address && read(address, vtable) && vtable == server_soldier_vtable;
+			c.typed = address && read(address, vtable) && vtable == server_soldier_vtable();
 			c.placed = c.typed && read(address + server_position, c.position);
 			return c;
 		}
@@ -81,11 +86,16 @@ namespace bfvr::weapon
 		std::size_t scan_region(const std::uintptr_t* begin, std::size_t words, std::uintptr_t* out, std::size_t room)
 		{
 			std::size_t found = 0;
+			const std::uintptr_t wanted = server_soldier_vtable();
+			if (!wanted)
+			{
+				return 0;
+			}
 			__try
 			{
 				for (std::size_t i = 0; i < words && found < room; ++i)
 				{
-					if (begin[i] == server_soldier_vtable)
+					if (begin[i] == wanted)
 					{
 						out[found++] = reinterpret_cast<std::uintptr_t>(begin + i);
 					}
@@ -167,13 +177,13 @@ namespace bfvr::weapon
 		std::vector<soldier_candidate> candidates;
 		for (int i = 0; i < table_a_count; ++i)
 		{
-			add_static(candidates, table_a + 0x10 * i);
+			add_static(candidates, table_a() + 0x10 * i);
 		}
 		for (int i = 0; i < table_b_count; ++i)
 		{
-			add_static(candidates, table_b + 0x20 * i);
+			add_static(candidates, table_b() + 0x20 * i);
 		}
-		add_static(candidates, single_slot);
+		add_static(candidates, single_slot());
 		std::uintptr_t chosen = static_cast<std::uintptr_t>(choose_server_soldier(candidates.data(), static_cast<int>(candidates.size()), feet, tolerance_m));
 		int how = 2;
 		if (!chosen)

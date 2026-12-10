@@ -15,6 +15,7 @@
 #include "common/config.hpp"
 #include "common/log.hpp"
 #include "hooks/game_window.hpp"
+#include "core/game_addresses.hpp"
 
 namespace bfvr::hooks
 {
@@ -68,7 +69,8 @@ namespace bfvr::hooks
 		// UINT width, UINT height). Every frame the renderer looks its current mode up in its cached
 		// display mode list (up to 100 entries) and, when it is missing, applies the mode again
 		// (FindClosestMatchingMode, ResizeTarget, ResizeBuffers): re/notes/render-quality.md.
-		constexpr std::uintptr_t find_mode_address = 0x140be4eb0;
+		constexpr std::uintptr_t find_mode_address_179547 = 0x140be4eb0;
+		std::uintptr_t find_mode_address() { return ::bfvr::game::at(static_cast<std::uintptr_t>(find_mode_address_179547)); }
 		// mov [rsp+18h],rbp; mov [rsp+20h],rsi; push rdi; sub rsp,40h; cmp byte ptr [rcx+18h],0
 		constexpr std::uint8_t find_mode_prologue[] = { 0x48, 0x89, 0x6c, 0x24, 0x18, 0x48, 0x89, 0x74, 0x24, 0x20, 0x57,
 			0x48, 0x83, 0xec, 0x40, 0x80, 0x79, 0x18, 0x00 };
@@ -340,7 +342,7 @@ namespace bfvr::hooks
 		{
 #if defined(_M_X64)
 			std::uint8_t bytes[sizeof(find_mode_prologue)]{};
-			auto* const find_mode = reinterpret_cast<void*>(find_mode_address);
+			auto* const find_mode = reinterpret_cast<void*>(find_mode_address());
 			if (overriding() && ReadProcessMemory(GetCurrentProcess(), find_mode, bytes, sizeof(bytes), nullptr)
 				&& std::memcmp(bytes, find_mode_prologue, sizeof(bytes)) == 0)
 			{

@@ -12,6 +12,7 @@
 #include "stereo/aim_depth.hpp"
 #include "stereo/scope_scissor.hpp"
 #include "stereo/tracking.hpp"
+#include "core/game_addresses.hpp"
 
 using Microsoft::WRL::ComPtr;
 
@@ -21,7 +22,8 @@ namespace bfvr::stereo
 	{
 		// UI render of the UI render module (0x1401691C9 calls it for module slots 0 and 2): binds the back
 		// buffer and draws the Twinkle HUD (draws from 0x140C81BD2), after the world module's tonemap.
-		constexpr std::uint64_t ui_render_address = 0x1408863e0;
+		constexpr std::uint64_t ui_render_address_179547 = 0x1408863e0;
+		std::uintptr_t ui_render_address() { return ::bfvr::game::at(static_cast<std::uintptr_t>(ui_render_address_179547)); }
 		// push rbx (REX); push rbp; push r14; sub rsp,60h; cmp byte ptr [rcx+308h],0
 		constexpr std::uint8_t ui_render_prologue[] = { 0x40, 0x53, 0x55, 0x41, 0x56, 0x48, 0x83, 0xec, 0x60, 0x80, 0xb9, 0x08,
 			0x03, 0x00, 0x00, 0x00 };
@@ -131,7 +133,7 @@ namespace bfvr::stereo
 		if (!original_om_set_render_targets)
 		{
 			// By the first Present the DRM has decrypted the game's code.
-			auto* const ui_render = reinterpret_cast<void*>(static_cast<std::uintptr_t>(ui_render_address));
+			auto* const ui_render = reinterpret_cast<void*>(static_cast<std::uintptr_t>(ui_render_address()));
 			std::uint8_t bytes[sizeof(ui_render_prologue)]{};
 			if (!ReadProcessMemory(GetCurrentProcess(), ui_render, bytes, sizeof(bytes), nullptr)
 				|| std::memcmp(bytes, ui_render_prologue, sizeof(bytes)) != 0)

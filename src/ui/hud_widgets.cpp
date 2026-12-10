@@ -9,6 +9,7 @@
 #include <MinHook.h>
 
 #include "common/log.hpp"
+#include "core/game_addresses.hpp"
 #include "safety/mp_guard.hpp"
 #include "ui/hud_widget_table.hpp"
 
@@ -58,6 +59,24 @@ namespace bfvr::ui
 		// push rbx (REX); sub rsp,20h; cmp qword ptr [rcx+20h],0; mov rbx,rcx; je +20h
 		constexpr std::uint8_t expected_prologue[] = { 0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x83, 0x79, 0x20, 0x00, 0x48, 0x8B, 0xD9, 0x74, 0x20 };
 
+		// The running build's vtables of the table's classes and screens (which name them as in 179547), filled once
+		// before the hook goes in: the hook asks the table by the 179547 vtable.
+		constexpr std::size_t live_capacity = 32;
+		std::uint64_t live_vtables[live_capacity][2]{}; // running build, 179547
+		std::size_t live_count{};
+
+		std::uint64_t as_179547(std::uint64_t live)
+		{
+			for (std::size_t i = 0; i < live_count; ++i)
+			{
+				if (live_vtables[i][0] == live)
+				{
+					return live_vtables[i][1];
+				}
+			}
+			return live;
+		}
+
 		using is_visible_t = bool(__fastcall*)(void* widget);
 		is_visible_t original{};
 
@@ -88,13 +107,13 @@ namespace bfvr::ui
 			{
 				return visible;
 			}
-			int element = hud_widgets::element_of(vtable);
+			int element = hud_widgets::element_of(as_179547(vtable));
 			if (element < 0 && (mask & hud_widgets::screen_elements()))
 			{
 				const auto screen = *reinterpret_cast<const std::uintptr_t*>(static_cast<const std::uint8_t*>(widget) + hud_widgets::widget_screen_offset);
 				if (screen)
 				{
-					element = hud_widgets::element_of_screen(*reinterpret_cast<const std::uintptr_t*>(screen));
+					element = hud_widgets::element_of_screen(as_179547(*reinterpret_cast<const std::uintptr_t*>(screen)));
 				}
 			}
 			if (element >= 0 && (mask & (1u << element)))
@@ -113,19 +132,36 @@ namespace bfvr::ui
 		// Every listed class must still use the hooked function, or hiding it would do nothing.
 		bool vtables_match()
 		{
+			live_count = 0;
+			for (const auto& list : { hud_widgets::classes(), hud_widgets::screens() })
+			{
+				for (const hud_widgets::widget_class& entry : list)
+				{
+					const std::uint64_t live = game::at(static_cast<std::uintptr_t>(entry.vtable));
+					if (live && live_count < live_capacity)
+					{
+						live_vtables[live_count][0] = live;
+						live_vtables[live_count][1] = entry.vtable;
+						++live_count;
+					}
+				}
+			}
 			for (const hud_widgets::widget_class& entry : hud_widgets::classes())
 			{
 				std::uintptr_t slot = 0;
-				if (!read(entry.vtable + hud_widgets::is_visible_slot * sizeof(void*), &slot, sizeof(slot)) || slot != hud_widgets::base_is_visible)
+				const std::uintptr_t live = game::at(static_cast<std::uintptr_t>(entry.vtable));
+				if (!live || !read(live + hud_widgets::is_visible_slot * sizeof(void*), &slot, sizeof(slot))
+					|| slot != game::at(static_cast<std::uintptr_t>(hud_widgets::base_is_visible)))
 				{
 					log::write("hud_widgets: %s vtable %p slot 30 is %p, not the base isVisible", entry.name,
-						reinterpret_cast<void*>(entry.vtable), reinterpret_cast<void*>(slot));
+						reinterpret_cast<void*>(live), reinterpret_cast<void*>(slot));
 					return false;
 				}
 			}
 			// The world icons screen class (not reflected): its first slot as in the dump.
 			std::uintptr_t first = 0;
-			if (!read(0x141BFBAD0, &first, sizeof(first)) || first != 0x1408C9BD0)
+			const std::uintptr_t icons = game::at(0x141BFBAD0);
+			if (!icons || !read(icons, &first, sizeof(first)) || first != game::at(0x1408C9BD0))
 			{
 				log::write("hud_widgets: world icons screen vtable slot 0 is %p", reinterpret_cast<void*>(first));
 				return false;
@@ -135,7 +171,7 @@ namespace bfvr::ui
 
 		DWORD WINAPI wait_and_hook(LPVOID)
 		{
-			auto* const target = reinterpret_cast<void*>(hud_widgets::base_is_visible);
+			void* target = nullptr;
 			std::uint8_t bytes[sizeof(expected_prologue)]{};
 			for (int attempt = 0; attempt < 600; ++attempt)
 			{
@@ -144,7 +180,8 @@ namespace bfvr::ui
 					failure = "mod disabled";
 					return 0;
 				}
-				if (read(hud_widgets::base_is_visible, bytes, sizeof(bytes)) && std::memcmp(bytes, expected_prologue, sizeof(bytes)) == 0)
+				target = reinterpret_cast<void*>(game::at(static_cast<std::uintptr_t>(hud_widgets::base_is_visible)));
+				if (target && read(reinterpret_cast<std::uintptr_t>(target), bytes, sizeof(bytes)) && std::memcmp(bytes, expected_prologue, sizeof(bytes)) == 0)
 				{
 					if (!vtables_match())
 					{

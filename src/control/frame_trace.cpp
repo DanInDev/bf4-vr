@@ -16,6 +16,7 @@
 #include <MinHook.h>
 
 #include "common/log.hpp"
+#include "core/game_addresses.hpp"
 
 namespace bfvr::control
 {
@@ -27,7 +28,7 @@ namespace bfvr::control
 		{
 #if defined(_M_X64)
 			std::uintptr_t renderer{}, views{};
-			if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(0x142672378ull), &renderer, sizeof(renderer), nullptr) || !renderer
+			if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(::bfvr::game::at(0x142672378ull)), &renderer, sizeof(renderer), nullptr) || !renderer
 				|| !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(renderer + 0x60), &views, sizeof(views), nullptr) || !views)
 			{
 				return false;
