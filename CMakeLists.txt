@@ -262,6 +262,10 @@ add_library(bfvr_loader SHARED
 )
 target_link_libraries(bfvr_loader PRIVATE bfvr_runtime)
 set_target_properties(bfvr_loader PROPERTIES OUTPUT_NAME dinput8)
+# A map file beside the DLL: the crash log prints the mod's module base, so a release crash names its function.
+if(MSVC)
+	target_link_options(bfvr_loader PRIVATE /MAP)
+endif()
 
 if(BFVR_BUILD_TESTS)
 	# Drives the Present hook and theater mode from a plain D3D11 window, without the game.
