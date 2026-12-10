@@ -83,6 +83,8 @@ file(WRITE ${CMAKE_BINARY_DIR}/generated/ui_art_data.cpp
 add_library(bfvr_common STATIC
 	src/common/config.cpp
 	src/common/controlled.cpp
+	src/core/game_addresses.cpp
+	src/core/game_signature.cpp
 	src/common/log.cpp
 	src/common/settings.cpp
 	src/common/settings_store.cpp
@@ -451,6 +453,9 @@ if(BFVR_BUILD_TESTS)
 	target_link_libraries(bfvr_gun_recoil_test PRIVATE bfvr_common)
 	add_executable(bfvr_scripted_view_test tests/scripted_view_test.cpp src/stereo/scripted_view.cpp)
 	target_link_libraries(bfvr_scripted_view_test PRIVATE bfvr_common)
+	# Byte signatures for the running build's addresses (src/core/game_signature); exits non-zero on failure.
+	add_executable(bfvr_game_signature_test tests/game_signature_test.cpp)
+	target_link_libraries(bfvr_game_signature_test PRIVATE bfvr_common)
 	# The frame memory meter (src/stereo/frame_memory_math.hpp); exits non-zero on failure.
 	add_executable(bfvr_frame_memory_test tests/frame_memory_test.cpp)
 	target_link_libraries(bfvr_frame_memory_test PRIVATE bfvr_common)
@@ -547,6 +552,7 @@ if(BFVR_BUILD_TESTS)
 	add_test(NAME steady_camera COMMAND bfvr_steady_camera_test)
 	add_test(NAME stereo_hold COMMAND bfvr_stereo_hold_test)
 	add_test(NAME frame_memory COMMAND bfvr_frame_memory_test)
+	add_test(NAME game_signature COMMAND bfvr_game_signature_test)
 	add_test(NAME stream_math COMMAND bfvr_stream_math_test)
 	add_test(NAME grasp_contact COMMAND bfvr_grasp_contact_test)
 	add_test(NAME hand_collision COMMAND bfvr_hand_collision_test)

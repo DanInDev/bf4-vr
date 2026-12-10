@@ -14,6 +14,7 @@
 
 #include "common/log.hpp"
 #include "safety/mp_guard.hpp"
+#include "core/game_addresses.hpp"
 
 namespace bfvr::body
 {
@@ -90,7 +91,8 @@ namespace bfvr::body
 		// The spawn reads the radius in the pose shape builder (watched read, 2026-11-13: a checkpoint restart
 		// read +0x48 here, called from 0x140B3D884 with r8 = [rbx+0xE8]): (out, poses, CharacterPhysicsData).
 		// Writing the asset at its entry makes the setting apply from every spawn, a level's first included.
-		constexpr std::uintptr_t pose_shape_builder = 0x140B412A0;
+		constexpr std::uintptr_t pose_shape_builder_179547 = 0x140B412A0;
+		std::uintptr_t pose_shape_builder() { return ::bfvr::game::at(static_cast<std::uintptr_t>(pose_shape_builder_179547)); }
 		// mov rax,rsp; push rbp; push rsi; push rdi; push r12..r15; sub rsp,0E0h
 		constexpr std::uint8_t pose_shape_prologue[] = { 0x48, 0x8B, 0xC4, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x81, 0xEC, 0xE0, 0x00, 0x00, 0x00 };
 		using pose_shape_builder_t = void*(__fastcall*)(void* out, void* poses, void* physics, void* extra);
@@ -129,7 +131,7 @@ namespace bfvr::body
 
 		DWORD WINAPI wait_and_hook(LPVOID)
 		{
-			auto* const target = reinterpret_cast<void*>(pose_shape_builder);
+			void* target = nullptr;
 			std::uint8_t bytes[sizeof(pose_shape_prologue)]{};
 			for (int attempt = 0; attempt < 600; ++attempt)
 			{
@@ -137,7 +139,7 @@ namespace bfvr::body
 				{
 					return 0;
 				}
-				if (ReadProcessMemory(GetCurrentProcess(), target, bytes, sizeof(bytes), nullptr) && std::memcmp(bytes, pose_shape_prologue, sizeof(bytes)) == 0)
+				if ((target = reinterpret_cast<void*>(pose_shape_builder())) != nullptr && ReadProcessMemory(GetCurrentProcess(), target, bytes, sizeof(bytes), nullptr) && std::memcmp(bytes, pose_shape_prologue, sizeof(bytes)) == 0)
 				{
 					MH_STATUS status = MH_Initialize();
 					if (status == MH_OK || status == MH_ERROR_ALREADY_INITIALIZED)

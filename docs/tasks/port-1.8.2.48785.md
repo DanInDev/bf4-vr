@@ -1,5 +1,20 @@
 # Port to BF4 1.8.2.48785 (EA update of 2026-12-10)
 
+**Done 2026-12-10** (branch `port/48785`). Every address the mod uses is found by a masked byte signature
+(`tools/game_addresses.txt` → `tools/address_signatures.py` → `src/core/game_signatures.inc`, resolved at run time by
+`src/core/game_addresses.*`; pipe `addresses` lists where each one is). 59 entries, all unique in both builds; on
+48785 all 59 found, every hook `MH_OK`. Code moved -9 KB to +0.8 KB (one identical-code-folded leaf by -9 MB), every
+global exactly -0x2000, vtables -6.7 to -9.2 KB. The type registry is identical apart from `VeniceOnlineSettings`
+(+8 bytes, not used): no reflected field moved. Monitor (Shanghai "Reach the VIPs"): stereo pair rendering, arm rig
+(59 bones solved), UMP-45 and a crate M416 in hand (`givegun`, server soldier from its static table), physical reload,
+the game's reload sounds, HUD widget hiding, unlock_all, ladders' climbing state, frame memory, ray casts. Headset:
+VIEW-22.
+
+For the next EA update: dump the new image (pipe `dump`), run
+`python -E -P tools\address_signatures.py re\dumps\bf4-179547-mem.exe --check <new dump>`; a signature that is no longer
+unique or missing names the address to look at. A new address goes into `tools/game_addresses.txt` (179547 value), then
+`--write`.
+
 ## What happened
 
 The EA app updated BF4 on 2026-12-10 at 20:23: `bf4.exe` is now version **1.8.2.48785**, linked 2026-12-04

@@ -42,6 +42,7 @@
 #include "stereo/lens_math.hpp"
 #include "stereo/optic_model.hpp"
 #include "weapon/zoom_mesh.hpp"
+#include "core/game_addresses.hpp"
 
 using Microsoft::WRL::ComPtr;
 
@@ -51,7 +52,8 @@ namespace bfvr::stereo
 	{
 		// void per_view_render(WorldRenderer*, ViewSlot*, SlotContext*), only caller the world
 		// renderer frame 0x140CE56F0, once per slot (count +0x214, slot 0 at +0x280).
-		constexpr std::uint64_t per_view_render_address = 0x140ce7ea0;
+		constexpr std::uint64_t per_view_render_address_179547 = 0x140ce7ea0;
+		std::uintptr_t per_view_render_address() { return ::bfvr::game::at(static_cast<std::uintptr_t>(per_view_render_address_179547)); }
 		// push rbp; push rsi; push rdi; push r12; push r13; push r14; push r15; lea rbp,[rsp-1A70h]; mov eax,1B80h
 		constexpr std::uint8_t per_view_render_prologue[] = { 0x40, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57,
 			0x48, 0x8d, 0xac, 0x24, 0x90, 0xe5, 0xff, 0xff, 0xb8, 0x80, 0x1b, 0x00 };
@@ -59,7 +61,8 @@ namespace bfvr::stereo
 		per_view_render_t original_per_view_render{};
 
 		// RenderView::update(view, flags): rebuilds the matrices whose dirty bits (+0xE0) are set.
-		constexpr std::uint64_t view_update_address = 0x140b8c180;
+		constexpr std::uint64_t view_update_address_179547 = 0x140b8c180;
+		std::uintptr_t view_update_address() { return ::bfvr::game::at(static_cast<std::uintptr_t>(view_update_address_179547)); }
 		// mov [rsp+8],rbx; push rdi; sub rsp,20h; mov eax,edx; mov edi,edx; mov rbx,rcx
 		constexpr std::uint8_t view_update_prologue[] = { 0x48, 0x89, 0x5c, 0x24, 0x08, 0x57, 0x48, 0x83, 0xec, 0x20, 0x8b, 0xc2,
 			0x8b, 0xfa, 0x48, 0x8b, 0xd9 };
@@ -4564,13 +4567,13 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 			{
 				return {};
 			}
-			if (!matches(per_view_render_address, per_view_render_prologue, sizeof(per_view_render_prologue))
-				|| !matches(view_update_address, view_update_prologue, sizeof(view_update_prologue)))
+			if (!matches(per_view_render_address(), per_view_render_prologue, sizeof(per_view_render_prologue))
+				|| !matches(view_update_address(), view_update_prologue, sizeof(view_update_prologue)))
 			{
 				return "error: per-view render or view update does not match build 179547";
 			}
-			view_update = reinterpret_cast<view_update_t>(static_cast<std::uintptr_t>(view_update_address));
-			auto* const target = reinterpret_cast<void*>(static_cast<std::uintptr_t>(per_view_render_address));
+			view_update = reinterpret_cast<view_update_t>(static_cast<std::uintptr_t>(view_update_address()));
+			auto* const target = reinterpret_cast<void*>(static_cast<std::uintptr_t>(per_view_render_address()));
 			MH_STATUS status = MH_CreateHook(target, reinterpret_cast<void*>(&per_view_render_detour), reinterpret_cast<void**>(&original_per_view_render));
 			if (status == MH_OK)
 			{

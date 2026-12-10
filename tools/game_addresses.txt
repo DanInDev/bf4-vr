@@ -1,0 +1,67 @@
+# Every engine address the mod uses, as found in build 179547 (bf4.exe linked 2017-02-20).
+# tools/address_signatures.py turns each into a byte signature (src/core/game_signatures.inc) that
+# src/core/game_addresses.cpp finds in the running game, so an EA update only moves them.
+#   code <name> <address>   an instruction (a function start or a place inside one): signature from its own bytes
+#   data <name> <address>   a global, vtable or function: signature of an instruction that references it (RIP operand or call)
+#   ... via <anchor>        the signature is the anchor's, the address keeps its distance from it
+#   class <name> <address> <ClassName>   a vtable found by its class in the type list (slot 0 = getType)
+# name                         kind  address
+code pose_conversion             0x140716050
+code pose_shape_builder          0x140B412A0
+code rumble_setter               0x14094D490
+code find_mode                   0x140BE4EB0
+code is_xinput_device            0x14094A090
+code ray_query                   0x140986CA0
+code view_params_copy            0x14083A710
+code view_set_aspect             0x140B89D60
+code per_view_render             0x140CE7EA0
+code view_update                 0x140B8C180
+code light_rebase                0x140CC9C50
+code shader_frame_start          0x140BB4D30
+code shader_frame_block_read     0x140BB4DDD
+code shader_frame_empty_call     0x140BB4DEC
+data frame_memory_empty          0x140E37ED0
+code frame_memory_request        0x14064D992
+code ui_render                   0x1408863E0
+code world_module_render         0x1408BEC40
+code setup_views                 0x140848B00
+code widget_is_visible           0x140875D30
+code world_icons_is_visible      0x1408C9BD0
+code sound_entity_event          0x1407628D0
+code customize_soldier           0x140FC0F30
+code shot_frame_setter           0x1401473B0
+code unlock_check_load           0x140157B77
+code unlock_check_compare        0x140157BA3
+data controlled_global           0x14230F260 via 0x14230F248
+data type_list_head              0x1423E41B8
+data client_world_global         0x142668F90
+data game_context_global         0x142670D80
+data game_renderer_global        0x142672378
+data world_render_settings_global 0x1426724A0
+data settings_cache              0x1423717C0
+data soldier_vtable              0x141E600C0
+data vehicle_vtable              0x141D3D200
+data shader_system_vtable        0x141DCEB00
+data sound_entity_vtable         0x141CE88C0
+class climbing_state_vtable      0x141DB1528 ClimbingStateData
+data ladder_component_vtable     0x141D3DAE0
+data static_model_vtable         0x141D358F0
+data server_soldier_vtable       0x141E67BA0
+class unlock_asset_vtable        0x141E76F40 SoldierWeaponUnlockAsset
+data attachment_asset_vtable     0x141C46540
+data customize_data_vtable       0x141E77120
+data synced_settings_vtable      0x141C58A20
+data crosshair_widget_vtable     0x141C27240
+data hit_indicator_widget_vtable 0x141C1E1D0
+data damage_widget_vtable        0x141C1B730
+data objective_widget_vtable     0x141C189E0
+data objective_hint_widget_vtable 0x141C18670
+data interaction_widget_vtable   0x141C1F210
+data scoring_widget_vtable       0x141C1BF00
+class award_widget_vtable        0x141C15670 UIAwardPresentationWidget
+data world_icons_vtable          0x141BFBAD0
+data view_manager_global        0x142673D80
+data soldier_table_a            0x142311D88 via 0x142311D78
+data soldier_table_b            0x14237F390 via 0x14237F380
+data soldier_single_slot        0x1427248B0 via 0x142724628
+data pickup_vtable              0x141E5FD70

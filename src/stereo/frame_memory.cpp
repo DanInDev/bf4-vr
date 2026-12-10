@@ -12,6 +12,7 @@
 #include "common/log.hpp"
 #include "safety/mp_guard.hpp"
 #include "stereo/frame_memory_math.hpp"
+#include "core/game_addresses.hpp"
 
 namespace bfvr::stereo::frame_memory
 {
@@ -41,9 +42,10 @@ namespace bfvr::stereo::frame_memory
 			{ 0x140e37ed0, { 0xc7, 0x41, 0x14, 0x00, 0x00, 0x00, 0x00, 0xc3 }, 8, "the emptying (use at +0x14)" },
 			{ 0x14064d992, { 0xf0, 0x44, 0x0f, 0xc1, 0x41, 0x14, 0x41, 0x8d, 0x04, 0x10, 0x3b, 0x41, 0x08 }, 13,
 				"a request of the block (use at +0x14, size at +0x08)" },
-			{ 0x141dceb48, { 0x30, 0x4d, 0xbb, 0x40, 0x01, 0x00, 0x00, 0x00 }, 8, "the frame start in the vtable's slot 9" },
 		};
-		constexpr std::uintptr_t frame_start_address = 0x140bb4d30;
+		constexpr std::uintptr_t shader_system_vtable_179547 = 0x141dceb00;
+		constexpr std::uintptr_t frame_start_address_179547 = 0x140bb4d30;
+		std::uintptr_t frame_start_address() { return ::bfvr::game::at(static_cast<std::uintptr_t>(frame_start_address_179547)); }
 
 		using frame_start_t = void(__fastcall*)(void* system, float a, float b);
 		frame_start_t original_frame_start{};
@@ -143,7 +145,8 @@ namespace bfvr::stereo::frame_memory
 				for (const code& c : checked)
 				{
 					std::uint8_t bytes[16]{};
-					if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(c.at), bytes, c.length, nullptr)
+					const std::uintptr_t at = game::at(c.at);
+					if (!at || !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(at), bytes, c.length, nullptr)
 						|| std::memcmp(bytes, c.bytes, c.length) != 0)
 					{
 						all = false;
@@ -154,9 +157,21 @@ namespace bfvr::stereo::frame_memory
 						break;
 					}
 				}
+				// The frame start in the shader system's vtable, slot 9.
+				std::uintptr_t slot = 0;
+				const std::uintptr_t vtable = game::at(shader_system_vtable_179547);
+				if (all && (!vtable || !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(vtable + 9 * sizeof(void*)), &slot, sizeof(slot), nullptr)
+					|| slot != frame_start_address()))
+				{
+					all = false;
+					if (attempt == 599)
+					{
+						log::write("frame memory: the shader system's vtable slot 9 is %llx, not the frame start; not hooked", static_cast<unsigned long long>(slot));
+					}
+				}
 				if (all)
 				{
-					auto* const target = reinterpret_cast<void*>(frame_start_address);
+					auto* const target = reinterpret_cast<void*>(frame_start_address());
 					MH_STATUS status = MH_Initialize();
 					if (status == MH_OK || status == MH_ERROR_ALREADY_INITIALIZED)
 					{

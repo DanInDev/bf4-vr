@@ -10,6 +10,7 @@
 
 #include "common/log.hpp"
 #include "stereo/gun_pass_fov_math.hpp"
+#include "core/game_addresses.hpp"
 
 namespace bfvr::stereo::gun_pass_fov
 {
@@ -18,7 +19,8 @@ namespace bfvr::stereo::gun_pass_fov
 	{
 		// Per-player view manager; view 0 = [[mgr + 8]]; +0x13D0 the gun pass FOV at the hip, degrees
 		// (re/notes/first_person.md, candidate 1, confirmed live 2026-11-09).
-		constexpr std::uintptr_t view_manager_global = 0x142673D80ull;
+		constexpr std::uintptr_t view_manager_global_179547 = 0x142673D80ull;
+		std::uintptr_t view_manager_global() { return ::bfvr::game::at(view_manager_global_179547); }
 		constexpr std::uintptr_t view_hip_fov = 0x13D0;
 		// The local soldier's current weapon (as weapon/physical_reload reads it) and its runtime zoom
 		// levels: begin/end of an array of WeaponZoomLevelData*, RenderFov at +0x10 (0x140FB8290).
@@ -111,7 +113,7 @@ namespace bfvr::stereo::gun_pass_fov
 	{
 		const float degrees = gun_pass_fov_math::degrees_of(half_fov);
 		std::uintptr_t manager{}, views{}, view{};
-		if (!read(view_manager_global, manager) || !read(manager + 8, views) || !read(views, view) || !view)
+		if (!read(view_manager_global(), manager) || !read(manager + 8, views) || !read(views, view) || !view)
 		{
 			return false;
 		}

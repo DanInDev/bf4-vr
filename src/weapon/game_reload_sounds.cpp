@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "common/log.hpp"
+#include "core/game_addresses.hpp"
 
 namespace bfvr::weapon
 {
@@ -186,8 +187,10 @@ namespace bfvr::weapon
 	{
 		// BF4 179547 (re/notes/sound.md): SoundEntity vtable, its event handler (slot 5) with the
 		// event id at +8, SoundEntityData at entity +0x28, its Sound at +0x18, asset name at +0x10.
-		constexpr std::uintptr_t sound_entity_vtable = 0x141CE88C0;
-		constexpr std::uintptr_t sound_entity_event = 0x1407628D0;
+		constexpr std::uintptr_t sound_entity_vtable_179547 = 0x141CE88C0;
+		std::uintptr_t sound_entity_vtable() { return ::bfvr::game::at(static_cast<std::uintptr_t>(sound_entity_vtable_179547)); }
+		constexpr std::uintptr_t sound_entity_event_179547 = 0x1407628D0;
+		std::uintptr_t sound_entity_event() { return ::bfvr::game::at(static_cast<std::uintptr_t>(sound_entity_event_179547)); }
 		constexpr int event_slot = 5;
 		constexpr std::uint8_t event_prologue[] = { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x6C, 0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18 };
 
@@ -274,7 +277,8 @@ namespace bfvr::weapon
 			std::uintptr_t found{}, found_data{};
 			std::vector<std::uintptr_t> chunk(1 << 17);
 			MEMORY_BASIC_INFORMATION region{};
-			for (std::uintptr_t at = 0x10000; !found && VirtualQuery(reinterpret_cast<LPCVOID>(at), &region, sizeof(region)) == sizeof(region);
+			const std::uintptr_t entity_vtable = sound_entity_vtable();
+			for (std::uintptr_t at = 0x10000; entity_vtable && !found && VirtualQuery(reinterpret_cast<LPCVOID>(at), &region, sizeof(region)) == sizeof(region);
 				at = reinterpret_cast<std::uintptr_t>(region.BaseAddress) + region.RegionSize)
 			{
 				if (region.State != MEM_COMMIT || region.Type != MEM_PRIVATE || !(region.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE)) || (region.Protect & PAGE_GUARD))
@@ -294,7 +298,7 @@ namespace bfvr::weapon
 					{
 						char name[128]{};
 						std::uintptr_t data{};
-						if (chunk[i] == sound_entity_vtable && asset_name(base + offset + i * sizeof(std::uintptr_t), data, name) && reload_set_belongs(name, key))
+						if (chunk[i] == entity_vtable && asset_name(base + offset + i * sizeof(std::uintptr_t), data, name) && reload_set_belongs(name, key))
 						{
 							found = base + offset + i * sizeof(std::uintptr_t);
 							found_data = data;
@@ -337,8 +341,8 @@ namespace bfvr::weapon
 			{
 				std::uintptr_t slot{};
 				std::uint8_t bytes[sizeof(event_prologue)]{};
-				const bool ok = read(sound_entity_vtable + event_slot * sizeof(std::uintptr_t), slot) && slot == sound_entity_event
-					&& read(sound_entity_event, bytes) && std::memcmp(bytes, event_prologue, sizeof(bytes)) == 0;
+				const bool ok = read(sound_entity_vtable() + event_slot * sizeof(std::uintptr_t), slot) && slot == sound_entity_event()
+					&& read(sound_entity_event(), bytes) && std::memcmp(bytes, event_prologue, sizeof(bytes)) == 0;
 				log::write("reload sounds: SoundEntity event handler %s", ok ? "verified" : "does not match build 179547; sounds off");
 				return ok;
 			}();
@@ -351,7 +355,7 @@ namespace bfvr::weapon
 			std::memcpy(entity_event + 8, &event, sizeof(event));
 			__try
 			{
-				reinterpret_cast<void(__fastcall*)(void*, void*)>(sound_entity_event)(reinterpret_cast<void*>(target), entity_event);
+				reinterpret_cast<void(__fastcall*)(void*, void*)>(sound_entity_event())(reinterpret_cast<void*>(target), entity_event);
 				return 0;
 			}
 			__except (EXCEPTION_EXECUTE_HANDLER)
@@ -456,7 +460,7 @@ namespace bfvr::weapon
 				continue;
 			}
 			std::uintptr_t vtable{}, data{};
-			if (entity && read(entity, vtable) && vtable == sound_entity_vtable && read(entity + 0x28, data) && data == entity_data)
+			if (entity && read(entity, vtable) && vtable == sound_entity_vtable() && read(entity + 0x28, data) && data == entity_data)
 			{
 				if (send(entity, it->event) == 0)
 				{

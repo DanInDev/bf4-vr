@@ -1,6 +1,6 @@
 # How the mod handles the Frostbite engine
 
-A summary of what the mod knows about Battlefield 4's engine (Frostbite 3, build 179547, x64) and
+A summary of what the mod knows about Battlefield 4's engine (Frostbite 3, build 179547, x64; addresses are named by their 179547 value and found by byte signature in later builds such as 1.8.2.48785, `src/core/game_addresses.*`) and
 how it uses it. Each section names the note that holds the evidence. Addresses and prologue bytes:
 [`re/symbols/bf4-179547.md`](../../re/symbols/bf4-179547.md). Module layout: [overview.md](overview.md).
 

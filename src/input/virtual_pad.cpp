@@ -16,6 +16,7 @@
 #include "common/config.hpp"
 #include "common/log.hpp"
 #include "safety/mp_guard.hpp"
+#include "core/game_addresses.hpp"
 
 namespace bfvr::input
 {
@@ -82,7 +83,8 @@ namespace bfvr::input
 #if defined(_M_X64)
 		// BF4 179547: Microsoft's WMI-based IsXInputDevice(const GUID* product), called from the
 		// EnumDevices callback 0x140946690 (only caller 0x1409466F5). Static analysis, see gamepad.md.
-		constexpr std::uint64_t is_xinput_device = 0x14094a090;
+		constexpr std::uint64_t is_xinput_device_179547 = 0x14094a090;
+		std::uintptr_t is_xinput_device() { return ::bfvr::game::at(static_cast<std::uintptr_t>(is_xinput_device_179547)); }
 		// mov [rsp+8],rbx; push rbp; push rsi; push rdi; push r12; push r13; push r14; push r15
 		constexpr std::uint8_t is_xinput_prologue[] = { 0x48, 0x89, 0x5c, 0x24, 0x08, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57 };
 
@@ -127,7 +129,7 @@ namespace bfvr::input
 			}
 			state = -1;
 
-			auto* const target = reinterpret_cast<void*>(static_cast<std::uintptr_t>(is_xinput_device));
+			auto* const target = reinterpret_cast<void*>(static_cast<std::uintptr_t>(is_xinput_device()));
 			std::uint8_t bytes[sizeof(is_xinput_prologue)]{};
 			if (!ReadProcessMemory(GetCurrentProcess(), target, bytes, sizeof(bytes), nullptr)
 				|| std::memcmp(bytes, is_xinput_prologue, sizeof(bytes)) != 0)

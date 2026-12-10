@@ -21,6 +21,7 @@
 #include "weapon/physical_grenade.hpp"
 #include "weapon/physical_reload.hpp"
 #include "weapon/weapon_swap.hpp"
+#include "core/game_addresses.hpp"
 
 namespace bfvr::weapon
 {
@@ -48,12 +49,15 @@ namespace bfvr::weapon
 		constexpr std::uintptr_t soldier_data = 0x30;              // SoldierEntityData*
 		constexpr std::uintptr_t data_physics = 0x118;             // CharacterPhysicsData*
 		constexpr std::uintptr_t physics_states = 0x20;            // Array<CharacterStateData*>, count at -4
-		constexpr std::uintptr_t climbing_state_vtable = 0x141db1528; // ClimbingStateData
+		constexpr std::uintptr_t climbing_state_vtable_179547 = 0x141db1528;
+		std::uintptr_t climbing_state_vtable() { return ::bfvr::game::at(static_cast<std::uintptr_t>(climbing_state_vtable_179547)); } // ClimbingStateData
 		constexpr std::uintptr_t state_poses = 0x10;               // Array<CharacterStatePoseInfo*>
 		constexpr std::uintptr_t pose_velocity = 0x14;
-		constexpr std::uintptr_t ladder_component_vtable = 0x141d3dae0; // ClientLadderComponent
+		constexpr std::uintptr_t ladder_component_vtable_179547 = 0x141d3dae0;
+		std::uintptr_t ladder_component_vtable() { return ::bfvr::game::at(static_cast<std::uintptr_t>(ladder_component_vtable_179547)); } // ClientLadderComponent
 		constexpr std::uintptr_t component_block = 0x08;           // -> the owner's component block (entity + 0x1b0), [0] = entity
-		constexpr std::uintptr_t static_model_vtable = 0x141d358f0; // ClientStaticModelEntity
+		constexpr std::uintptr_t static_model_vtable_179547 = 0x141d358f0;
+		std::uintptr_t static_model_vtable() { return ::bfvr::game::at(static_cast<std::uintptr_t>(static_model_vtable_179547)); } // ClientStaticModelEntity
 		constexpr std::uintptr_t entity_transform = 0x280;         // LinearTransform: right, up, forward (out), origin
 		constexpr int climbing = 3;
 		constexpr int in_air = 2, falling = 4;
@@ -99,11 +103,16 @@ namespace bfvr::weapon
 		std::size_t scan_region(const std::uintptr_t* begin, std::size_t words, std::uintptr_t* out, std::size_t room)
 		{
 			std::size_t found = 0;
+			const std::uintptr_t wanted = ladder_component_vtable();
+			if (!wanted)
+			{
+				return 0;
+			}
 			__try
 			{
 				for (std::size_t i = 0; i < words && found < room; ++i)
 				{
-					if (begin[i] == ladder_component_vtable)
+					if (begin[i] == wanted)
 					{
 						out[found++] = reinterpret_cast<std::uintptr_t>(begin + i);
 					}
@@ -120,7 +129,7 @@ namespace bfvr::weapon
 		{
 			std::uintptr_t vtable{};
 			float m[16]{};
-			if (!read(entity, vtable) || vtable != static_model_vtable || !read(entity + entity_transform, m))
+			if (!read(entity, vtable) || vtable != static_model_vtable() || !read(entity + entity_transform, m))
 			{
 				return false;
 			}
@@ -223,7 +232,7 @@ namespace bfvr::weapon
 			{
 				std::uintptr_t state{}, vtable{}, poses{};
 				std::uint32_t pose_count{};
-				if (read(states + 8 * i, state) && read(state, vtable) && vtable == climbing_state_vtable && read(state + state_poses, poses) && poses
+				if (read(states + 8 * i, state) && read(state, vtable) && vtable == climbing_state_vtable() && read(state + state_poses, poses) && poses
 					&& read(poses - 4, pose_count) && pose_count <= 4)
 				{
 					for (std::uint32_t p = 0; p < pose_count; ++p)

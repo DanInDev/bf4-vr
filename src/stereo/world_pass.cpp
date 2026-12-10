@@ -11,23 +11,27 @@
 
 #include "common/config.hpp"
 #include "common/log.hpp"
+#include "core/game_addresses.hpp"
 
 namespace bfvr::stereo
 {
 	namespace
 	{
-		constexpr std::uint64_t world_module_render = 0x1408bec40;
+		constexpr std::uint64_t world_module_render_179547 = 0x1408bec40;
+		std::uintptr_t world_module_render() { return ::bfvr::game::at(static_cast<std::uintptr_t>(world_module_render_179547)); }
 		// mov [rsp+8],rbx; mov [rsp+10h],rsi; push rdi; sub rsp,40h; cmp byte ptr [rcx+39h],0
 		constexpr std::uint8_t world_module_prologue[] = { 0x48, 0x89, 0x5c, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10, 0x57,
 			0x48, 0x83, 0xec, 0x40, 0x80, 0x79, 0x39, 0x00 };
-		constexpr std::uint64_t game_renderer_global = 0x142672378;
+		constexpr std::uint64_t game_renderer_global_179547 = 0x142672378;
+		std::uintptr_t game_renderer_global() { return ::bfvr::game::at(static_cast<std::uintptr_t>(game_renderer_global_179547)); }
 		constexpr std::size_t module_views = 0x550;
 		constexpr std::size_t renderer_views = 0x60;
 		constexpr std::size_t transform = 0x40;
 		constexpr std::size_t dirty_flags = 0xe0;
 
 		// bool-less: void setup_views(GameRenderer*, unsigned count, const ViewParams* source), game thread.
-		constexpr std::uint64_t setup_views_address = 0x140848b00;
+		constexpr std::uint64_t setup_views_address_179547 = 0x140848b00;
+		std::uintptr_t setup_views_address() { return ::bfvr::game::at(static_cast<std::uintptr_t>(setup_views_address_179547)); }
 		// mov r11,rsp; push rbp; push rsi; push r15; sub rsp,630h
 		constexpr std::uint8_t setup_views_prologue[] = { 0x4c, 0x8b, 0xdc, 0x55, 0x56, 0x41, 0x57, 0x48, 0x81, 0xec, 0x30, 0x06, 0x00, 0x00 };
 		constexpr std::size_t view_block = 0x1020;
@@ -78,7 +82,7 @@ namespace bfvr::stereo
 			{
 				return static_cast<std::uint8_t*>(module) + module_views;
 			}
-			auto* const renderer = *reinterpret_cast<std::uint8_t**>(static_cast<std::uintptr_t>(game_renderer_global));
+			auto* const renderer = *reinterpret_cast<std::uint8_t**>(static_cast<std::uintptr_t>(game_renderer_global()));
 			return renderer ? *reinterpret_cast<std::uint8_t**>(renderer + renderer_views) : nullptr;
 		}
 
@@ -118,7 +122,7 @@ namespace bfvr::stereo
 	void install_world_pass_hook()
 	{
 #if defined(_M_X64)
-		auto* const target = reinterpret_cast<void*>(static_cast<std::uintptr_t>(world_module_render));
+		auto* const target = reinterpret_cast<void*>(static_cast<std::uintptr_t>(world_module_render()));
 		std::uint8_t bytes[sizeof(world_module_prologue)]{};
 		if (!ReadProcessMemory(GetCurrentProcess(), target, bytes, sizeof(bytes), nullptr)
 			|| std::memcmp(bytes, world_module_prologue, sizeof(bytes)) != 0)
@@ -146,7 +150,7 @@ namespace bfvr::stereo
 			{
 				return true;
 			}
-			auto* const target = reinterpret_cast<void*>(static_cast<std::uintptr_t>(setup_views_address));
+			auto* const target = reinterpret_cast<void*>(static_cast<std::uintptr_t>(setup_views_address()));
 			std::uint8_t bytes[sizeof(setup_views_prologue)]{};
 			if (!ReadProcessMemory(GetCurrentProcess(), target, bytes, sizeof(bytes), nullptr)
 				|| std::memcmp(bytes, setup_views_prologue, sizeof(bytes)) != 0)

@@ -10,6 +10,7 @@
 
 #include "common/log.hpp"
 #include "safety/mp_guard.hpp"
+#include "core/game_addresses.hpp"
 
 namespace bfvr::weapon
 {
@@ -20,8 +21,10 @@ namespace bfvr::weapon
 #if defined(_M_X64)
 		// BF4 179547 (re/symbols/bf4-179547.md, re/notes/weapon.md "The weapon crate and unlocks"): every
 		// reader of the settings goes through one cache filled by the settings getter (0x140688C50).
-		constexpr std::uintptr_t settings_cache = 0x1423717C0;
-		constexpr std::uintptr_t settings_vtable = 0x141C58A20; // SyncedBFSettings
+		constexpr std::uintptr_t settings_cache_179547 = 0x1423717C0;
+		std::uintptr_t settings_cache() { return ::bfvr::game::at(static_cast<std::uintptr_t>(settings_cache_179547)); }
+		constexpr std::uintptr_t settings_vtable_179547 = 0x141C58A20;
+		std::uintptr_t settings_vtable() { return ::bfvr::game::at(static_cast<std::uintptr_t>(settings_vtable_179547)); } // SyncedBFSettings
 		constexpr std::uintptr_t all_unlocks_unlocked = 0x54;    // Boolean
 		// The unlock check: mov rax, [rip+0x2219C42] (the cache) ... cmp byte ptr [rax+0x54], 0
 		struct code_check
@@ -31,7 +34,7 @@ namespace bfvr::weapon
 			std::size_t length;
 		};
 		constexpr code_check checks[] = {
-			{ 0x140157B77, { 0x48, 0x8B, 0x05, 0x42, 0x9C, 0x21, 0x02 }, 7 },
+			{ 0x140157B77, { 0x48, 0x8B, 0x05 }, 3 }, // its RIP operand is checked below: it must name the cache
 			{ 0x140157BA3, { 0x80, 0x78, 0x54, 0x00 }, 4 },
 		};
 
@@ -64,20 +67,23 @@ namespace bfvr::weapon
 			{
 				std::uint8_t bytes[7]{};
 				SIZE_T done = 0;
-				if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(check.address), bytes, check.length, &done)
+				const std::uintptr_t at = game::at(check.address);
+				if (!at || !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(at), bytes, check.length, &done)
 					|| done != check.length || std::memcmp(bytes, check.bytes, check.length) != 0)
 				{
 					return false;
 				}
 			}
-			return true;
+			std::int32_t disp = 0;
+			const std::uintptr_t load = game::at(checks[0].address);
+			return read(load + 3, disp) && load + 7 + static_cast<std::intptr_t>(disp) == settings_cache();
 		}
 
 		// The active SyncedBFSettings, or 0 while the cache is empty or holds something else.
 		std::uintptr_t settings()
 		{
 			std::uintptr_t p{}, vtable{};
-			if (!read(settings_cache, p) || !read(p, vtable) || vtable != settings_vtable)
+			if (!read(settings_cache(), p) || !read(p, vtable) || vtable != settings_vtable())
 			{
 				return 0;
 			}

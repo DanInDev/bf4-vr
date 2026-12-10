@@ -12,6 +12,7 @@
 #include "common/log.hpp"
 #include "stereo/eye_math.hpp"
 #include "stereo/tracking.hpp"
+#include "core/game_addresses.hpp"
 
 namespace bfvr::physics
 {
@@ -62,8 +63,10 @@ namespace bfvr::physics
 
 #if defined(_M_X64)
 		// re/symbols/bf4-179547.md "Physics ray query", "Client physics world*".
-		constexpr std::uintptr_t ray_query_address = 0x140986CA0;
-		constexpr std::uintptr_t client_world_global = 0x142668F90;
+		constexpr std::uintptr_t ray_query_address_179547 = 0x140986CA0;
+		std::uintptr_t ray_query_address() { return ::bfvr::game::at(static_cast<std::uintptr_t>(ray_query_address_179547)); }
+		constexpr std::uintptr_t client_world_global_179547 = 0x142668F90;
+		std::uintptr_t client_world_global() { return ::bfvr::game::at(static_cast<std::uintptr_t>(client_world_global_179547)); }
 		constexpr std::uint8_t ray_query_prologue[] = { 0x40, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x8D, 0xAC, 0x24,
 			0x10, 0xFE, 0xFF, 0xFF, 0x48, 0x81, 0xEC, 0xF0, 0x02, 0x00, 0x00 };
 		constexpr int level_only = 0x34; // no water, ragdolls or characters
@@ -109,9 +112,9 @@ namespace bfvr::physics
 				return now > 0;
 			}
 			std::uint8_t bytes[sizeof(ray_query_prologue)]{};
-			if (!readable(ray_query_address, bytes, sizeof(bytes)) || std::memcmp(bytes, ray_query_prologue, sizeof(bytes)) != 0)
+			if (!readable(ray_query_address(), bytes, sizeof(bytes)) || std::memcmp(bytes, ray_query_prologue, sizeof(bytes)) != 0)
 			{
-				log::write("physics: the ray query's bytes at %llx differ; ray casts off for this session", static_cast<unsigned long long>(ray_query_address));
+				log::write("physics: the ray query's bytes at %llx differ; ray casts off for this session", static_cast<unsigned long long>(ray_query_address()));
 				state = -1;
 				return false;
 			}
@@ -125,7 +128,7 @@ namespace bfvr::physics
 		{
 			__try
 			{
-				*result = reinterpret_cast<ray_query_t>(ray_query_address)(world, ray_name, 0, from, to, hit, level_only, skip);
+				*result = reinterpret_cast<ray_query_t>(ray_query_address())(world, ray_name, 0, from, to, hit, level_only, skip);
 				return 0;
 			}
 			__except (EXCEPTION_EXECUTE_HANDLER)
@@ -147,7 +150,7 @@ namespace bfvr::physics
 				return false;
 			}
 			void* world = nullptr;
-			if (!readable(client_world_global, &world, sizeof(world)) || !world)
+			if (!readable(client_world_global(), &world, sizeof(world)) || !world)
 			{
 				return false;
 			}

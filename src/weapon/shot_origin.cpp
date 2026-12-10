@@ -15,6 +15,7 @@
 #include "safety/mp_guard.hpp"
 #include "stereo/camera_hook.hpp"
 #include "weapon/shot_frame.hpp"
+#include "core/game_addresses.hpp"
 
 namespace bfvr::weapon
 {
@@ -31,7 +32,8 @@ namespace bfvr::weapon
 
 #if defined(_M_X64)
 		// The weapon's shot-frame setter: four 16-byte copies from rdx to rcx +0x40..+0x7F, ret.
-		constexpr std::uintptr_t setter_address = 0x1401473B0;
+		constexpr std::uintptr_t setter_address_179547 = 0x1401473B0;
+		std::uintptr_t setter_address() { return ::bfvr::game::at(static_cast<std::uintptr_t>(setter_address_179547)); }
 		constexpr std::uint8_t setter_bytes[] = { 0x0F, 0x28, 0x02, 0x0F, 0x29, 0x41, 0x40, 0x0F, 0x28, 0x4A, 0x10, 0x0F, 0x29, 0x49, 0x50, 0x0F, 0x28, 0x42,
 			0x20, 0x0F, 0x29, 0x41, 0x60, 0x0F, 0x28, 0x4A, 0x30, 0x0F, 0x29, 0x49, 0x70, 0xC3 };
 		using setter_t = void(__fastcall*)(std::uintptr_t weapon, const float* frame);
@@ -96,7 +98,7 @@ namespace bfvr::weapon
 		// The game's code is decrypted after start-up: wait until the setter's bytes are there.
 		DWORD WINAPI wait_and_hook(LPVOID)
 		{
-			auto* const target = reinterpret_cast<void*>(setter_address);
+			void* target = nullptr;
 			std::uint8_t bytes[sizeof(setter_bytes)]{};
 			for (int attempt = 0; attempt < 600; ++attempt)
 			{
@@ -104,7 +106,7 @@ namespace bfvr::weapon
 				{
 					return 0;
 				}
-				if (ReadProcessMemory(GetCurrentProcess(), target, bytes, sizeof(bytes), nullptr) && std::memcmp(bytes, setter_bytes, sizeof(bytes)) == 0)
+				if ((target = reinterpret_cast<void*>(setter_address())) != nullptr && ReadProcessMemory(GetCurrentProcess(), target, bytes, sizeof(bytes), nullptr) && std::memcmp(bytes, setter_bytes, sizeof(bytes)) == 0)
 				{
 					MH_STATUS status = MH_Initialize();
 					if (status == MH_OK || status == MH_ERROR_ALREADY_INITIALIZED)

@@ -35,14 +35,17 @@
 #include "stereo/scripted_view.hpp"
 #include "stereo/steady_camera.hpp"
 #include "stereo/tracking.hpp"
+#include "core/game_addresses.hpp"
 
 namespace bfvr::stereo
 {
 	namespace
 	{
 		// BF4 179547 (x64) addresses (re/notes/camera.md); the hook is not installed on x86 builds.
-		constexpr std::uint64_t game_renderer_global = 0x142672378;
-		constexpr std::uint64_t view_params_copy = 0x14083a710;
+		constexpr std::uint64_t game_renderer_global_179547 = 0x142672378;
+		std::uintptr_t game_renderer_global() { return ::bfvr::game::at(static_cast<std::uintptr_t>(game_renderer_global_179547)); }
+		constexpr std::uint64_t view_params_copy_179547 = 0x14083a710;
+		std::uintptr_t view_params_copy() { return ::bfvr::game::at(static_cast<std::uintptr_t>(view_params_copy_179547)); }
 		constexpr std::size_t render_view_offset = 0x60;
 
 		// The copied view-params block holds three RenderViews (+0x0 world camera, +0x4E0 and +0x9C0
@@ -60,7 +63,7 @@ namespace bfvr::stereo
 		constexpr std::size_t aspect = 0xc4;
 		constexpr std::size_t dirty_flags = 0xe0;
 
-		// Prologue of view_params_copy: mov [rsp+8],rbx; push rdi; sub rsp,20h; mov rbx,rdx; mov rdi,rcx; call ...
+		// Prologue of view_params_copy(): mov [rsp+8],rbx; push rdi; sub rsp,20h; mov rbx,rdx; mov rdi,rcx; call ...
 		constexpr std::uint8_t expected_prologue[] = { 0x48, 0x89, 0x5c, 0x24, 0x08, 0x57, 0x48, 0x83, 0xec, 0x20, 0x48, 0x8b, 0xda, 0x48, 0x8b, 0xf9, 0xe8 };
 
 		using view_params_copy_t = void*(__fastcall*)(void* destination, const void* source);
@@ -69,7 +72,8 @@ namespace bfvr::stereo
 		// RenderView set-aspect: called each frame after the copy with the viewport's width/height;
 		// stores +0xC4, recomputes the horizontal FOV (+0x250) and marks the matrices dirty.
 		// Replacing the value renders an anamorphic image with the headset's per-eye aspect.
-		constexpr std::uint64_t view_set_aspect = 0x140b89d60;
+		constexpr std::uint64_t view_set_aspect_179547 = 0x140b89d60;
+		std::uintptr_t view_set_aspect() { return ::bfvr::game::at(static_cast<std::uintptr_t>(view_set_aspect_179547)); }
 		// push rbx; sub rsp,30h; movaps [rsp+20h],xmm6; movaps xmm6,xmm1; mov rbx,rcx
 		constexpr std::uint8_t set_aspect_prologue[] = { 0x40, 0x53, 0x48, 0x83, 0xec, 0x30, 0x0f, 0x29, 0x74, 0x24, 0x20, 0x0f, 0x28, 0xf1, 0x48, 0x8b, 0xd9 };
 		using view_set_aspect_t = void(__fastcall*)(void* view, float aspect);
@@ -133,7 +137,7 @@ namespace bfvr::stereo
 			float feet[3]{};
 			SIZE_T done = 0;
 			const HANDLE self = GetCurrentProcess();
-			if (!ReadProcessMemory(self, reinterpret_cast<LPCVOID>(static_cast<std::uintptr_t>(0x14230f260ull)), &soldier, sizeof(soldier), &done) || !soldier
+			if (!ReadProcessMemory(self, reinterpret_cast<LPCVOID>(::bfvr::game::at(0x14230f260ull)), &soldier, sizeof(soldier), &done) || !soldier
 				|| !ReadProcessMemory(self, reinterpret_cast<LPCVOID>(soldier + 0x1e8), &component, sizeof(component), &done) || !component
 				|| !ReadProcessMemory(self, reinterpret_cast<LPCVOID>(component + 0xc0), feet, sizeof(feet), &done))
 			{
@@ -315,7 +319,8 @@ namespace bfvr::stereo
 		// Live WorldRenderSettings, cached by the engine (lookup 0x140688C50([0x14261E930], its ClassInfo
 		// 0x142C79010) at 0x140CCAF74 stores it here); +0x23C PostProcessAntialiasingMode
 		// (re/notes/stereo-rendering.md, "Pair as the default").
-		constexpr std::uint64_t world_render_settings_global = 0x1426724a0;
+		constexpr std::uint64_t world_render_settings_global_179547 = 0x1426724a0;
+		std::uintptr_t world_render_settings_global() { return ::bfvr::game::at(static_cast<std::uintptr_t>(world_render_settings_global_179547)); }
 		constexpr std::size_t post_aa_mode = 0x23c;
 		constexpr std::uint32_t aa_smaa_1x = 4;
 		constexpr std::uint32_t aa_smaa_t2x = 5;
@@ -335,7 +340,7 @@ namespace bfvr::stereo
 			std::uint64_t settings{};
 			SIZE_T done = 0;
 			std::uint32_t mode{};
-			if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(world_render_settings_global), &settings, sizeof(settings), &done)
+			if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(world_render_settings_global()), &settings, sizeof(settings), &done)
 				|| !settings
 				|| !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(settings + post_aa_mode), &mode, sizeof(mode), &done))
 			{
@@ -365,7 +370,7 @@ namespace bfvr::stereo
 		{
 			std::uint64_t settings{};
 			std::uint8_t value{};
-			if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(world_render_settings_global), &settings, sizeof(settings), nullptr) || !settings
+			if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(world_render_settings_global()), &settings, sizeof(settings), nullptr) || !settings
 				|| !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(settings + lens_flares_enable), &value, sizeof(value), nullptr) || value > 1)
 			{
 				return;
@@ -402,7 +407,7 @@ namespace bfvr::stereo
 		std::uint8_t* renderer_view_params()
 		{
 			std::uintptr_t renderer = 0;
-			if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(static_cast<std::uintptr_t>(game_renderer_global)), &renderer, sizeof(renderer), nullptr) || !renderer)
+			if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(static_cast<std::uintptr_t>(game_renderer_global())), &renderer, sizeof(renderer), nullptr) || !renderer)
 			{
 				return nullptr;
 			}
@@ -917,7 +922,7 @@ namespace bfvr::stereo
 	{
 		bool hook_now()
 		{
-			auto* const target = reinterpret_cast<void*>(static_cast<std::uintptr_t>(view_params_copy));
+			auto* const target = reinterpret_cast<void*>(static_cast<std::uintptr_t>(view_params_copy()));
 			MH_STATUS status = MH_Initialize();
 			if (status != MH_OK && status != MH_ERROR_ALREADY_INITIALIZED)
 			{
@@ -942,7 +947,7 @@ namespace bfvr::stereo
 			}
 
 			// Optional second hook; without it stereo still works at the game's aspect.
-			auto* const aspect_target = reinterpret_cast<void*>(static_cast<std::uintptr_t>(view_set_aspect));
+			auto* const aspect_target = reinterpret_cast<void*>(static_cast<std::uintptr_t>(view_set_aspect()));
 			std::uint8_t bytes[sizeof(set_aspect_prologue)]{};
 			if (!ReadProcessMemory(GetCurrentProcess(), aspect_target, bytes, sizeof(bytes), nullptr)
 				|| std::memcmp(bytes, set_aspect_prologue, sizeof(bytes)) != 0)
@@ -970,7 +975,7 @@ namespace bfvr::stereo
 				{
 					return 0;
 				}
-				if (ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(static_cast<std::uintptr_t>(view_params_copy)), bytes, sizeof(bytes), nullptr)
+				if (ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(static_cast<std::uintptr_t>(view_params_copy())), bytes, sizeof(bytes), nullptr)
 					&& std::memcmp(bytes, expected_prologue, sizeof(bytes)) == 0)
 				{
 					hook_now();

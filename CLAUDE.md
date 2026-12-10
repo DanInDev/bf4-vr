@@ -270,8 +270,10 @@ branch; green branches are collected on `night/<date>`; three failed attempts pa
   scoped bolt gun's sight line is only right after the game's aim was seen once (`ads_trigger 1`, `pad 0 0 0 0 4000 0000 1 0`,
   `gunlook` `ads_sight=1`); before that it runs through the action. Fake hands moved 20 cm at once trigger the melee gesture
   (the knife comes up for 0.4 s).
-- 2026-12-10: **the EA app updated BF4 to 1.8.2.48785** (linked 2026-12-04): every hook refuses on it (`bfvr.log`: "does not match build 179547"),
-  the game runs flat. `docs/tasks/port-1.8.2.48785.md` measures the shift and plans the port. Check the `bf4.exe` version before
-  reading a live result as a code bug.
+- 2026-12-10: **the EA app updated BF4 to 1.8.2.48785** (linked 2026-12-04); the port (`docs/tasks/port-1.8.2.48785.md`) finds every
+  address by byte signature, so the code keeps naming **179547 addresses** (`re/symbols/`, `game::at(0x14...)`) and both builds run.
+  A new engine address goes into `tools/game_addresses.txt` and `tools/address_signatures.py --write`, else `game::at` returns 0 and
+  logs it. Pipe `addresses` shows where each one was found; after another EA update run the tool's `--check` on a new dump first.
+  The Shanghai briefing ignores a pipe `key 27`: it ends by itself ~80 s after the load.
 - Repo Python tools run as `python -E -P tools\<tool>.py`; disassembly of the in-memory image:
   `python -E tools\disasm.py <dump.exe> <address> --full` (the dump stays outside git).

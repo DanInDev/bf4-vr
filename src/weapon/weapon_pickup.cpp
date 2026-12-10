@@ -12,13 +12,15 @@
 #include "common/log.hpp"
 #include "hooks/game_window.hpp"
 #include "input/haptics.hpp"
+#include "core/game_addresses.hpp"
 
 namespace bfvr::weapon
 {
 	namespace
 	{
 		// BF4 179547, x64 only (re/symbols/bf4-179547.md "Pickups").
-		constexpr std::uintptr_t pickup_vtable = static_cast<std::uintptr_t>(0x141e5fd70ull); // ClientPickupEntity
+		constexpr std::uintptr_t pickup_vtable_179547 = static_cast<std::uintptr_t>(0x141e5fd70ull);
+		std::uintptr_t pickup_vtable() { return ::bfvr::game::at(pickup_vtable_179547); } // ClientPickupEntity
 		constexpr std::uintptr_t pickup_data = 0x30;      // PickupEntityData*
 		constexpr std::uintptr_t pickup_placement = 0x140; // -> +0x30 Vec3, where it lies
 		constexpr std::uintptr_t placement_position = 0x30;
@@ -54,11 +56,16 @@ namespace bfvr::weapon
 		std::size_t scan_region(const std::uintptr_t* begin, std::size_t words, std::uintptr_t* out, std::size_t room)
 		{
 			std::size_t found = 0;
+			const std::uintptr_t wanted = pickup_vtable();
+			if (!wanted)
+			{
+				return 0;
+			}
 			__try
 			{
 				for (std::size_t i = 0; i < words && found < room; ++i)
 				{
-					if (begin[i] == pickup_vtable)
+					if (begin[i] == wanted)
 					{
 						out[found++] = reinterpret_cast<std::uintptr_t>(begin + i);
 					}
@@ -132,7 +139,7 @@ namespace bfvr::weapon
 				std::uintptr_t vtable{}, data{}, placement{};
 				float world[3]{}, radius{};
 				std::uint8_t allow{};
-				if (!read(p, vtable) || vtable != pickup_vtable || !read(p + pickup_data, data) || !read(data + data_radius, radius)
+				if (!read(p, vtable) || vtable != pickup_vtable() || !read(p + pickup_data, data) || !read(data + data_radius, radius)
 					|| !read(data + data_allow, allow) || !allow || !(radius > 0.0f && radius < 20.0f) || !read(p + pickup_placement, placement)
 					|| !read(placement + placement_position, world))
 				{
