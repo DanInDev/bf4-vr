@@ -225,6 +225,7 @@ Type registry ([re/notes/typeinfo.md](../re/notes/typeinfo.md)):
 | Tool | Use |
 | --- | --- |
 | `tools/typeinfo_dump.py <dump>` | Writes `re/dumps/typeinfo-<pe timestamp>.json`: every reflected type, field, enum value and vtable → class (under 1 s) |
+| `tools/address_signatures.py <179547 dump> [--check <dump>...] [--write]` | Byte signature for every engine address in `tools/game_addresses.txt`; `--check` shows where each moved in another build, `--write` writes `src/core/game_signatures.inc` (after an EA update, docs/tasks/port-1.8.2.48785.md) |
 | `… --class <Name>` / `--find <text>` / `--vtable <addr>` | One layout with inherited fields / name search / class of a vtable |
 | `tools/object_probe.py <addr> [--deref] [--depth 1]` | Live: class of an object and of every typed object it points to |
 | `tools/global_scan.py [--filter Soldier]` | Live: typed objects reachable from `.data` globals, one level through untyped managers; saves `re/dumps/globals-live.json` |
