@@ -32,6 +32,8 @@
 #include "stereo/eyepiece_math.hpp"
 #include "stereo/eye_math.hpp"
 #include "stereo/extra_mesh.hpp"
+#include "stereo/exposure_probe.hpp"
+#include "stereo/exposure_ring.hpp"
 #include "stereo/frame_memory.hpp"
 #include "stereo/muzzle_quads.hpp"
 #include "stereo/scope.hpp"
@@ -927,6 +929,8 @@ namespace bfvr::stereo
 			return hide_plain.load(std::memory_order_relaxed) || shader_hidden(c);
 		}
 
+		void note_exposure_draw(ID3D11DeviceContext* c);
+
 		void STDMETHODCALLTYPE draw_detour(ID3D11DeviceContext* c, UINT vertices, UINT start)
 		{
 			if (skip_plain_draw(c, vertices))
@@ -935,6 +939,7 @@ namespace bfvr::stereo
 			}
 			muzzle_quads::note_plain(c, vertices, 1, start, 0);
 			original_draw(c, vertices, start);
+			note_exposure_draw(c);
 		}
 
 		// #65 research: the indirect draws (GPU-driven particles?), counted by the flash survey.
@@ -964,6 +969,7 @@ namespace bfvr::stereo
 			}
 			muzzle_quads::note_plain(c, vertices, instances, start, first);
 			original_draw_instanced(c, vertices, instances, start, first);
+			note_exposure_draw(c);
 		}
 
 		bool skip_draw(ID3D11DeviceContext* c)
@@ -1231,6 +1237,14 @@ namespace bfvr::stereo
 		// (the same draw of the same eye a frame later).
 		constexpr int glass_max_quads = glass_max_draws;
 		int glass_eye{};      // render thread: the eye render in progress (0 first, 1 second)
+
+		void note_exposure_draw(ID3D11DeviceContext* c)
+		{
+			if (exposure_probe::armed())
+			{
+				exposure_probe::after_draw(c, scope_rendering ? 2 : glass_eye);
+			}
+		}
 		std::uint64_t glass_area[2][glass_max_quads]{};
 		std::uint64_t glass_on_line[2][glass_max_quads]{};
 		glass_choice glass_kept[2];
@@ -3831,6 +3845,7 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 				return;
 			}
 			original_draw_indexed(c, count, start, base);
+			note_exposure_draw(c);
 			extra_mesh::after_draw(c, count, start, base, 1);
 		}
 
@@ -4211,6 +4226,67 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 			}
 		}
 
+		// Step 4 of the flicker brief (src/stereo/exposure_ring.hpp): the view's post state is [renderer + 0x88 + 8 * view index
+		// (slot+0x5C8)] (48785 0x140CEAB29, the same bytes in 179547) and its luminance ring index is at +0x48 (the advance
+		// 0x140BBCDAC, table entry luminance_ring_advance). Guarded reads: a wrong pointer ends the guard, not the game.
+		std::atomic<bool> scope_exposure_guard_on{ true };
+		std::uint64_t scope_exposure_guarded{}, scope_exposure_unguarded{};
+
+		std::uint32_t* luminance_ring_index(void* renderer, const std::uint8_t* slot)
+		{
+			__try
+			{
+				const std::uint32_t view = *reinterpret_cast<const std::uint32_t*>(slot + 0x5c8);
+				if (view > 8)
+				{
+					return nullptr;
+				}
+				auto* const post = *reinterpret_cast<std::uint8_t**>(static_cast<std::uint8_t*>(renderer) + 0x88 + 8 * view);
+				if (!post)
+				{
+					return nullptr;
+				}
+				auto* const index = reinterpret_cast<std::uint32_t*>(post + 0x48);
+				return *index < exposure_ring_slots ? index : nullptr;
+			}
+			__except (EXCEPTION_EXECUTE_HANDLER)
+			{
+				return nullptr;
+			}
+		}
+
+		// Returns the index to put back (or -1: nothing changed).
+		int begin_scope_exposure_guard(void* renderer, const std::uint8_t* slot)
+		{
+			if (!scope_exposure_guard_on.load(std::memory_order_relaxed) || !::bfvr::game::at(0x140BBCDAC))
+			{
+				++scope_exposure_unguarded;
+				return -1;
+			}
+			std::uint32_t* const index = luminance_ring_index(renderer, slot);
+			if (!index)
+			{
+				++scope_exposure_unguarded;
+				return -1;
+			}
+			const int kept = static_cast<int>(*index);
+			*index = static_cast<std::uint32_t>(scope_luminance_slot(kept));
+			++scope_exposure_guarded;
+			return kept;
+		}
+
+		void end_scope_exposure_guard(void* renderer, const std::uint8_t* slot, int kept)
+		{
+			if (kept < 0)
+			{
+				return;
+			}
+			if (std::uint32_t* const index = luminance_ring_index(renderer, slot))
+			{
+				*index = static_cast<std::uint32_t>(kept);
+			}
+		}
+
 		// After the second eye: the slot's RenderViews take the scope camera, the worker's blocks are
 		// uploaded, the world is rendered once more, the lens is cut out of the back buffer, and the back
 		// buffer and slot are put back.
@@ -4263,7 +4339,11 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 			scope_rendering = true;
 			patching = true;
 			extra_mesh::begin_render(2);
+			const int ring_kept = begin_scope_exposure_guard(renderer, slot);
+			exposure_probe::note_post_state(renderer, slot, 2, false);
 			original_per_view_render(renderer, slot, context);
+			exposure_probe::note_post_state(renderer, slot, 2, true);
+			end_scope_exposure_guard(renderer, slot, ring_kept);
 			extra_mesh::end_render();
 			patching = false;
 			scope_rendering = false;
@@ -4330,6 +4410,7 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 				}
 			}
 			const std::uint64_t frame = ++frames;
+			exposure_probe::frame_begin();
 			const std::uint64_t abandoned_before = pair.abandoned();
 			pair.begin(frame);
 			abandoned += pair.abandoned() - abandoned_before;
@@ -4383,7 +4464,9 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 			in_eye_render = true;
 			muzzle_quads::begin_pass();
 			frame_memory::mark(frame_memory::stage::eye1_start);
+			exposure_probe::note_post_state(renderer, slot, 0, false);
 			original_per_view_render(renderer, slot, context);
+			exposure_probe::note_post_state(renderer, slot, 0, true);
 			frame_memory::mark(frame_memory::stage::eye1_end);
 			muzzle_quads::end_pass();
 			in_eye_render = false;
@@ -4499,7 +4582,9 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 			reticle_capture_begin_eye(1);
 			in_eye_render = true;
 			muzzle_quads::begin_pass();
+			exposure_probe::note_post_state(renderer, slot, 1, false);
 			original_per_view_render(renderer, slot, context);
+			exposure_probe::note_post_state(renderer, slot, 1, true);
 			frame_memory::mark(frame_memory::stage::eye2_end);
 			muzzle_quads::end_pass();
 			in_eye_render = false;
@@ -4558,6 +4643,10 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 				}
 			}
 			zoom_active = false;
+			if (eye_context)
+			{
+				exposure_probe::frame_end(eye_context.Get());
+			}
 
 			const std::uint64_t rejected_before = pair.rejected();
 			pair.rendered(1, frame);
@@ -4828,6 +4917,11 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 		gun_depth_clamp_on = on;
 	}
 
+	void set_scope_exposure_guard(bool on)
+	{
+		scope_exposure_guard_on = on;
+	}
+
 	void set_scope_reticle_capture(bool on)
 	{
 		reticle_capture_on = on;
@@ -5050,11 +5144,12 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 		std::snprintf(text, sizeof(text), "eye_frames=%llu eye_pairs=%llu eye_rejected=%llu eye_abandoned=%llu eye_ms=%.2f eye_readback_ms=%.2f eye_windows=%u "
 			"eye_redirected=%llu eye_blocks=%llu eye_overflows=%llu eye_late=%llu eye_late_patched=%llu eye_vp_shifted=%llu eye_view_blocks=%llu "
 			"gpu_ms eye1=%.2f eye2=%.2f scope=%.2f scope_renders=%llu scope_hidden=%llu scope_ms=%.2f (worker %llu us, wait %llu us, render %llu us, compose %llu us) "
-			"arena_discards eye1=%llu eye2=%llu stale_after_discard=%llu discard_fix=%d arena_evictions=%llu",
+			"arena_discards eye1=%llu eye2=%llu stale_after_discard=%llu discard_fix=%d arena_evictions=%llu scope_exposure_guard=%d guarded=%llu unguarded=%llu",
 			frames.load(), pairs.load(), rejected.load(), abandoned.load(), extra_ms.load(), readback_ms.load(), patch_windows.load(), bindings_redirected.load(),
 			blocks_patched.load(), eye_buffer_overflows.load(), late_blocks.load(), late_patched.load(), view_projections_shifted.load(), per_view_blocks_shifted.load(),
 			gpu_eye_ms[0].load(), gpu_eye_ms[1].load(), gpu_eye_ms[2].load(), scope_renders.load(), scope_hidden_blocks.load(), scope_ms.load(), scope_prepare_us.load(), scope_wait_us.load(), scope_render_us.load(), scope_compose_us.load(),
-			arena_discards_eye1.load(), arena_discards_eye2.load(), stale_after_discard.load(), discard_fix.load() ? 1 : 0, arena_evictions.load());
+			arena_discards_eye1.load(), arena_discards_eye2.load(), stale_after_discard.load(), discard_fix.load() ? 1 : 0, arena_evictions.load(),
+			scope_exposure_guard_on.load() ? 1 : 0, scope_exposure_guarded, scope_exposure_unguarded);
 		return text;
 	}
 

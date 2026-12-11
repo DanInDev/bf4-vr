@@ -20,6 +20,7 @@ code light_rebase                0x140CC9C50
 code shader_frame_start          0x140BB4D30
 code shader_frame_block_read     0x140BB4DDD
 code shader_frame_empty_call     0x140BB4DEC
+code luminance_ring_advance      0x140BBCDAC
 data frame_memory_empty          0x140E37ED0
 code frame_memory_request        0x14064D992
 code ui_render                   0x1408863E0

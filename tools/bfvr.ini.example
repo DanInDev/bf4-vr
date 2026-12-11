@@ -433,6 +433,9 @@ eyepiece_glass = 1
 # O4: the game cuts away everything nearer than 6 cm to the eye, which sliced a scope's housing open when the eye was
 # pressed to it as to a real one. On: the gun and arms are kept there (drawn at that distance). 0 = cut as the game does.
 gun_depth_clamp = 1
+# Step 4 of the flicker brief: the scope render's own light measurement (mostly the black round its lens) is kept out of
+# the game's exposure, which otherwise brightened and pumped the whole view while a magnified sight was up. 0 = as before.
+scope_exposure_guard = 1
 # Rifle scopes (the bolt guns' 6x-8x): the game draws their crosshair only on the zoom model, a black card. On: the
 # crosshair is read once per gun and scope (the scope's zoom parts hidden for a few frames) and drawn in the glass.
 # 0 = a plain dot in their glass.

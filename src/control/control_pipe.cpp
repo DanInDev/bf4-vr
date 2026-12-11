@@ -38,6 +38,7 @@
 #include "stereo/eye_pass.hpp"
 #include "stereo/muzzle_quads.hpp"
 #include "stereo/first_person_lights.hpp"
+#include "stereo/exposure_probe.hpp"
 #include "stereo/frame_memory.hpp"
 #include "stereo/aim_depth.hpp"
 #include "stereo/extra_mesh.hpp"
@@ -590,7 +591,7 @@ namespace bfvr::control
 			if (safety::mod_disabled()) return "error: mod disabled (not a campaign level)";
 			// Memory research and test overrides: off in release builds unless research = 1.
 			static constexpr const char* research_commands[] = { "dump", "scan", "entityevent", "poke", "watch", "pad", "tshift", "pin", "fakeyaw",
-				"aspect", "bone", "eye", "eyealt", "fov", "view", "hand", "armaxes", "frametrace", "worldpass", "viewcount", "threads", "eyepass", "eyeshot", "eyeprobe", "fakehead", "stereorender", "eyepoison", "eyeskip", "eyehide", "eyeprobe2", "eyeshot2", "fakehand", "key", "eyezoom", "meshprobe", "meshcopy", "depthprobe", "givegun", "fakefocus", "glassdebug", "scopecapture" };
+				"aspect", "bone", "eye", "eyealt", "fov", "view", "hand", "armaxes", "frametrace", "worldpass", "viewcount", "threads", "eyepass", "eyeshot", "eyeprobe", "fakehead", "stereorender", "eyepoison", "eyeskip", "eyehide", "eyeprobe2", "eyeshot2", "fakehand", "key", "eyezoom", "meshprobe", "meshcopy", "depthprobe", "givegun", "fakefocus", "glassdebug", "scopecapture", "exposure" };
 			for (const char* research : research_commands)
 			{
 				if (command == research && !config::research_enabled())
@@ -949,6 +950,7 @@ namespace bfvr::control
 				return stereo::first_person_light_report(static_cast<std::uintptr_t>(light), false);
 			}
 			if (command == "framemem") return stereo::frame_memory::report(argument == "reset");
+			if (command == "exposure") return stereo::exposure_probe::run();
 			if (command == "flash") return stereo::muzzle_quads::pipe_command(argument);
 			if (command == "hipaccuracy") return weapon::hip_accuracy_report();
 			if (command == "unlocks") return weapon::unlock_all_report();
