@@ -2259,7 +2259,19 @@ The UMP-45's Wep_Scope1 sits far down the barrel and low (hip pose: 16 cm below 
 `ads_eye_behind_optic`'s old 40 cm depth, so the aim point was never taken and the fallback line (3.5 cm above the bone)
 ran through the gun's body. A fake hold that puts the eye on that line turns the gun onto its side. Now: the window is
 50 cm and `arm_pose` seeds measured eye points per kit (`measured_eyes`), so the gun stays upright and `twohand`
-reports dot_seen=0/1. **Still open:** eye shots show the drawn RX01 ~10 degrees up and right of the computed line (also
-with sight_ads 0), and no red dot in its lens. `glassdebug` paints scope glass only, so it cannot show a reflex sight's
-line. Next: project the line into the eye shot (eye pose and projection from `status`/`eyepass`) and compare it with
-the drawn sight, or compare Wep_Root with the mesh (`extramesh` `from_root`).
+reports dot_seen=0/1.
+
+**2026-12-11: the line was right; the dot was too small to see.** The "RX01 above the line" in eye shots was the fake
+hold pitching the gun 4 degrees up (`depthprobe optic` header: `along=0.040 0.073 -0.997` in view space), not a line
+error. Measured in the gun's own frame, the window's centre is on the game's aim line to 0.1 mm (right eye's
+depth-stencil at the lens draw, `depthprobe optic <file> 4 eye`; gun cells chosen by distance < 1 m, the window by the
+far cells between its walls: centre (0.01, 0.02) cm, 1.9 cm wide, 30 cm ahead of the line's eye point). The game's
+reticle quad fills that window (new research mode `glassdebug 3`: the lens reticle quads magenta, their art green) and
+`draw_reticle_lens` draws the art there every frame. The RX01's art is small: material size 0.008 (EOTech 0.038, PK-AS
+0.040), a 64x64 texture whose dot is a plain disc 22 texels across (`reticle grab`): at true size 0.11 degrees (~7 MOA,
+the real RX01 has 4), about 2 pixels in a 2160 eye image (3 red pixels found by a brightness-difference shot). The
+headset through Steam Link shows nothing of it. Fix: `sight_lens_min_size` (default 0.8 degrees: the art at least that
+wide, so the RX01 dot ~0.28 degrees, ~6 px) for every sight that does not magnify (`glass_power` false); the EOTech's
+and PK-AS's arts are larger and keep their size. Monitor: dot inside the window in 4 of 6 right-eye shots at 0.8, none
+at 0. Dead end on the way: a "+3 cm" line correction measured with the zoom mesh still forced from a `zoommesh 0/1`
+comparison (the forced model's window sits elsewhere); `zoommesh off` frees it.

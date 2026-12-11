@@ -36,6 +36,13 @@ int main()
 	expect(ring_degrees > 1.0f && ring_degrees < 1.25f, "the EOTech ring about 1.1 degrees, as the real sight");
 	expect(reticle_span(0.040f, 40.0f) > span, "the PK-AS's larger art is wider");
 
+	// AIM-22: the smallest art; the UMP-45's RX01 (0.008) grows to it, the EOTech (1.6 degrees) keeps its own.
+	const float rx01 = reticle_span(0.008f, 40.0f);
+	const float least = reticle_span_at_least(rx01, 0.8f);
+	expect(near(least, 2.0f * std::tan(0.4f * 3.14159265f / 180.0f), 1e-6f), "the RX01's dot art grows to 0.8 degrees");
+	expect(reticle_span_at_least(span, 0.8f) == span, "the EOTech's art is larger: unchanged");
+	expect(reticle_span_at_least(rx01, 0.0f) == rx01, "0: true size");
+
 	// #140: the art's view from the reticle's own zoom level; the setting (10 degrees or more) overrides; 40 unknown.
 	expect(reticle_fov(0.0f, 40.0f) == 40.0f && near(reticle_span(0.038f, reticle_fov(0.0f, 40.0f)), span, 1e-6f), "a red dot or holo: 40, unchanged");
 	expect(reticle_fov(0.0f, 17.2f) == 17.2f, "the ACOG's level: 17.2");

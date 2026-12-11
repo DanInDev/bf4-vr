@@ -2513,6 +2513,7 @@ float4 ps_glass(v2p i) : SV_Target
 		std::atomic<bool> sight_lens_on{ true };
 		std::atomic<float> sight_lens_fov{ 0.0f }; // #140: 0 = the zoom level's own view (lens_math::reticle_fov)
 		std::atomic<float> sight_lens_brightness{ 4.0f };
+		std::atomic<float> sight_lens_min_size{ 0.8f }; // AIM-22: degrees, lens_math::reticle_span_at_least
 		std::atomic<std::uint64_t> lens_reticles{};
 		std::atomic<float> lens_size_seen{};
 		std::atomic<float> lens_span_seen{}; // #140: the art's span (slope) last used
@@ -2533,7 +2534,7 @@ cbuffer lens : register(b13)
 	float4 up;
 	float4 along;
 	float4 colour;
-	float4 place; // the art's point on the sight line (uv), its aspect (width / height) (lens_math::reticle_art_uv)
+	float4 place; // the art's point on the sight line (uv), its aspect (width / height) (lens_math::reticle_art_uv); w: 1 = research, the whole quad magenta
 };
 Texture2D art : register(t3);
 SamplerState linear_clamp : register(s15);
@@ -2553,6 +2554,8 @@ float4 ps(float4 position : SV_Position) : SV_Target
 {
 	bool ahead;
 	float4 a = art_at(position, ahead);
+	if (place.w > 0.5)
+		return a.a > 0.0 ? float4(0.0, 1.0, 0.0, 1.0) : float4(1.0, 0.0, 1.0, 1.0);
 	if (a.a <= 0.0)
 		discard;
 	return float4(a.rgb * colour.rgb * a.a * proj.w, a.a);
@@ -3234,7 +3237,9 @@ float4 ps(float4 position : SV_Position) : SV_Target { return float4(0.0, 1.0, 0
 				original_draw_indexed(c, count, start, base); // the game's own glass, as it draws it
 			}
 			// #140: the art sized for the selected zoom level's own view (the setting overrides).
-			const float span = reticle_span(size, reticle_fov(sight_lens_fov.load(std::memory_order_relaxed), optic_level_fov_now()));
+			// AIM-22: a red dot's or holo's art at least sight_lens_min_size across; a magnifying optic's keeps its true size.
+			const float true_span = reticle_span(size, reticle_fov(sight_lens_fov.load(std::memory_order_relaxed), optic_level_fov_now()));
+			const float span = glass_power(power) ? true_span : reticle_span_at_least(true_span, sight_lens_min_size.load(std::memory_order_relaxed));
 			if (art)
 			{
 				lens_span_seen = span;
@@ -3246,7 +3251,7 @@ float4 ps(float4 position : SV_Position) : SV_Target { return float4(0.0, 1.0, 0
 				{ u[0], u[1], u[2], art ? 0.0f : 1.0f }, // w: 1 = no reticle art in this draw
 				{ along[0], along[1], along[2], 0.0f },
 				{ 1.0f, 0.12f, 0.06f, glass ? static_cast<float>(glass_quads) : 1.0f }, // w: the mask bit of this quad
-				{ material_art.anchor[0], material_art.anchor[1], material_art.aspect, 0.0f },
+				{ material_art.anchor[0], material_art.anchor[1], material_art.aspect, glass_debug.load(std::memory_order_relaxed) == 3 ? 1.0f : 0.0f },
 			};
 			// The optic's own reticle art, for the glass's picture (draw_lens_picture samples it by the same slope).
 			if (art && material_art.known && glass_power(power))
@@ -4858,14 +4863,16 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 	{
 		glass_debug = debug_mode;
 		return debug_mode == 1 ? "glassdebug: lens quads in colour (0 red, 1 green, 2 blue), sight line magenta"
-			: debug_mode == 2 ? "glassdebug: the glass black, its reticle pure green" : "glassdebug: off";
+			: debug_mode == 2 ? "glassdebug: the glass black, its reticle pure green"
+			: debug_mode == 3 ? "glassdebug: the reticle lens quads magenta, their art green" : "glassdebug: off";
 	}
 
-	void set_sight_lens(bool on, float ads_fov_degrees, float brightness)
+	void set_sight_lens(bool on, float ads_fov_degrees, float brightness, float min_degrees)
 	{
 		sight_lens_on = on;
 		sight_lens_fov = ads_fov_degrees;
 		sight_lens_brightness = brightness;
+		sight_lens_min_size = min_degrees;
 	}
 
 	void set_lens_eye(const pose& first_eye)

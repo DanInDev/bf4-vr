@@ -732,7 +732,7 @@ namespace bfvr::control
 				sscanf_s(argument.c_str(), "%d %f", &mode, &shift);
 				return stereo::set_eye_pass(mode, shift); // no argument = report only
 			}
-			if (command == "glassdebug") return stereo::set_glass_debug(argument == "2" ? 2 : argument == "1" ? 1 : 0);
+			if (command == "glassdebug") return stereo::set_glass_debug(argument == "3" ? 3 : argument == "2" ? 2 : argument == "1" ? 1 : 0);
 			if (command == "scopecapture") return stereo::scope_capture_command(argument);
 			if (command == "scopescissor")
 			{

@@ -279,5 +279,10 @@ branch; green branches are collected on `night/<date>`; three failed attempts pa
   rebuild prints PASS though the warning is still there (a bf3 C4305 from the port went green on the second run and red in
   CI, which builds with `BFVR_WARNINGS_AS_ERRORS=ON`). A FAIL followed by a PASS is a FAIL: read the first run's lines
   under FAIL. `gh run list --branch dev` shows CI after a push.
+- 2026-12-11 (AIM-22): pipe `zoommesh 0`/`1` **stays forced** until `zoommesh off` (a plain `zoommesh` only reports): a
+  forced model's sight sits elsewhere, and a line measured against it is wrong. Judge a reflex dot by a brightness-difference
+  shot (`sight_lens_brightness` 0.5 vs 20, `sight_lens_fov 70`): a true-size dot is 2-3 pixels and hides among the scene's
+  red lamps. `glassdebug 3` paints the lens reticle quads magenta. `skeleton_probe.py`'s `SOLDIER_GLOBAL` is a 179547
+  address: on 48785 it is 0x2000 lower (worked 2026-12-11).
 - Repo Python tools run as `python -E -P tools\<tool>.py`; disassembly of the in-memory image:
   `python -E tools\disasm.py <dump.exe> <address> --full` (the dump stays outside git).

@@ -48,7 +48,7 @@ foreach ($step in 0.02, 0.01, 0.005, 0.0025, 0.0012, 0.0006) {
 }
 $e = Eye
 Pipe 'pad 0 0 0 0 9000 0300' | Out-Null
-"{0}: eye {1:0.0} cm off the line, {2:0.0} cm along" -f $Name, $e[0], $e[1]
+"{0}: eye {1:0.0} cm off the line, {2:0.0} cm along (hands moved by {3:0.000} {4:0.000} {5:0.000})" -f $Name, $e[0], $e[1], $dx, $dy, $dz
 "before: " + (Counters)
 Start-Sleep 2
 "after 2 s: " + (Counters)
