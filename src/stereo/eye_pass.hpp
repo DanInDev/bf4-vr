@@ -64,8 +64,8 @@ namespace bfvr::stereo
 	void set_lens_axes(bool valid, const float (&along)[3], const float (&up)[3]);
 	// Settings sight_lens, sight_lens_fov (an override of the view the reticle art is sized for, degrees; below 10 = each
 	// zoom level's own) and
-	// sight_lens_brightness.
-	void set_sight_lens(bool on, float ads_fov_degrees, float brightness);
+	// sight_lens_brightness, sight_lens_min_size (AIM-22: the smallest a sight's art is drawn, degrees; not magnifying optics).
+	void set_sight_lens(bool on, float ads_fov_degrees, float brightness, float min_degrees);
 	// #139: a magnifying optic shows the world magnified on its own glass (setting scope_glass).
 	void set_scope_glass(bool on);
 	// #139 (owner 2026-11-24): the whole picture within this many metres of the sight line (setting scope_eye_box).

@@ -82,6 +82,7 @@ namespace bfvr::settings
 			{ "scope_eye_box", "Weapon", "Aiming", "Scope eye box", "the optic's exit pupil, cm: larger is more forgiving", "", true },
 			{ "sight_lens_fov", "Weapon", "Aiming", "Reticle size", "Aiming view it is sized for (0 = the optic's own)", "", true },
 			{ "sight_lens_brightness", "Weapon", "Aiming", "Reticle brightness", "", "", true },
+			{ "sight_lens_min_size", "Weapon", "Aiming", "Smallest red dot", "Degrees: a tiny dot is drawn this large (0 = true size)", "", true },
 			{ "reload", "Weapon", "Reloading", "Reload", "Magazines by hand, or the game's button", "physical=By hand|button=Button" },
 			{ "physical_reload_all", "Weapon", "Reloading", "Hand reload for every gun", "Off: belt-fed LMGs and the revolver reload the game's way", "" },
 			{ "revolver_by_hand", "Weapon", "Reloading", "Revolver by hand", "Off: the revolver reloads the game's way (B)", "" },

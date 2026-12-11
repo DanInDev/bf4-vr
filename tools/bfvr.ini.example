@@ -458,6 +458,9 @@ scope_zoom = 1
 sight_lens_cone = 8
 sight_lens_fov = 0
 sight_lens_brightness = 4
+# The smallest a red dot's or holo's reticle art is drawn, degrees across (0 = true size; magnifying optics keep theirs).
+# The UMP-45's RX01 dot at true size is about 2 pixels, which the headset does not show.
+sight_lens_min_size = 0.8
 # When the barrel points at nothing (the sky), shots meet the barrel line this many metres away.
 aim_convergence = 25
 

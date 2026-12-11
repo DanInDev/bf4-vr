@@ -9,6 +9,9 @@ namespace bfvr::stereo
 	// of the screen height, at the game's ADS view of ads_fov_degrees (vertical). EOTech: 0.038 at 40 degrees =
 	// 0.0277, its ring (70 % of the art) 1.1 degrees across, as the real sight's 65 MOA.
 	float reticle_span(float size_fraction, float ads_fov_degrees);
+	// AIM-22: a span no smaller than min_degrees across (0 = as it is). The UMP-45's RX01 art (size 0.008, a plain dot a third
+	// of it) is 0.33 degrees: its dot ~7 MOA, about 2 pixels in an eye image, too small for the headset to show at all.
+	float reticle_span_at_least(float span, float min_degrees);
 
 	// #140: the aiming view the reticle art is sized for: the setting sight_lens_fov when 10 degrees or more (an
 	// override), else the reticle's own zoom level FOV (reticle_level_fov), else 40 (the EOTech's measured view).

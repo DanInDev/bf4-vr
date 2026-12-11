@@ -11,6 +11,15 @@ namespace bfvr::stereo
 		return size_fraction * 2.0f * std::tan(0.5f * ads_fov_degrees * 3.14159265f / 180.0f);
 	}
 
+	float reticle_span_at_least(float span, float min_degrees)
+	{
+		if (!(min_degrees > 0.0f && min_degrees < 90.0f))
+		{
+			return span;
+		}
+		return std::max(span, 2.0f * std::tan(0.5f * min_degrees * 3.14159265f / 180.0f));
+	}
+
 	float reticle_fov(float override_degrees, float level_fov_degrees)
 	{
 		if (override_degrees >= 10.0f && override_degrees < 170.0f)

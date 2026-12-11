@@ -396,7 +396,7 @@ namespace bfvr::core
 			weapon::set_zoom_mesh(store.boolean("sight_zoom_mesh", true));
 			weapon::set_sight_reticle(store.boolean("sight_reticle", true));
 			stereo::set_scope_in_frame(store.boolean("scope_in_frame", true));
-			stereo::set_sight_lens(store.boolean("sight_lens", true), store.real("sight_lens_fov", 0.0f), store.real("sight_lens_brightness", 4.0f));
+			stereo::set_sight_lens(store.boolean("sight_lens", true), store.real("sight_lens_fov", 0.0f), store.real("sight_lens_brightness", 4.0f), store.real("sight_lens_min_size", 0.8f));
 			stereo::set_scope_glass(store.boolean("scope_glass", true));
 			stereo::set_eyepiece_finder(store.boolean("eyepiece_finder", true));
 			stereo::set_eyepiece_glass(store.boolean("eyepiece_glass", true));
