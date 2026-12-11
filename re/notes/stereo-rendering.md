@@ -296,3 +296,32 @@ it runs the same per-view render as the second eye.
 So the replay design keeps the block nearly empty: the extra eye and the scope reuse the game's draw lists instead of
 building their own. Enlarging the block (GD's fix) has nothing to fix in BF4. Native views (`SplitScreenTestViewCount`)
 would build a second set of lists: about doubling the build share, still far from 32 MB.
+
+## Exposure: the scope render fed the eyes' exposure (2026-12-11, flicker brief step 4)
+
+BF4's auto exposure is read back on the CPU. Every render's post pass (179547 `0x140BBBC90`, 48785 `0x140BBB5F0`) reduces the
+lit HDR image to a 1x1 half-float log2 luminance (draws into 8x4, 4x2, 2x1, 1x1 RGBA16F targets, one pixel shader), copies it
+into a ring of 4 staging textures and advances the ring (`0x140BBCDAC`: `index = (index+1) & 3`). Before the copy it maps the
+slot it is about to overwrite, written 4 renders earlier, and adapts the exposure toward `k / exp2(log luminance)`: the free
+value `+0x1064` and the clamped value `+0x1060` (the one used), by `elapsed (+0x1070) / adaptation time`, then zeroes the
+elapsed time. The state belongs to the view: `[renderer + 0x88 + 8*[slot+0x5C8]]`, so the second eye and the scope render
+share the first eye's. Live (pipe `exposure`): the elapsed time is the frame's dt before the first eye and 0 after it, so
+**only the first eye adapts**; the second eye and the scope reuse its exposure (the same brightness in all three pictures).
+
+With the eyes alone (2 renders a frame) the first eye reads its own luminance from 2 frames ago. A scope render is a third
+copy: rendered every frame (any normal frame rate), it puts its own luminance into the slot the first eye reads next. Its
+luminance is mostly the black outside the lens scissor: log2 **-7.9** against the eyes' **-4.8** (Shanghai hotel window, M39
+ACOG). Release, 2160x2160, scope every frame: the free adapted exposure rose from **13 to 205** (15x, ~4 stops) within 3 s of
+holding the scope up. In that night room the clamp (2) held the used value, so the picture did not change (eye shot means
+41.5-42.0 with the scope render on and off); in a scene below the clamp (daylight, a lit hallway) the whole view brightens
+while a magnified sight is up, and pumps as the scope picture comes and goes: clip 5's blown-out picture and the
+brightness flicker of clips 6-7 fit.
+
+Fix (`scope_exposure_guard`, default on, `src/stereo/exposure_ring.hpp`): during the scope render the ring index is set to the
+next slot, one only the second eye reads (and never adapts from), and put back afterwards. Same run, guard on: the free value
+went back from 203 to **10.9** (the no-scope value) with the scope still rendering every frame (`guarded=` in `status`).
+
+Pitfalls: the headless **Debug** run renders the scope in only ~1 frame of 3 (the 250 ms freshness of the scope request at
+3-7 fps); scope renders on separate frames only shift the ring's cadence and never reach the first eye, so the effect is
+invisible there. Measure exposure on Release. Shanghai's night scenes sit at the exposure clamp: read the free value
+(`exposure`, `post eye1 ... exposure=<clamped> <free>`), not the picture.

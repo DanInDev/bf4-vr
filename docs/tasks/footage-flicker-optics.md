@@ -94,5 +94,15 @@ lens flares off (setting lens_flares)". The 08:36 session predates the flare swi
    render's HDR target before its tone map (its post module, the second call of the world module hook) and compose it in
    the eye's HDR pass before the eye's tone map, over the eyepiece disc that already marks the glass.
 
+   **2026-12-11, step 4: measured; the exposure is shared, but the scope render drove it.** BF4 computes one exposure per view
+   on the CPU from a 4-slot read-back ring of the scene's 1x1 luminance, and only the first eye's post pass adapts it: the
+   second eye and the scope render use the same exposure, so the "own exposure" premise above is wrong. What was wrong: the
+   scope render's luminance (mostly the black round its lens: 3 stops darker than the eyes') reached the first eye's next
+   read, and with a scope up the adapted exposure rose 15x in 3 s (Release, Shanghai hotel window; the night room's clamp hid
+   it on screen). Fixed: `scope_exposure_guard` (default on) keeps the scope render's copy out of the eyes' slots; same run,
+   the exposure fell back to the no-scope value. Details: `re/notes/stereo-rendering.md` "Exposure". Moving the composition
+   before the tone map is therefore not needed for brightness; what remains of F4 (milky picture: the scope render's own
+   bloom over its scissored target, the weak ACOG zoom) is a separate question for the headset check SCOPE-EXP-1.
+
 Each step ends with the gate green, a monitor check with raw output on its issue, and a headset row.
 Related: #162, #163, #164, #146, #168, #169, #177.

@@ -284,5 +284,9 @@ branch; green branches are collected on `night/<date>`; three failed attempts pa
   shot (`sight_lens_brightness` 0.5 vs 20, `sight_lens_fov 70`): a true-size dot is 2-3 pixels and hides among the scene's
   red lamps. `glassdebug 3` paints the lens reticle quads magenta. `skeleton_probe.py`'s `SOLDIER_GLOBAL` is a 179547
   address: on 48785 it is 0x2000 lower (worked 2026-12-11).
+- 2026-12-11 (flicker step 4): the headless **Debug** run renders the scope only every ~3rd frame (the scope request's 250 ms
+  freshness at 3-7 fps), which hides every per-frame effect of the scope render: measure those on `-Preset bf4-release`. Pipe
+  `exposure` shows the game's luminance chain per render and the view's exposure state (`clamped free`); Shanghai's night
+  scenes sit at the exposure clamp, so judge exposure by the free value, not the picture (`re/notes/stereo-rendering.md`).
 - Repo Python tools run as `python -E -P tools\<tool>.py`; disassembly of the in-memory image:
   `python -E tools\disasm.py <dump.exe> <address> --full` (the dump stays outside git).

@@ -15,6 +15,7 @@
 { "shader_frame_start", 0, 0x140BB4D30, "40 53 48 83 EC 40 48 8B 01 FF 81 F0 01 00 00 0F 29 74 24 30", 0, -1, 0, 0x140BB4D30 },
 { "shader_frame_block_read", 0, 0x140BB4DDD, "48 8B 8B B8 00 00 00 F3 0F 11 83 A4 00 00 00 E8 ?? ?? ?? ??", 0, -1, 0, 0x140BB4DDD },
 { "shader_frame_empty_call", 0, 0x140BB4DEC, "E8 ?? ?? ?? ?? 0F 28 74 24 30 0F 28 7C 24 20 48 83 C4 40 5B", 0, -1, 0, 0x140BB4DEC },
+{ "luminance_ring_advance", 0, 0x140BBCDAC, "8B 43 48 FF C0 83 E0 03 89 43 48 48 8B 97 90 00 00 00", 0, -1, 0, 0x140BBCDAC },
 { "frame_memory_empty", 1, 0x140E37ED0, "E8 ?? ?? ?? ?? 0F 28 74 24 30 0F 28 7C 24 20 48 83 C4 40 5B", 0, 1, 5, 0x140BB4DEC },
 { "frame_memory_request", 0, 0x14064D992, "F0 44 0F C1 41 14 41 8D 04 10 3B 41 08 76 03 33 C0", 0, -1, 0, 0x14064D992 },
 { "ui_render", 0, 0x1408863E0, "40 53 55 41 56 48 83 EC 60 80 B9 08 03 00 00 00", 0, -1, 0, 0x1408863E0 },

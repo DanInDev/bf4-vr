@@ -17,7 +17,7 @@ namespace bfvr::settings
 
 		// Settings no page shows (owner 2026-12-04): always on (the start-up VR switches, the optic plumbing) or not working
 		// well enough to offer (the stream view). Their ini lines still work.
-		constexpr std::string_view hidden[] = { "theater", "stereo", "stereo_first_person", "gamepad", "hud_layer", "stream_view", "stream_fov", "stream_smoothing", "stream_hud", "eyepiece_finder", "eyepiece_glass", "gun_depth_clamp", "scope_reticle_capture", "scope_vision" };
+		constexpr std::string_view hidden[] = { "theater", "stereo", "stereo_first_person", "gamepad", "hud_layer", "stream_view", "stream_fov", "stream_smoothing", "stream_hud", "eyepiece_finder", "eyepiece_glass", "gun_depth_clamp", "scope_reticle_capture", "scope_vision", "scope_exposure_guard" };
 
 		constexpr presentation entries[] = {
 			// Start-up: read when the game starts; the launcher shows them, the in-VR panel cannot change them. VR, 3D, the

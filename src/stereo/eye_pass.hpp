@@ -74,6 +74,9 @@ namespace bfvr::stereo
 	void set_eyepiece_glass(bool on);
 	// O4 (setting gun_depth_clamp): the first-person draws without depth clipping, so the near plane does not cut them.
 	void set_gun_depth_clamp(bool on);
+	// Flicker brief step 4 (setting scope_exposure_guard): the scope render's luminance kept out of the eyes' exposure
+	// (src/stereo/exposure_ring.hpp).
+	void set_scope_exposure_guard(bool on);
 	// Rifle scopes (zoom_card): their own crosshair read once per gun and optic from the zoom model, for the glass.
 	void set_scope_reticle_capture(bool on);
 	// Pipe "scopecapture [clear|hold 0|1]": the capture state; clear forgets every captured art and failure (captured
