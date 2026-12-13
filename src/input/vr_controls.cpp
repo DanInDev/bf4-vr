@@ -126,6 +126,8 @@ namespace bfvr::input
 		// #52: sprint and vault toward the view (XInput thread writes, game thread reads).
 		std::atomic<bool> sprint_steer_on{ true };
 		move_steer steer;
+		bool sprint_latched{};                 // for_game's thread
+		std::atomic<ULONGLONG> sprint_until{}; // sprinting(): until this tick
 		LARGE_INTEGER steer_last{};
 		std::atomic<bool> steering{};
 		std::atomic<float> steering_yaw{};
@@ -383,6 +385,24 @@ namespace bfvr::input
 			move_rotation = 0.0f;
 			physical_target = -1;
 			return for_vehicle(raw);
+		}
+		{
+			// The player sprints as the game reads it: the left stick clicked while pushed, until the stick is let go or
+			// the trigger fires (as input/move_steer). body/arm_pose keeps the gun's hold out of the sprint pose.
+			const float x = raw.left_x / 32767.0f, y = raw.left_y / 32767.0f;
+			const float push = std::sqrt(x * x + y * y);
+			if ((raw.buttons & XINPUT_GAMEPAD_LEFT_THUMB) && push > 0.7f)
+			{
+				sprint_latched = true;
+			}
+			if (push < 0.3f || raw.right_trigger > 128)
+			{
+				sprint_latched = false;
+			}
+			if (sprint_latched)
+			{
+				sprint_until = GetTickCount64() + 600;
+			}
 		}
 		gamepad_state pad = raw;
 		if (!grips_to_game.load(std::memory_order_relaxed))
@@ -704,6 +724,11 @@ namespace bfvr::input
 		return tick < changed_at.load() + settle_ms || tick < pressing_until + settle_ms;
 	}
 
+	bool sprinting()
+	{
+		return GetTickCount64() < sprint_until.load(std::memory_order_relaxed);
+	}
+
 	bool soldier_health(float& health)
 	{
 		// ClientSoldierEntity +0x140 BFClientSoldierHealthComponent, +0x20 health (re/symbols/bf4-179547.md).
@@ -817,6 +842,7 @@ namespace bfvr::input
 	bool stance_press_active() { return false; }
 	bool soldier_health(float&) { return false; }
 	bool stance_settling() { return false; }
+	bool sprinting() { return false; }
 	gamepad_state for_game(const gamepad_state& pad) { return pad; }
 	void apply_view_turn() {}
 	std::string set_right_stick_mode(const std::string&) { return "right_stick=look (x64 only)"; }
