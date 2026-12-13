@@ -25,6 +25,10 @@ namespace bfvr::weapon
 	// #97: the charging handle can be worked from either side (owner, mark 52: the FAMAS's under its carry handle, the
 	// AK-12's ambidextrous): a second rack zone at the knob mirrored across the gun.
 	bool handle_both_sides(std::string_view unlock_name);
+	// The two-handed off hand's slide along the gun (support_slide_back / support_slide_forward) capped for guns whose own
+	// support spot already sits at the end of what a hand can hold: short PDWs (the P90's front loop, the PP-2000's
+	// trigger-guard front, short handguards). Metres behind and ahead of the game's spot; false: no cap (the settings).
+	bool support_slide_limits_for(std::string_view unlock_name, float& back, float& forward);
 	// #96: a turn bolt as the game's own cycle moves it (handle_probe --all-bones, shot): Wep_Slide turned about its own
 	// axis (its origin, Wep_Root x y = pivot) by lift_degrees, knob up, then travel metres back. False for other guns.
 	bool bolt_geometry_for(std::string_view unlock_name, float (&pivot)[2], float& lift_degrees, float& travel);

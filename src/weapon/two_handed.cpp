@@ -22,6 +22,7 @@
 #include "weapon/physical_grenade.hpp"
 #include "weapon/hip_accuracy.hpp"
 #include "weapon/physical_reload.hpp"
+#include "weapon/profiles.hpp"
 #include "weapon/sight_state.hpp"
 #include "weapon/two_hand.hpp"
 #include "weapon/weapon_swap.hpp"
@@ -33,6 +34,7 @@ namespace bfvr::weapon
 	{
 		std::atomic<bool> enabled{ true };
 		std::atomic<bool> pistol_hold_on{ true }; // setting pistol_two_hands (#99)
+		std::atomic<bool> slide_per_gun{ true };  // setting support_slide_per_gun: the short PDWs' caps on the off hand's slide
 		std::atomic<float> convergence{ 25.0f };
 		std::atomic<bool> shot_from_gun{ true }; // live setting shot_line
 		bool sight_line{};                        // the drawn line is the gun's measured sight, not its barrel
@@ -125,6 +127,11 @@ namespace bfvr::weapon
 	void set_pistol_two_hands(bool on)
 	{
 		pistol_hold_on = on;
+	}
+
+	void set_support_slide_per_gun(bool on)
+	{
+		slide_per_gun = on;
 	}
 
 	namespace
@@ -301,11 +308,18 @@ namespace bfvr::weapon
 			foregrip_read_at = tick;
 			const int forced = foregrip_force.load(std::memory_order_relaxed);
 			int kind = forced;
+			const sight_state sight = read_sight_state();
 			if (forced < 0)
 			{
-				const sight_state sight = read_sight_state();
 				kind = sight.valid && sight.attachments_known ? static_cast<int>(sight.foregrip) : 0;
 			}
+			// The gun's own caps on the off hand's slide (short PDWs), with the grip read.
+			float cap_back = -1.0f, cap_forward = -1.0f;
+			if (!(slide_per_gun.load(std::memory_order_relaxed) && sight.valid && support_slide_limits_for(sight.weapon, cap_back, cap_forward)))
+			{
+				cap_back = cap_forward = -1.0f;
+			}
+			body::set_support_slide_cap(cap_back, cap_forward);
 			foregrip_sent = kind;
 			body::set_foregrip(kind);
 		}

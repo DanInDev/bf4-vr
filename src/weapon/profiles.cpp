@@ -63,6 +63,41 @@ namespace bfvr::weapon
 		return false;
 	}
 
+	bool support_slide_limits_for(std::string_view unlock_name, float& back, float& forward)
+	{
+		struct limits
+		{
+			std::string_view name;
+			float back, forward;
+		};
+		// Monitor 2026-12-13 (Shanghai, bare guns from givegun, the off hand stepped from the game's spot, seen from the side):
+		// where the drawn hand still holds the gun. Forward: CBJ-MS and JS2 at the front edge by 2 cm, off it by 4; P90,
+		// PP-2000 and UMP-45 at the edge at once (their spot is the front loop, the guard's front, the handguard's end);
+		// CZ-3A1 and MX4 at the edge by 3; PDW-R by 2-3. Back: 6 cm takes the P90's hand into its trigger hole and the
+		// PP-2000's onto the gun hand in its guard; the PDW-R's hand stop is short. The DMRs held their handguards at 8 cm
+		// ahead and 6 cm behind (re/notes/weapon.md "Off hand and handles on the PDWs and DMRs").
+		static constexpr limits table[] = {
+			{ "U_CBJ-MS", 0.06f, 0.02f },
+			{ "U_Scorpion", 0.06f, 0.03f },
+			{ "U_JS2", 0.06f, 0.02f },
+			{ "U_MX4", 0.06f, 0.03f },
+			{ "U_P90", 0.01f, 0.01f },
+			{ "U_MagpulPDR", 0.03f, 0.02f },
+			{ "U_PP2000", 0.01f, 0.01f },
+			{ "U_UMP45", 0.06f, 0.01f },
+		};
+		for (const limits& gun : table)
+		{
+			if (gun.name == unlock_name)
+			{
+				back = gun.back;
+				forward = gun.forward;
+				return true;
+			}
+		}
+		return false;
+	}
+
 	bool handle_point_for(std::string_view unlock_name, float (&point)[3])
 	{
 		struct measured

@@ -490,6 +490,13 @@ namespace bfvr::body
 		std::atomic<bool> support_lock{ true };
 		std::atomic<float> support_back{ 0.06f };
 		std::atomic<float> support_forward{ 0.08f };
+		// The gun in hand's own caps on that range (weapon::support_slide_limits_for: short PDWs), negative: none.
+		std::atomic<float> support_cap_back{ -1.0f };
+		std::atomic<float> support_cap_forward{ -1.0f };
+		float capped_slide(float setting, float cap)
+		{
+			return cap >= 0.0f ? std::fmin(setting, cap) : setting;
+		}
 		contact::support_slide support_place; // under rig_lock
 		// #91: a mounted foregrip (weapon/foregrip kind) holds the off hand on the game's grip spot (setting foregrip_hold).
 		std::atomic<int> foregrip_kind{ 0 };
@@ -1640,8 +1647,10 @@ namespace bfvr::body
 					// #91: on a foregrip the game's hand sits on one fixed point of the grip; sliding takes it off.
 					support_on_grip = foregrip_hold_on.load(std::memory_order_relaxed) && foregrip_kind.load(std::memory_order_relaxed) != 0;
 					const ik::vec3 on_gun{ held_at.position.x, held_at.position.y, cupping || support_on_grip ? held_at.position.z
-						: support_place.update(true, along, held_at.position.z, support_back.load(std::memory_order_relaxed),
-							support_forward.load(std::memory_order_relaxed), support_lock.load(std::memory_order_relaxed)) };
+						: support_place.update(true, along, held_at.position.z,
+							capped_slide(support_back.load(std::memory_order_relaxed), support_cap_back.load(std::memory_order_relaxed)),
+							capped_slide(support_forward.load(std::memory_order_relaxed), support_cap_forward.load(std::memory_order_relaxed)),
+							support_lock.load(std::memory_order_relaxed)) };
 					support_game_in_gun = held_at.position;
 					support_drawn = support >= 0.99f;
 					const ik::vec3 snapped = gun.position + ik::rotate(gun.rotation, on_gun);
@@ -4179,6 +4188,12 @@ namespace bfvr::body
 		support_forward = metres(forward);
 	}
 
+	void set_support_slide_cap(float back, float forward)
+	{
+		support_cap_back = std::isfinite(back) ? back : -1.0f;
+		support_cap_forward = std::isfinite(forward) ? forward : -1.0f;
+	}
+
 	void set_foregrip(int kind)
 	{
 		foregrip_kind = kind >= 0 && kind <= 3 ? kind : 0;
@@ -4501,10 +4516,11 @@ namespace bfvr::body
 		if (length > 0 && length < static_cast<int>(sizeof(text)))
 		{
 			length += std::snprintf(text + length, sizeof(text) - length,
-				"support along_now=%.3f along_hold=%.3f cupping=%d foregrip=%d on_grip=%d held=%d solved_wrist_in_gun=(%.3f,%.3f,%.3f) game_hand_in_gun=(%.3f,%.3f,%.3f)\n",
+				"support along_now=%.3f along_hold=%.3f cupping=%d foregrip=%d on_grip=%d held=%d solved_wrist_in_gun=(%.3f,%.3f,%.3f) game_hand_in_gun=(%.3f,%.3f,%.3f) range=-%.2f..+%.2f\n",
 				along_now, along_hold, along_hold >= 0.0f && along_hold < pistol_hold_metres ? 1 : 0, foregrip_kind.load(), support_on_grip ? 1 : 0,
 				support_drawn ? 1 : 0, support_drawn_in_gun.x,
-				support_drawn_in_gun.y, support_drawn_in_gun.z, support_game_in_gun.x, support_game_in_gun.y, support_game_in_gun.z);
+				support_drawn_in_gun.y, support_drawn_in_gun.z, support_game_in_gun.x, support_game_in_gun.y, support_game_in_gun.z,
+				capped_slide(support_back.load(), support_cap_back.load()), capped_slide(support_forward.load(), support_cap_forward.load()));
 		}
 		if (length > 0 && length < static_cast<int>(sizeof(text)))
 		{
