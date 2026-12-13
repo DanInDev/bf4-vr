@@ -106,7 +106,7 @@ namespace bfvr::weapon
 		const bool gun_near_belt = frame.either_hand && length(minus(frame.gun_hand, frame.belt)) < config_.reach_belt;
 		if (!holding_)
 		{
-			if (off_pressed && off_near_belt && frame.have_grenade)
+			if (off_pressed && off_near_belt && frame.have_grenade && !frame.off_holds_gun)
 			{
 				holding_ = true;
 				holder_ = 0;
@@ -137,6 +137,10 @@ namespace bfvr::weapon
 		history_next_ = (history_next_ + 1) % history_size;
 		history_count_ = history_count_ < history_size ? history_count_ + 1 : history_size;
 		const float pin_distance = length(minus(puller, holder));
+		// #182: the off hand is on the gun: the ring hooks on it (its grip is the gun's, no squeeze) and the
+		// grenade pulled away takes the pin out.
+		const bool hook = gun_holds && frame.off_holds_gun;
+		const float pin_reach = hook ? config_.reach_pin_hook : config_.reach_pin;
 
 		if (holding_ && result.event != grenade_event::taken)
 		{
@@ -162,17 +166,18 @@ namespace bfvr::weapon
 			}
 			if (!armed_)
 			{
-				if (!pin_held_ && puller_squeezed_lately && pin_distance < config_.reach_pin)
+				if (!pin_held_ && (hook || puller_squeezed_lately) && pin_distance < pin_reach)
 				{
 					pin_held_ = true;
-					pin_start_ = puller;
+					pin_start_ = minus(puller, holder);
 				}
 				if (pin_held_ && !puller_grip)
 				{
 					pin_held_ = false; // let go of the pin before pulling it out
 				}
-				if (pin_held_ && pin_distance > config_.reach_pin * 0.5f
-					&& length(minus(puller, pin_start_)) >= config_.pin_pull)
+				// The hands pulled apart (either may move; together they carry the pin along).
+				if (pin_held_ && pin_distance > pin_reach * 0.5f
+					&& length(minus(minus(puller, holder), pin_start_)) >= config_.pin_pull)
 				{
 					armed_ = true;
 					pin_held_ = bitten_ = false;
@@ -201,7 +206,8 @@ namespace bfvr::weapon
 		result.pin_bitten = holding_ && bitten_;
 		result.armed = armed_;
 		result.hand = holder_;
-		const bool pin_busy = holding_ && (pin_held_ || pin_distance < config_.reach_pin);
+		result.pin_on_gun = holding_ && hook;
+		const bool pin_busy = holding_ && (pin_held_ || pin_distance < pin_reach);
 		result.off_busy = gun_holds ? pin_busy : holding_ || off_near_belt;
 		result.gun_busy = gun_holds ? true : pin_busy || (!holding_ && gun_near_belt);
 		return result;
