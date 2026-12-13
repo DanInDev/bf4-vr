@@ -32,20 +32,11 @@ namespace bfvr::stereo
 		constexpr float min_magnification = 1.25f;
 		constexpr ULONGLONG hip_settle_ms = 1000; // the zoom eases back after aiming
 		constexpr ULONGLONG weapon_fresh_ms = 250;
-		// AK-12 flip magnifier, measured against the drawn gun in ADS (re/notes/weapon.md, "Magnified sights"):
-		// its housing 522 px apart between the eyes (64 mm) = 14.9 cm ahead of the sight's eye point, the
-		// rear lens opening 1.45 cm in radius.
-		constexpr scope_math::lens magnifier_lens{ 0.148f, 0.0145f, 0.3f };
 		// #139 scope_glass: the picture is read by angle inside the optic's own glass; its render FOV is set from the
 		// reach the glass needs (lens_math::glass_picture_reach), the disc over `crop` of the render's height (the scissor
 		// keeps the rest out). #158/#159: with the picture centred on the sight line its sharpness against the eye's is about 2 x crop, whatever
 		// the power: 0.55 gives ~1.1 picture pixels per eye pixel (0.45 gave 0.9; the headset's off-axis renders ~0.25).
 		constexpr scope_math::lens glass_lens{ 0.148f, 0.11f, 0.55f };
-		// #39, sights live without the game's aim: with the magnifier flipped in (sight_state), or a sight
-		// the game has zoomed through before, the lens picture also runs at the hip, at the zoom learned
-		// while the game last aimed through it (the AK-12 magnifier's measured 1.73x until then), for an
-		// eye within this far of the sight line.
-		constexpr float magnifier_default = 1.73f;
 		// O2: at the hip the picture is rendered while the optic model says light could come through to the eye
 		// (optic_model::reach), from this far outside that reach, so the picture is ready before the first light (the
 		// glass shows dark until then). It replaced a fixed 3 cm off the line, where the picture switched on.
@@ -57,7 +48,6 @@ namespace bfvr::stereo
 		float hip_fov{ 45.0f * degree };
 		ULONGLONG aiming_changed_at{};
 		bool was_aiming{};
-		scope_math::magnification_memory learned;
 		weapon::sight_state last_sight;
 		std::atomic<float> optic_power{};
 		std::atomic<float> optic_level_fov{};
@@ -122,24 +112,17 @@ namespace bfvr::stereo
 		const float game_zoom = scope_math::magnification(hip_fov, game_fov_y);
 		const weapon::sight_state sight = weapon::read_sight_state();
 		const std::lock_guard guard(lock);
-		// The game's zoom for this weapon and level, once its zoom-in has settled.
-		if (aiming && now - aiming_changed_at > hip_settle_ms && sight.valid && sight.current > 0)
-		{
-			learned.remember(sight.weapon, sight.current, game_zoom);
-		}
 		float zoom = game_zoom;
 		bool wanted = aiming && game_zoom >= min_magnification;
-		// At the hip: the magnifier (marked in the data), or any sight whose zoom the game has shown (a 4x).
-		// Until the game has shown a level's zoom: the magnifier's measured 1.73x, a magnified scope's
-		// nominal zoom (weapon/optics), else none.
-		// #138: first the game's own zoom data for the selected level (every optic, no name table): a red dot or
-		// holo comes out below min_magnification, so it gets no picture.
+		// At the hip (#39, #181): the selected level's power from the game's own zoom data (every optic, no name table: a red
+		// dot or holo comes out below min_magnification, so it gets no picture), else the optic catalog's record (a flipped
+		// magnifier's, a scope's). No learned or hard-coded default zoom.
 		const float data_zoom = weapon::zoom_power(sight);
 		const bool magnifier = sight.selected_type == weapon::sight_type::magnifier;
 		const bool scope_level = sight.selected_type == weapon::sight_type::none && sight.optics.magnified;
-		const float unlearned = magnifier ? magnifier_default : scope_level ? sight.optics.magnification : 1.0f;
-		const float hip_zoom = data_zoom > 0.0f ? data_zoom
-			: sight.valid && sight.selected > 0 ? learned.lookup(sight.weapon, sight.selected, unlearned) : 1.0f;
+		const weapon::optic_record* magnifier_record = weapon::optic_by_key("magnifier");
+		const float catalog_zoom = magnifier ? (magnifier_record ? magnifier_record->power : 1.0f) : scope_level ? sight.optics.magnification : 1.0f;
+		const float hip_zoom = data_zoom > 0.0f ? data_zoom : sight.valid && sight.selected > 0 ? catalog_zoom : 1.0f;
 		bool at_hip = !aiming && hip_zoom >= min_magnification;
 		optic_power = sight.valid && sight.selected > 0 ? hip_zoom : 0.0f;
 		// The drawn gun and its optic, whatever level is selected: the arm code keeps its sight line per kit. Not published
@@ -258,7 +241,7 @@ namespace bfvr::stereo
 			const pose& eye = head.eyes[sighting];
 			next.eye = sighting;
 			// With the glass on, the picture is read by angle (the optic's glass or a virtual eyepiece): the wide render.
-			const scope_math::lens& optic = store.boolean("scope_glass", true) ? glass_lens : magnifier_lens;
+			const scope_math::lens& optic = glass_lens;
 			const scope_math::plan plan = scope_math::plan_scope(eye, points.sight_eye, points.root_rotation, points.sight_direction, next.magnification, optic);
 			// O2: the sighting eye in the optic's frame (off the line, and back from the exit pupil along it). O4: the exit pupil
 			// sits the optic's eye relief behind its eyepiece (this gun's measured one, else the catalog's), not at the game's
@@ -445,7 +428,6 @@ namespace bfvr::stereo
 		float game{}, hip{};
 		weapon::sight_state sight;
 		bool at_hip{};
-		int learned_count{};
 		{
 			const std::lock_guard guard(lock);
 			r = request;
@@ -453,15 +435,14 @@ namespace bfvr::stereo
 			hip = hip_fov;
 			sight = last_sight;
 			at_hip = last_at_hip;
-			learned_count = learned.size();
 		}
 		char text[640];
 		std::snprintf(text, sizeof(text),
 			"scope game_fov=%.2f hip_fov=%.2f magnification=%.3f aiming=%d at_hip=%d active=%d eye=%d render_fov=%.2f quad=(%.3f %.3f %.3f) size=%.3f relative=(%.3f %.3f %.3f)"
-			"\nsight weapon=%s level selected=%d current=%d type=%d learned=%d\n%s",
+			"\nsight weapon=%s level selected=%d current=%d type=%d\n%s",
 			game / degree, hip / degree, r.magnification, input::game_aiming() ? 1 : 0, at_hip ? 1 : 0, r.active ? 1 : 0, r.eye, r.render_fov_y / degree, r.quad.position[0],
 			r.quad.position[1], r.quad.position[2], r.quad_size, r.relative.position[0], r.relative.position[1], r.relative.position[2], sight.weapon, sight.selected,
-			sight.current, static_cast<int>(sight.selected_type), learned_count, scope_compose_report().c_str());
+			sight.current, static_cast<int>(sight.selected_type), scope_compose_report().c_str());
 		return text;
 	}
 }

@@ -53,7 +53,7 @@ if ($Flip) {
 }
 $e = Eye
 "{0}: eye {1:0.0} cm off the line, {2:0.0} cm along" -f $Name, $e[0], $e[1]
-((Pipe 'scope') -split "`n") | Where-Object { $_ -match '^scope game_fov|scope_glass=' } | ForEach-Object { "  " + ($_ -replace '^(scope game_fov.*render_fov=[\d.]+).*$', '$1' -replace '^.*(scope_glass=\d+).*(power=[\d.]+ uv_per_tangent=[\d.]+ line_uv=\([^)]*\)).*(field=[\d.]+ virtual=\d+).*$', '$1 $2 $3') }
+((Pipe 'scope') -split "`n") | Where-Object { $_ -match '^scope game_fov|glass_masks=' } | ForEach-Object { "  " + ($_ -replace '^(scope game_fov.*render_fov=[\d.]+).*$', '$1' -replace '^.*(glass_masks=\d+).*(power=[\d.]+ uv_per_tangent=[\d.]+ line_uv=\([^)]*\)).*(field=[\d.]+ virtual=\d+).*$', '$1 $2 $3') }
 Start-Sleep 1
 Shot (Join-Path $OutDir "$Name`_glass.png")
 Pipe 'glassdebug 1' | Out-Null

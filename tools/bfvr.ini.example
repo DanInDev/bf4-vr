@@ -374,23 +374,17 @@ wheel_lock_degrees = 90
 # Hold the gun's sight to an eye (within 3 cm of its line, up to 30 cm behind it) and the game aims
 # down the sights: the optic's lens clears (it is opaque at the hip) and the game's ADS accuracy and
 # slower walk apply; it ends 0.3 s after both eyes are more than 5 cm off the line. 0 = never
-# (ads_trigger still gives LT by hand): sights stay live through sight_dot, the SCAR's holo window is
+# (ads_trigger still gives LT by hand): sights stay live through the optic's own glass, the SCAR's holo window is
 # clear without the game's aim, the AK-12's red dot lens stays black. A gun whose only optic is a clear
 # holo (the SCAR's EOTech) skips the game's aim while hip_accuracy is 1: no game reticle over the dot,
 # full walking speed.
-# Guns with an optic: a red dot at infinity along the sight line, seen only by the eye that looks
-# through the lens, aiming or not, like a real reflex sight (the game draws its own reticle at the
-# centre of the view, which only lines up when the head looks exactly down the barrel). sight_dot_size: degrees.
-# How far off the sight line (cm) an eye still sees the dot: the lens is about 1.5, more forgives an
-# unsteady hold. sight_dot_test = 1 shows the dot to both eyes wherever the gun is held (a check that
-# the headset shows the dot layer at all).
+# How far off the sight line (cm) an eye still counts as looking through the sight (sight_dot_reach): the lens is
+# about 1.5, more forgives an unsteady hold.
 # A sight held to your eye shows the game's own aiming mesh of the gun and its optic (the clear lens and
 # the optic's own reticle) without the game aiming: no slower walk, no zoom. Works from the weapon's
 # data, for every gun and optic.
 # While a sight is at your eye the game's own reticle stays on the sight line when your head turns, the
 # same in both eyes (the game anchors it to the centre of the view, where it leaves the lens).
-# sighting = only the eye behind the sight sees the dot; both = one layer for both eyes (try it if the
-# dot never shows at one eye).
 # Every gun in the campaign weapon crate can be picked, locked or not. Holds the game's own
 # all-unlocked switch (SyncedBFSettings.AllUnlocksUnlocked) while a campaign level runs and puts the
 # game's value back when the level ends; memory only, nothing is saved or sent to EA.

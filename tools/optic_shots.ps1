@@ -52,7 +52,7 @@ Pipe 'pad 0 0 0 0 9000 0300' | Out-Null
 "before: " + (Counters)
 Start-Sleep 2
 "after 2 s: " + (Counters)
-((Pipe 'scope') -split "`n") | Where-Object { $_ -match 'glass_arts|scope_glass=|open_glass' } | ForEach-Object { "  " + ($_ -replace '^.*(scope_glass=.*field=[\d.]+).*$', '$1') }
+((Pipe 'scope') -split "`n") | Where-Object { $_ -match 'glass_arts|glass_masks=|open_glass' } | ForEach-Object { "  " + ($_ -replace '^.*(glass_masks=.*field=[\d.]+).*$', '$1') }
 foreach ($eye in 1, 2) {
 	$cmd = if ($eye -eq 1) { 'eyeshot' } else { 'eyeshot2' }
 	$file = Join-Path $OutDir ("{0}_eye{1}.png" -f $Name, $eye)

@@ -482,7 +482,7 @@ int main(int argc, char** argv)
 		// #150 (owner 2026-11-24): VR features are always on. They are registered (the pipe sets them for tests),
 		// but neither the panel, the launcher nor an old bfvr.ini sees them.
 		expect(settings::fixed_definitions().size() >= 60, "the VR-feature toggles are fixed");
-		for (const char* name : { "sight_ads", "free_hands", "arm_ik", "sight_dot", "reticle", "hand_collision", "use_reach" })
+		for (const char* name : { "sight_ads", "free_hands", "arm_ik", "reticle", "hand_collision", "use_reach" })
 		{
 			expect(settings::is_fixed(name) && settings::global().definition_of(name) && !settings::presentation_of(name),
 				"a fixed VR feature is registered but has no panel row");
@@ -497,7 +497,6 @@ int main(int argc, char** argv)
 			}
 		}
 		expect(!settings::global().boolean("reticle", true), "the aim dot is gone (owner: a real gun has none)");
-		expect(settings::global().text("sight_dot_eyes") == "both", "the red dot shows to both eyes (the owner's setting)");
 		expect(settings::starts_off("zone_edit") && settings::global().text("zone_edit") == "off",
 			"the grab-zone tuner (its rings) starts off whatever bfvr.ini saved");
 		expect(!settings::starts_off("grab_debug") && !settings::starts_off("zone_tunes"), "the tuned zones and the rings toggle keep their saved values");

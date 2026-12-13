@@ -395,9 +395,7 @@ namespace bfvr::core
 			weapon::set_unlock_all_weapons(store.boolean("unlock_all_weapons", true));
 			weapon::set_zoom_mesh(store.boolean("sight_zoom_mesh", true));
 			weapon::set_sight_reticle(store.boolean("sight_reticle", true));
-			stereo::set_scope_in_frame(store.boolean("scope_in_frame", true));
 			stereo::set_sight_lens(store.boolean("sight_lens", true), store.real("sight_lens_fov", 0.0f), store.real("sight_lens_brightness", 4.0f), store.real("sight_lens_min_size", 0.8f));
-			stereo::set_scope_glass(store.boolean("scope_glass", true));
 			stereo::set_eyepiece_finder(store.boolean("eyepiece_finder", true));
 			stereo::set_eyepiece_glass(store.boolean("eyepiece_glass", true));
 			stereo::set_gun_depth_clamp(store.boolean("gun_depth_clamp", true));
@@ -488,7 +486,7 @@ namespace bfvr::core
 				virtual_pad.offered, virtual_pad.xinput_answers,
 				camera.copies, camera.copy_thread, present_thread.load(), stereo::eye_offset(), vr.stereo ? 1 : 0, vr.eye_images_stored);
 			return std::string(text) + "\n" + hooks::physical_pad_report() + "\n" + hooks::render_size_report() + " focus_losses_hidden=" + std::to_string(hooks::focus_losses_hidden())
-				+ "\neyepass " + stereo::eye_pass_report() + "\nmenu_over_level=" + (vr.menu_over_level ? "1" : "0") + " sight_dot_frames=" + std::to_string(vr.sight_dot_frames)
+				+ "\neyepass " + stereo::eye_pass_report() + "\nmenu_over_level=" + (vr.menu_over_level ? "1" : "0")
 				+ "\nflat_fallback no_eyes=" + std::to_string(vr.flat_no_eyes) + " copy_failed=" + std::to_string(vr.flat_copy_failed)
 				+ " held=" + std::to_string(vr.stereo_held) + " falls_no_head=" + std::to_string(vr.falls_no_head) + " falls_menu=" + std::to_string(vr.falls_menu)
 				+ "\nmenu_pointer frames=" + std::to_string(vr.pointer_frames) + " no_hand=" + std::to_string(vr.pointer_no_hand) + " misses=" + std::to_string(vr.pointer_misses)
