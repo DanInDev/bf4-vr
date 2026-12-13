@@ -43,6 +43,12 @@ namespace bfvr::stereo
 	// Research (#177): the scope render's draws that keep the first eye's camera (no redirected vertex-shader block);
 	// "hide"/"show" skips them there.
 	std::string scope_census_command(const std::string& argument);
+	// Research (flicker): first-eye draws, over <seconds>, that read the eye pass's own patched buffer.
+	std::string eye_leak_command(const std::string& argument);
+	// Research (flicker): second-eye draws whose camera patch is made in some renders and missed in others.
+	std::string eye_census_command(const std::string& argument);
+	// Second-eye late per-view blocks the arena's mapping no longer shows are patched from the first eye's read-back.
+	void set_eye_late_readback(bool on);
 	// stereo_render = pair: the camera hook sets the right eye's offset (metres along the left eye's
 	// right axis) every frame.
 	void set_eye_pass_shift(float metres);
