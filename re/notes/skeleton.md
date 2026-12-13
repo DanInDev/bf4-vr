@@ -263,6 +263,11 @@ server magazine (an empty reload), sampled at ~100 Hz (forward kinematics over t
 | Pinch (`pinch_grip`) | AK-12 rack, as the slide starts back | - |
 | AK magazine (`magazine_grip_ak`) | AK-12: the old magazine out (0.61-0.69 s) and the new one in (1.15-1.37 s) hold it the same within 3 mm | (0.1146, 0.0441, -0.1175), rot (0.2538, -0.2256, 0.6042, -0.7208) |
 | AR magazine (`magazine_grip_ar`) | SCAR-H: the new magazine (0.77-1.28 s, rigid for 60 samples) | (0.1558, 0.0372, -0.1136), rot (-0.0958, 0.4847, -0.7140, 0.4961) |
+| P90 magazine (`magazine_grip_p90`) | P90 (2026-12-13, build 48785): the magazine riding the hand 1.15-1.75 s, two takes within 0.1 mm | (0.0461, 0.0254, 0.0984), rot (0.1428, 0.0180, -0.9863, 0.0804) |
+
+The P90 capture: a scratch script on `handle_probe`'s readers (LeftHand and Wep_Mag model transforms, the left
+fingers' local rotations per frame, the longest run with the magazine fixed in the hand within 4 mm and 5 cm or more
+from its seat). On 48785 `skeleton_probe.SOLDIER_GLOBAL` must be lowered by 0x2000 first. BF4 in front (`setammo 0`).
 
 `arm_pose` eases a grip's finger rotations (Thumb1-3, <Finger>1-3) in over ~50 ms and places a held
 magazine where the grip holds it relative to the hand bone; the cup (palm up) still overrides.

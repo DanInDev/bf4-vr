@@ -401,6 +401,13 @@ int main()
 		{
 			expect(!thin_magazine_for(gun, width, depth), "a rifle magazine (or the P90's top one) keeps the game's grip");
 		}
+		// The top-magazine grip is the P90's own (body magazine_grip_p90): the only crate gun with a top magazine.
+		int top = 0;
+		for (std::size_t i = 0; i < crate_gun_count(); ++i)
+		{
+			top += traits_for(crate_gun_at(i)).feed == feed::top ? 1 : 0;
+		}
+		expect(top == 1 && traits_for("U_P90").feed == feed::top, "the P90 is the one top magazine");
 	}
 	if (failures == 0)
 	{

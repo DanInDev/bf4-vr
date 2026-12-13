@@ -2341,3 +2341,8 @@ its right side, eye shots brightened in a script.
   seated while snapped). Pipe `fingers` `thin_fit=1` and the per-finger gaps.
 - Not judged: the bullpups' magazines (P90 on top, PDW-R, QBU-88, RFB behind the grip) are hidden by the gun hand from
   the side. The P90 and PDW-R new-magazine path from the pouch did not take a magazine in this scripted test.
+- Bullpups (2026-12-13, seen from the gun's left side, where the gun hand does not hide the magazine): the PDW-R, QBU-88,
+  RFB, AUG, FAMAS, SAR-21, QBZ-95-1 and A-91 hold their magazines like the rifles. The P90's magazine lies flat on top,
+  and with the rifle grip it stuck out of the hand at about 45 degrees, held by one end. It now has the game's own P90
+  grip (`magazine_grip_p90`, re/notes/skeleton.md "Authored grips"), under the same setting `magazine_fit`. From the
+  rear (yaw -30) the gun forearm runs tight along the AUG's seated magazine: whether it passes through is for the headset.

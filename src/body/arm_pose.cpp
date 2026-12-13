@@ -622,6 +622,25 @@ namespace bfvr::body
 			{ { 0.0985f, -0.0403f, 0.2998f, 0.9480f }, { 0.0f, 0.0f, 0.6421f, 0.7666f }, { 0.0f, 0.0f, 0.7272f, 0.6864f } },
 			{ { 0.0088f, -0.1836f, 0.0891f, 0.9789f }, { 0.0f, 0.0f, 0.7955f, 0.6060f }, { 0.0f, 0.0f, 0.7965f, 0.6046f } },
 		}, { 0.1558f, 0.0372f, -0.1136f }, { -0.0958f, 0.4847f, -0.7140f, 0.4961f } };
+		// The P90's new magazine (its top magazine lying flat in the hand), captured 2026-12-13 like the two above (arm_ik 0,
+		// reload button, empty reload; two takes within 0.1 mm): 1.15-1.75 s, the magazine riding the hand on its way to the top.
+		constexpr authored_grip magazine_grip_p90{ {
+			{ { 0.5664f, 0.3872f, 0.0087f, 0.7274f }, { 0.0679f, -0.2505f, -0.0128f, 0.9656f }, { 0.0f, 0.0f, 0.1440f, 0.9896f } },
+			{ { -0.0215f, -0.0089f, 0.2100f, 0.9774f }, { 0.0f, 0.0f, 0.6214f, 0.7835f }, { 0.0f, 0.0f, 0.2733f, 0.9619f } },
+			{ { -0.0507f, -0.0244f, 0.1729f, 0.9833f }, { 0.0f, 0.0f, 0.7989f, 0.6015f }, { 0.0f, 0.0f, 0.0822f, 0.9966f } },
+			{ { -0.1047f, -0.0292f, 0.0925f, 0.9898f }, { 0.0f, 0.0f, 0.8343f, 0.5513f }, { 0.0f, 0.0f, 0.0275f, 0.9996f } },
+			{ { -0.1342f, -0.0473f, 0.1545f, 0.9777f }, { 0.0f, 0.0f, 0.7854f, 0.6190f }, { 0.0f, 0.0f, -0.1555f, 0.9878f } },
+		}, { 0.0461f, 0.0254f, 0.0984f }, { 0.1428f, 0.0180f, -0.9863f, 0.0804f } };
+		std::atomic<bool> top_magazine{}; // set_top_magazine: the gun's magazine lies on top (P90), held with magazine_grip_p90
+		// The game's grip for this gun's magazine: the P90's for a top magazine, else the AK or AR one.
+		const authored_grip& magazine_grip(bool ak)
+		{
+			return top_magazine.load(std::memory_order_relaxed) ? magazine_grip_p90 : ak ? magazine_grip_ak : magazine_grip_ar;
+		}
+		bool is_magazine_grip(const authored_grip* grip)
+		{
+			return grip == &magazine_grip_ak || grip == &magazine_grip_ar || grip == &magazine_grip_p90;
+		}
 		const authored_grip* authored{};      // the grip the off hand takes this frame, if any
 		int authored_hand{};                  // the hand it is applied to (1: the free gun hand racking, mirrored, #38)
 		int authored_hand_shown{};
@@ -1019,7 +1038,7 @@ namespace bfvr::body
 			}
 			if (!magazine_request.detached && rig.magazine >= 0)
 			{
-				const authored_grip& grip = snap_request.ak ? magazine_grip_ak : magazine_grip_ar;
+				const authored_grip& grip = magazine_grip(snap_request.ak);
 				const ik::bone_transform seated = ik::model_of(local, rig.parents, rig.magazine);
 				const ik::quat hand = ik::normalize(seated.rotation * ik::conjugate(grip.magazine_rotation));
 				// Lowered along the magazine's own up to where the hand takes it (its bottom third), from the game's grip depth.
@@ -1122,7 +1141,7 @@ namespace bfvr::body
 			const float* q = lock_request.rotation;
 			const ik::vec3 top = tracking_origin(camera, frame) + ik::rotate(frame, ik::vec3{ p[0], p[1], p[2] });
 			const ik::quat rotation = frame * ik::normalize(ik::quat{ q[0], q[1], q[2], q[3] });
-			const authored_grip& grip = lock_request.ak ? magazine_grip_ak : magazine_grip_ar;
+			const authored_grip& grip = magazine_grip(lock_request.ak);
 			const ik::quat hand = ik::normalize(rotation * ik::conjugate(grip.magazine_rotation));
 			// Owner 2026-11-24: on the seated magazine, lowered along its own up to its lower third (see apply_magazine_snap).
 			const float lower = lock_request.grab_depth > 0.0f ? contact::authored_grip_shift(lock_request.grab_depth, lock_request.ak) : 0.0f;
@@ -2529,7 +2548,7 @@ namespace bfvr::body
 			{
 				return false;
 			}
-			const authored_grip& grip = magazine_request.ak ? magazine_grip_ak : magazine_grip_ar;
+			const authored_grip& grip = magazine_grip(magazine_request.ak);
 			const ik::bone_transform hand = ik::model_of(local, rig.parents, rig.arms[0].hand);
 			const ik::quat seated = ik::conjugate(ik::model_of(local, rig.parents, rig.weapon).rotation) * ik::model_of(local, rig.parents, rig.magazine).rotation;
 			ik::vec3 top = hand.position + ik::rotate(hand.rotation, grip.magazine);
@@ -2586,19 +2605,19 @@ namespace bfvr::body
 			}
 			else if (holding && rig.thumb_base[0] > 0)
 			{
-				authored = magazine_request.ak ? &magazine_grip_ak : &magazine_grip_ar;
+				authored = &magazine_grip(magazine_request.ak);
 				authored_hand = 0;
 			}
 			else if (!magazine_request.detached && snap_request.weight >= 0.5f && rig.thumb_base[0] > 0)
 			{
 				// #40: snapping onto the seated magazine, the fingers already take its grip.
-				authored = snap_request.ak ? &magazine_grip_ak : &magazine_grip_ar;
+				authored = &magazine_grip(snap_request.ak);
 				authored_hand = 0;
 			}
 			else if (lock_request.weight >= 0.5f && rig.thumb_base[0] > 0)
 			{
 				// Grip lock: on the rail, sliding home or held on the seated magazine, the game's grip.
-				authored = lock_request.ak ? &magazine_grip_ak : &magazine_grip_ar;
+				authored = &magazine_grip(lock_request.ak);
 				authored_hand = 0;
 			}
 		}
@@ -2697,7 +2716,7 @@ namespace bfvr::body
 			const float depth = thin_depth.load(std::memory_order_relaxed);
 			const authored_grip* grip = authored_shown;
 			if (width <= 0.0f || depth <= 0.0f || palm_contact || authored_weight < 0.5f || authored_hand_shown != 0
-				|| (grip != &magazine_grip_ak && grip != &magazine_grip_ar) || rig.arms[0].hand < 0 || rig.magazine < 0 || rig.weapon < 0)
+				|| !is_magazine_grip(grip) || rig.arms[0].hand < 0 || rig.magazine < 0 || rig.weapon < 0)
 			{
 				return;
 			}
@@ -3144,9 +3163,9 @@ namespace bfvr::body
 			ik::vec3 fist_top = fist.valid ? fist.centre + ik::rotate(fist.frame, ik::vec3{ 0.0f, drop, 0.0f }) : cup.top;
 			// Palming (#40): the fingers close by contact (close_on_palmed) on the magazine where the game's grip
 			// holds it, so it stays there.
-			const authored_grip* by_grip = palm_contact ? (magazine_request.ak ? &magazine_grip_ak : &magazine_grip_ar) : authored_shown;
+			const authored_grip* by_grip = palm_contact ? &magazine_grip(magazine_request.ak) : authored_shown;
 			const float grip_weight = palm_contact ? 1.0f : authored_weight;
-			if (!in_fingers && (by_grip == &magazine_grip_ak || by_grip == &magazine_grip_ar) && grip_weight > 0.0f && (palm_contact || authored_hand_shown == 0) && holder == 0
+			if (!in_fingers && is_magazine_grip(by_grip) && grip_weight > 0.0f && (palm_contact || authored_hand_shown == 0) && holder == 0
 				&& rig.arms[0].hand >= 0)
 			{
 				// Where the game's own reload holds it, relative to the hand, eased in with the fingers.
@@ -4384,6 +4403,11 @@ namespace bfvr::body
 		lock_request.weight = std::isfinite(pose.weight) ? std::fmax(0.0f, std::fmin(1.0f, pose.weight)) : 0.0f;
 	}
 
+	void set_top_magazine(bool top)
+	{
+		top_magazine = top;
+	}
+
 	void set_thin_magazine(float width, float depth)
 	{
 		const bool valid = std::isfinite(width) && std::isfinite(depth) && width > 0.0f && depth > 0.0f;
@@ -4457,7 +4481,7 @@ namespace bfvr::body
 				" held_top_above_fist=(%.3f,%.3f,%.3f) hold_drop=%.3f held=%d", cup_palm_up, cup_weight, thin_fitted ? 1 : 0, cup_gap_mm[0], cup_gap_mm[1], cup_gap_mm[2], cup_gap_mm[3], cup_gap_mm[4],
 				rack_grip.load() == 0 ? "pinch" : rack_grip.load() == 1 ? "hook" : rack_grip.load() == 2 ? "auto" : fisting ? (handle_request.underhand ? "fist(under)" : "fist(over)") : "fist", pinching ? 1 : 0, hooking_under ? 1 : 0, rack_palm_up, pinch_gap_mm, pinch_in_hand.x, pinch_in_hand.y, pinch_in_hand.z,
 				authored_shown == &pinch_grip ? "pinch" : authored_shown == &magazine_grip_ak ? "magazine_ak"
-					: authored_shown == &magazine_grip_ar ? "magazine_ar" : "none",
+					: authored_shown == &magazine_grip_ar ? "magazine_ar" : authored_shown == &magazine_grip_p90 ? "magazine_p90" : "none",
 				authored_weight, palm_contact ? 1 : 0, has_fist_caught ? 1 : 0, rack_grip_error.x, rack_grip_error.y, rack_grip_error.z,
 				std::sqrt(rack_grip_error.x * rack_grip_error.x + rack_grip_error.y * rack_grip_error.y + rack_grip_error.z * rack_grip_error.z),
 				rack_grip_measured ? 1 : 0, held_top_in_fist.x, held_top_in_fist.y, held_top_in_fist.z,
