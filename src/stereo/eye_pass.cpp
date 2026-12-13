@@ -818,6 +818,136 @@ namespace bfvr::stereo
 		}
 		bool binding_hooks_tried{};
 
+		// Research (#177, pipe scopecensus): draws of the scope render whose vertex shader reads no redirected block, so
+		// they keep the first eye's camera. 0 off, 1 count the next scope render, 2 counting, 3 done; hide: skip them there.
+		struct census_entry
+		{
+			std::uintptr_t shader{};
+			std::uintptr_t pixel{};
+			UINT draws{};
+			UINT unpatched{};
+			UINT indices{};
+			UINT sizes[4]{}; // bytes of the constant blocks bound at slots 0-3 (last unpatched draw)
+		};
+		std::atomic<int> census_state{};
+		std::atomic<bool> census_hide{};
+		std::uint64_t census_hidden{};
+		std::vector<census_entry> census;
+		std::string census_text;
+		HANDLE census_done{};
+
+		// True when the draw should be skipped (hide mode, unpatched).
+		bool scope_census_draw(ID3D11DeviceContext* c, UINT count)
+		{
+			const bool hide = census_hide.load(std::memory_order_relaxed);
+			const int state = census_state.load(std::memory_order_relaxed);
+			if (!scope_rendering || (!hide && state != 2))
+			{
+				return false;
+			}
+			ID3D11Buffer* buffers[4]{};
+			UINT first[4]{}, number[4]{};
+			ComPtr<ID3D11DeviceContext1> c1;
+			if (FAILED(c->QueryInterface(IID_PPV_ARGS(&c1))))
+			{
+				return false;
+			}
+			c1->VSGetConstantBuffers1(0, 4, buffers, first, number);
+			bool any = false, redirected = false;
+			for (int i = 0; i < 4; ++i)
+			{
+				if (buffers[i])
+				{
+					any = true;
+					redirected = redirected || buffers[i] == eye_buffer.Get();
+				}
+			}
+			const bool unpatched = any && !redirected;
+			if (state == 2)
+			{
+				ComPtr<ID3D11VertexShader> vs;
+				ComPtr<ID3D11PixelShader> ps;
+				c->VSGetShader(&vs, nullptr, nullptr);
+				c->PSGetShader(&ps, nullptr, nullptr);
+				const auto key = reinterpret_cast<std::uintptr_t>(vs.Get());
+				auto found = std::find_if(census.begin(), census.end(), [&](const census_entry& e) { return e.shader == key; });
+				if (found == census.end() && census.size() < 512)
+				{
+					census.push_back({ key, reinterpret_cast<std::uintptr_t>(ps.Get()) });
+					found = census.end() - 1;
+				}
+				if (found != census.end())
+				{
+					++found->draws;
+					if (unpatched)
+					{
+						++found->unpatched;
+						found->indices += count;
+						for (int i = 0; i < 4; ++i)
+						{
+							found->sizes[i] = buffers[i] ? number[i] * 16 : 0;
+						}
+					}
+				}
+			}
+			for (ID3D11Buffer* b : buffers)
+			{
+				if (b)
+				{
+					b->Release();
+				}
+			}
+			if (hide && unpatched)
+			{
+				++census_hidden;
+				return true;
+			}
+			return false;
+		}
+
+		void scope_census_begin()
+		{
+			int expected = 1;
+			if (census_state.compare_exchange_strong(expected, 2))
+			{
+				census.clear();
+			}
+		}
+
+		void scope_census_end()
+		{
+			if (census_state.load() != 2)
+			{
+				return;
+			}
+			std::sort(census.begin(), census.end(), [](const census_entry& a, const census_entry& b) { return a.unpatched > b.unpatched; });
+			std::string text = "scope census: vertex shaders of one scope render; unpatched = draws whose VS blocks (slots 0-3) were none redirected\n";
+			for (const census_entry& e : census)
+			{
+				if (e.unpatched == 0)
+				{
+					continue;
+				}
+				char line[200];
+				std::snprintf(line, sizeof(line), "vs %p ps %p draws %u unpatched %u indices %u blocks %u %u %u %u\n", reinterpret_cast<void*>(e.shader),
+					reinterpret_cast<void*>(e.pixel), e.draws, e.unpatched, e.indices, e.sizes[0], e.sizes[1], e.sizes[2], e.sizes[3]);
+				text += line;
+			}
+			UINT all = 0, patched_draws = 0;
+			for (const census_entry& e : census)
+			{
+				all += e.draws;
+				patched_draws += e.draws - e.unpatched;
+			}
+			text += "draws " + std::to_string(all) + ", with a redirected block or none bound " + std::to_string(patched_draws) + "\n";
+			census_text = std::move(text);
+			census_state = 3;
+			if (census_done)
+			{
+				SetEvent(census_done);
+			}
+		}
+
 
 		void record(char stage, UINT start, UINT count, ID3D11Buffer* const* buffers, const UINT* first, const UINT* number)
 		{
@@ -933,7 +1063,7 @@ namespace bfvr::stereo
 
 		void STDMETHODCALLTYPE draw_detour(ID3D11DeviceContext* c, UINT vertices, UINT start)
 		{
-			if (skip_plain_draw(c, vertices))
+			if (skip_plain_draw(c, vertices) || scope_census_draw(c, vertices))
 			{
 				return;
 			}
@@ -963,7 +1093,7 @@ namespace bfvr::stereo
 
 		void STDMETHODCALLTYPE draw_instanced_detour(ID3D11DeviceContext* c, UINT vertices, UINT instances, UINT start, UINT first)
 		{
-			if (skip_plain_draw(c, vertices))
+			if (skip_plain_draw(c, vertices) || scope_census_draw(c, vertices))
 			{
 				return;
 			}
@@ -3793,7 +3923,7 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 
 		void STDMETHODCALLTYPE draw_indexed_detour(ID3D11DeviceContext* c, UINT count, UINT start, INT base)
 		{
-			if (skip_draw(c))
+			if (skip_draw(c) || scope_census_draw(c, count))
 			{
 				return;
 			}
@@ -3852,7 +3982,7 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 
 		void STDMETHODCALLTYPE draw_indexed_instanced_detour(ID3D11DeviceContext* c, UINT count, UINT instances, UINT start, INT base, UINT first)
 		{
-			if (skip_draw(c))
+			if (skip_draw(c) || scope_census_draw(c, count * instances))
 			{
 				return;
 			}
@@ -4341,7 +4471,9 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 			extra_mesh::begin_render(2);
 			const int ring_kept = begin_scope_exposure_guard(renderer, slot);
 			exposure_probe::note_post_state(renderer, slot, 2, false);
+			scope_census_begin();
 			original_per_view_render(renderer, slot, context);
+			scope_census_end();
 			exposure_probe::note_post_state(renderer, slot, 2, true);
 			end_scope_exposure_guard(renderer, slot, ring_kept);
 			extra_mesh::end_render();
@@ -4807,6 +4939,35 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 			discard_fix = on == 1;
 		}
 		return "eyefix discard_fix=" + std::to_string(discard_fix.load() ? 1 : 0) + " stale_after_discard=" + std::to_string(stale_after_discard.load());
+	}
+
+	std::string scope_census_command(const std::string& argument)
+	{
+		if (argument == "hide" || argument == "show")
+		{
+			census_hide = argument == "hide";
+			return std::string("scopecensus hide=") + (census_hide.load() ? "1" : "0") + " hidden=" + std::to_string(census_hidden);
+		}
+		if (census_state.load() == 1 || census_state.load() == 2)
+		{
+			return "error: a census is running";
+		}
+		if (!census_done)
+		{
+			census_done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+		}
+		ResetEvent(census_done);
+		census_text.clear();
+		census_state = 1;
+		const DWORD waited = WaitForSingleObject(census_done, 5000);
+		int expected = 1;
+		census_state.compare_exchange_strong(expected, 0);
+		if (waited != WAIT_OBJECT_0)
+		{
+			return "error: no scope render within 5 s (a magnified sight must be up)";
+		}
+		census_state = 0;
+		return census_text;
 	}
 
 	std::string set_eye_hide(const std::string& shaders)

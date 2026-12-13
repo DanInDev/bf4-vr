@@ -40,6 +40,9 @@ namespace bfvr::stereo
 	// Research (pipe eyehide): indexed draws with one of these pixel shaders (hex pointers from meshprobe,
 	// up to 4) are skipped in both eyes; "off" clears.
 	std::string set_eye_hide(const std::string& shaders);
+	// Research (#177): the scope render's draws that keep the first eye's camera (no redirected vertex-shader block);
+	// "hide"/"show" skips them there.
+	std::string scope_census_command(const std::string& argument);
 	// stereo_render = pair: the camera hook sets the right eye's offset (metres along the left eye's
 	// right axis) every frame.
 	void set_eye_pass_shift(float metres);
