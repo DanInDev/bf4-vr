@@ -47,10 +47,6 @@ namespace bfvr::weapon
 	// the hand, B drops the old one into the same hand, turning the hand back seats the new one.
 	void set_palm_reload(bool enabled);
 	// #40, setting magazine_snap: the open off hand snaps onto the seated magazine with the game's grip.
-	// Live setting magazine_fit: on thin (pistol-calibre) magazines the off hand's fingers close on the magazine
-	// instead of keeping the game's rifle-magazine grip (weapon::thin_magazine_for, body::set_thin_magazine); a top
-	// magazine (P90) takes the game's own P90 grip (body::set_top_magazine).
-	void set_magazine_fit(bool on);
 	void set_magazine_snapping(bool enabled);
 	// #57: how far from the magazine zone (low chest pouch down to the off-side hip) the off hand grabs or stows.
 	void set_magazine_reach(float metres);

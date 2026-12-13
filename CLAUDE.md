@@ -102,8 +102,11 @@ branch; green branches are collected on `night/<date>`; three failed attempts pa
   the branch locally and on GitHub, and tell the owner what was merged in the report. Unattended runs keep their
   own rules (`docs/UNATTENDED.md`: no pushes or merges into `dev` or `main` during a run; the report lists what to
   merge).
-- Every new feature gets a live on/off setting (`src/common/settings_store.cpp`), a row on the in-VR panel
-  (`src/ui/settings_panel.cpp`) and a line in `tools/bfvr.ini.example`.
+- **No unnecessary settings** (owner, 2026-12-13). A fix that makes something right (a hand that closes on the
+  magazine, an off hand kept on the gun) is simply on: no setting, no panel row, no ini line. A setting is only for a
+  real player choice (comfort, handedness, a playstyle the owner wants switchable) or a value someone needs to tune;
+  when unsure, no setting. Such a setting gets a row on the in-VR panel (`src/common/setting_catalog.cpp`) and a line in
+  `tools/bfvr.ini.example`. Compare with and without a fix on the monitor through a pipe command, not a setting.
 - New engine-free logic gets a unit test under `tests/` (ctest runs them for both presets).
 - Each feature that needs the headset gets a row in `docs/HEADSET-TESTS.md`; post monitor results on its issue.
 - Report in plain language: what changed, what was verified on the monitor, what still needs the headset.
