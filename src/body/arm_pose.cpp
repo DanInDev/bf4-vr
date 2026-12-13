@@ -712,6 +712,10 @@ namespace bfvr::body
 		// 1 cm) for half a second (draws, switches and reload poses move the hands; the hold is what stays). Under rig_lock.
 		unsigned along_key{};
 		float along_hold{ -1.0f };  // the gun's hold: the separation last held steady (-1: not settled yet)
+		ik::bone_transform support_rest{}; // the game's off hand in the gun before a sprint (its sprint pose drops it)
+		unsigned support_rest_key{};
+		bool has_support_rest{};
+		bool sprint_report{};
 		float along_now{};
 		float along_candidate{ -1.0f };
 		float along_still{};
@@ -1272,6 +1276,25 @@ namespace bfvr::body
 				for (int hand = 0; hand < 2; ++hand)
 				{
 					geometry.hand[hand] = ik::compose(to_gun, ik::model_of(local, rig.parents, rig.arms[hand].hand));
+					if (hand == 0)
+					{
+						// Owner 2026-12-13: the game's sprint pose moves its off hand back and down to the magazine (M416:
+						// 7 cm back, 3 cm lower) and holds it there; the drawn off hand followed it. While the player
+						// sprints, the gun keeps the game's off-hand pose from before the sprint.
+						const unsigned key = pump_rest_key.load(std::memory_order_relaxed);
+						const bool sprint = input::sprinting();
+						sprint_report = sprint;
+						if (!sprint)
+						{
+							support_rest = geometry.hand[0];
+							support_rest_key = key;
+							has_support_rest = true;
+						}
+						else if (has_support_rest && support_rest_key == key)
+						{
+							geometry.hand[0] = support_rest;
+						}
+					}
 					if (hand == 1 && gun_in_hand.load(std::memory_order_relaxed) && !knife_in_hand.load(std::memory_order_relaxed)
 						&& !sling_primary_shown.load(std::memory_order_relaxed)) // frozen at the primary's while its copy hangs
 					{
@@ -4748,8 +4771,8 @@ namespace bfvr::body
 		if (length > 0 && length < static_cast<int>(sizeof(text)))
 		{
 			length += std::snprintf(text + length, sizeof(text) - length,
-				"support along_now=%.3f along_hold=%.3f cupping=%d foregrip=%d on_grip=%d held=%d solved_wrist_in_gun=(%.3f,%.3f,%.3f) game_hand_in_gun=(%.3f,%.3f,%.3f) range=-%.2f..+%.2f\n",
-				along_now, along_hold, along_hold >= 0.0f && along_hold < pistol_hold_metres ? 1 : 0, foregrip_kind.load(), support_on_grip ? 1 : 0,
+				"support sprint=%d along_now=%.3f along_hold=%.3f cupping=%d foregrip=%d on_grip=%d held=%d solved_wrist_in_gun=(%.3f,%.3f,%.3f) game_hand_in_gun=(%.3f,%.3f,%.3f) range=-%.2f..+%.2f\n",
+				sprint_report ? 1 : 0, along_now, along_hold, along_hold >= 0.0f && along_hold < pistol_hold_metres ? 1 : 0, foregrip_kind.load(), support_on_grip ? 1 : 0,
 				support_drawn ? 1 : 0, support_drawn_in_gun.x,
 				support_drawn_in_gun.y, support_drawn_in_gun.z, support_game_in_gun.x, support_game_in_gun.y, support_game_in_gun.z,
 				capped_slide(support_back.load(), support_cap_back.load()), capped_slide(support_forward.load(), support_cap_forward.load()));

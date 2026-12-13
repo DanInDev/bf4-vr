@@ -40,6 +40,9 @@ namespace bfvr::input
 	// The soldier is changing stance: a press is being sent, or the stance changed less than 1.8 s ago (the game's camera
 	// dips with the animation; stereo/scripted_view must not take that for a scene). Any thread.
 	bool stance_settling();
+	// The player sprints (left stick clicked while pushed, until it is let go or the trigger fires), or stopped less
+	// than 0.6 s ago. Any thread.
+	bool sprinting();
 	// A stance press (crouch B / jump A) is being held for the game right now: the pad filters after
 	// for_game must let its B through.
 	bool stance_press_active();
