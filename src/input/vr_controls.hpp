@@ -37,6 +37,9 @@ namespace bfvr::input
 	void request_stance(int stance);
 	// The soldier's stance (0, 1, 2), -1 when unreadable.
 	int game_stance();
+	// The soldier is changing stance: a press is being sent, or the stance changed less than 1.8 s ago (the game's camera
+	// dips with the animation; stereo/scripted_view must not take that for a scene). Any thread.
+	bool stance_settling();
 	// A stance press (crouch B / jump A) is being held for the game right now: the pad filters after
 	// for_game must let its B through.
 	bool stance_press_active();

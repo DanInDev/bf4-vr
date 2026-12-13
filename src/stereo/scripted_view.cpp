@@ -18,6 +18,11 @@ namespace bfvr::stereo
 		{
 			return active_;
 		}
+		if (input.stance_changing)
+		{
+			timer_ = 0.0f;
+			return active_;
+		}
 		const bool against = active_ ? input.deviation_degrees < config_.leave_degrees : input.deviation_degrees > config_.enter_degrees;
 		timer_ = against ? timer_ + seconds : 0.0f;
 		if (timer_ >= (active_ ? config_.leave_seconds : config_.enter_seconds))

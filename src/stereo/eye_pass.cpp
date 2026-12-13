@@ -588,7 +588,7 @@ namespace bfvr::stereo
 		std::vector<std::uint8_t> upload;
 		std::atomic<std::uint64_t> late_blocks{};
 		std::atomic<std::uint64_t> late_patched{};
-		std::atomic<bool> late_readback{ true };          // setting eye_late_readback
+		std::atomic<bool> late_readback{ false };         // setting eye_late_readback (research, off: right-eye flashes)
 		std::atomic<std::uint64_t> late_from_readback{}; // late blocks patched from the first eye's read-back
 		// Research (eyecensus): this frame's first-person camera from the first eye's own blocks, against the fallback's.
 		float frame_fg_camera[3]{};

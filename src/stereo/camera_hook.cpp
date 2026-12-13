@@ -201,6 +201,7 @@ namespace bfvr::stereo
 			const auto* rows = reinterpret_cast<const float*>(view + transform);
 			const float forward[3] = { -rows[8], -rows[9], -rows[10] };
 			input.deviation_degrees = input.aim_known ? aim_deviation_degrees(forward, yaw, pitch) : NAN;
+			input.stance_changing = input::stance_settling();
 			scripted_deviation = input.deviation_degrees;
 			scripted_health = input.soldier ? health : -1.0f;
 			const bool active = scripted.update(input, seconds);
