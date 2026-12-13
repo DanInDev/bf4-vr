@@ -2302,6 +2302,31 @@ other views); fps 111 on, 112 off. The earlier attempts (#162 comments) went at 
 at bind time worked because it copied exactly these blocks. `tools/stray_check.ps1` cannot show it in the hotel room:
 the rain and the fake hold's renewals keep every shot above its threshold (16 of 16 on and off).
 
+### The fallback lights the room in the right eye: off by default (2026-12-14, monitor, Release, Shanghai hotel room)
+
+Owner, headset 2026-12-13 (first session with the fallback): "Lights flickering in and out", fine with the left eye alone.
+On the monitor (UMP-45 RX01, `fakehead 0.064`, standing still): with the fallback on, about one right-eye shot in eight
+(`eyeshot2`, 23 of 145) shows the room lit as by lightning through the window (mullions white, the curtain glowing, the
+crate's face lit; whole-picture brightness ×1.15-1.27); the left eye never (0 of about 600), and with the fallback off
+neither eye (0 of about 140). Matching each shot's `copies_at_capture` to a per-render log: every flash render took fallback
+blocks (11 of 11), renders without any never flashed. So `eye_late_readback` is **off by default** until the cause is found;
+#162's gun stray is back as before (`eyecensus`: 46-79 of 300 renders with a first-person block left behind).
+
+What the fallback blocks are, and the rules that did **not** separate the flashing ones (research patch kept outside git):
+- they are the **previous frame's** block at that offset (the camera 1 mm behind, time a frame older; never byte-equal to
+  a block the first eye bound), the arena's mapping at the offset holds an object block (time, world matrix) instead;
+- all bound at the vertex stage, all inside the first eye's first-person draws, all outside the register range the first eye
+  bound in that buffer; the draws that use them are the gun pass's (vs/ps pairs of the 200-draw gun, arms, optic);
+- floats 92-127 hold a second matrix: zero or the gun pass's 45-degree projection in the frame's block, sometimes an
+  orthographic one (scale 0.176, offsets -57 to -135) in the fallback block;
+- flashes still came with any of: the second matrix matching one the first eye bound; within 2 cm/1 % of any first-person
+  block the first eye bound, or of the first one; equal (1e-4) to any of them; only one fallback per render; only vertex
+  stage; only inside the first-person draws. Rates 2-7 of 40-50 shots each. Exact equality to the frame's *first*
+  first-person block gave 0 of 80 but halves the fallbacks (stray 55-69 of 300).
+- hiding the one full-screen-looking draw (ps 006B8F78) changed nothing (6 of 40).
+Next: find which second-eye draw lights the room in a flash render (`eyeskip` ranges on a flash render, or a GPU capture),
+then fix the stray at its source (where this frame's block went) instead of taking last frame's.
+
 ## Off hand and handles on the PDWs and DMRs (2026-12-13, monitor, Release, Shanghai hotel room)
 
 Owner's request: check the 8 PDWs and 6 DMRs for finger position, the chambering point and whether both hands sit on the

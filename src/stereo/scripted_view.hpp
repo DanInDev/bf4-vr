@@ -20,6 +20,9 @@ namespace bfvr::stereo
 		bool dead{};             // its health is 0
 		bool aim_known{};        // the aimer could be read
 		float deviation_degrees{}; // between the rendered camera's forward and the aim
+		// The soldier is changing stance (crouch, prone, standing up): the game's camera dips with the animation, more
+		// than enter_degrees, though nothing is scripted. The state is held as it was until it settles.
+		bool stance_changing{};
 	};
 
 	class scripted_view

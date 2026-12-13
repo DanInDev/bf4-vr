@@ -48,6 +48,21 @@ namespace
 		expect(std::isnan(aim_deviation_degrees(zero, 0.0f, 0.0f)), "no camera forward: unknown");
 	}
 
+	// Owner 2026-12-13: after crouching or going prone the right stick looked around for a moment. The stance animation
+	// dips the game's camera past enter_degrees; while the stance changes nothing may switch.
+	void test_stance_change()
+	{
+		scripted_view view;
+		scripted_input dip = playing(25.0f);
+		dip.stance_changing = true;
+		expect(!run(view, dip, 1.5f), "a stance change's camera dip is no scene");
+		expect(!run(view, playing(2.0f), 0.1f), "settled: play");
+		expect(run(view, playing(30.0f), 0.3f), "a real scene after it is still found");
+		scripted_input scene_dip = playing(1.0f);
+		scene_dip.stance_changing = true;
+		expect(run(view, scene_dip, 1.0f), "a stance change inside a scene does not end it");
+	}
+
 	void test_switching()
 	{
 		scripted_view view;
@@ -74,6 +89,7 @@ int main()
 {
 	test_deviation();
 	test_switching();
+	test_stance_change();
 	test_death_and_no_soldier();
 	if (failures == 0)
 	{

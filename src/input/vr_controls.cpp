@@ -685,6 +685,25 @@ namespace bfvr::input
 		return aimer && read(aimer + aimer_yaw, yaw) && read(aimer + aimer_pitch, pitch) && std::isfinite(yaw) && std::isfinite(pitch);
 	}
 
+	bool stance_settling()
+	{
+		constexpr ULONGLONG settle_ms = 1800; // the prone and stand-up animations (BF4: about 1 s), with margin
+		static std::atomic<int> last{ -1 };
+		static std::atomic<ULONGLONG> changed_at{};
+		const ULONGLONG tick = GetTickCount64();
+		const int now = game_stance();
+		if (now >= 0 && last.exchange(now) != now)
+		{
+			changed_at = tick;
+		}
+		ULONGLONG pressing_until{};
+		{
+			const std::lock_guard guard(lock);
+			pressing_until = pulse_until;
+		}
+		return tick < changed_at.load() + settle_ms || tick < pressing_until + settle_ms;
+	}
+
 	bool soldier_health(float& health)
 	{
 		// ClientSoldierEntity +0x140 BFClientSoldierHealthComponent, +0x20 health (re/symbols/bf4-179547.md).
@@ -797,6 +816,7 @@ namespace bfvr::input
 	int game_stance() { return -1; }
 	bool stance_press_active() { return false; }
 	bool soldier_health(float&) { return false; }
+	bool stance_settling() { return false; }
 	gamepad_state for_game(const gamepad_state& pad) { return pad; }
 	void apply_view_turn() {}
 	std::string set_right_stick_mode(const std::string&) { return "right_stick=look (x64 only)"; }
