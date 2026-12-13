@@ -2275,3 +2275,23 @@ wide, so the RX01 dot ~0.28 degrees, ~6 px) for every sight that does not magnif
 and PK-AS's arts are larger and keep their size. Monitor: dot inside the window in 4 of 6 right-eye shots at 0.8, none
 at 0. Dead end on the way: a "+3 cm" line correction measured with the zoom mesh still forced from a `zoommesh 0/1`
 comparison (the forced model's window sits elsewhere); `zoommesh off` frees it.
+
+## The second-eye stray found: late blocks the arena's mapping no longer shows (2026-12-13, monitor, Release, Shanghai, #162)
+
+Pipe `eyecensus <renders>` counts, per second-eye render, the draws whose vertex-shader blocks were none redirected, and
+classifies each 512-byte block at VS slot 2 by the first eye's read-back copy. Type 88 + PKA and M39 ACOG held at the
+right eye: in 94-110 of 400 renders the first-person camera blocks stayed on the first eye's camera, always in bulk
+(65-399 draws: the whole gun and arms), never one or two; the other renders had none. That is the stray (one shot in
+four, the whole gun shifted). Every such block was **late** (bound by the second eye only, so not in the prepared set)
+and its patch had failed: `eye_block` reads late blocks through the arena's current CPU mapping, and at those offsets the
+mapping never holds a camera (read again at the draw, and after the render: 0 of 13,126 a per-view layout), while the
+first eye's read-back (the GPU copy made before the first eye) holds a valid first-person block there. The game's jobs
+wrote them before the first eye; the mapping the mod sees has moved on. No arena discard in the render (`discards` 0),
+no eye-buffer overflow, no first-eye draw reading the mod's buffer (pipe `eyeleak`, 0 of 1.2 million draws).
+
+Fix (setting `eye_late_readback`, default on): a late 32-register block whose patch fails is patched from the read-back.
+After: 0 of 400 and 0 of 600 renders with a first-person block left behind (off again: 103 of 400); 210 of 210 fallback
+blocks in soldier space carried this frame's first-person camera exactly (the other 46 are cameras at level coordinates,
+other views); fps 111 on, 112 off. The earlier attempts (#162 comments) went at blocks bound after a discard; the GPU copy
+at bind time worked because it copied exactly these blocks. `tools/stray_check.ps1` cannot show it in the hotel room:
+the rain and the fake hold's renewals keep every shot above its threshold (16 of 16 on and off).

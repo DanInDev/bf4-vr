@@ -591,7 +591,7 @@ namespace bfvr::control
 			if (safety::mod_disabled()) return "error: mod disabled (not a campaign level)";
 			// Memory research and test overrides: off in release builds unless research = 1.
 			static constexpr const char* research_commands[] = { "dump", "scan", "entityevent", "poke", "watch", "pad", "tshift", "pin", "fakeyaw",
-				"aspect", "bone", "eye", "eyealt", "fov", "view", "hand", "armaxes", "frametrace", "worldpass", "viewcount", "threads", "eyepass", "eyeshot", "eyeprobe", "fakehead", "stereorender", "eyepoison", "eyeskip", "eyehide", "eyeprobe2", "eyeshot2", "fakehand", "key", "eyezoom", "meshprobe", "meshcopy", "depthprobe", "givegun", "fakefocus", "glassdebug", "scopecapture", "exposure", "scopecensus" };
+				"aspect", "bone", "eye", "eyealt", "fov", "view", "hand", "armaxes", "frametrace", "worldpass", "viewcount", "threads", "eyepass", "eyeshot", "eyeprobe", "fakehead", "stereorender", "eyepoison", "eyeskip", "eyehide", "eyeprobe2", "eyeshot2", "fakehand", "key", "eyezoom", "meshprobe", "meshcopy", "depthprobe", "givegun", "fakefocus", "glassdebug", "scopecapture", "exposure", "scopecensus", "eyeleak", "eyecensus" };
 			for (const char* research : research_commands)
 			{
 				if (command == research && !config::research_enabled())
@@ -640,6 +640,8 @@ namespace bfvr::control
 			if (command == "eyepoison") return stereo::set_eye_poison(argument);
 			if (command == "eyehide") return stereo::set_eye_hide(argument);
 			if (command == "scopecensus") return stereo::scope_census_command(argument);
+			if (command == "eyeleak") return stereo::eye_leak_command(argument);
+			if (command == "eyecensus") return stereo::eye_census_command(argument);
 			if (command == "reticle") return stereo::reticle_command(argument);
 			if (command == "eyeprobe") return stereo::probe_eye_pass(argument);
 			if (command == "eyeprobe2") return stereo::probe_eye_pass(argument, true);

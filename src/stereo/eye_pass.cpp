@@ -393,6 +393,7 @@ namespace bfvr::stereo
 		// Magnified sights (stereo/scope): a third render from the sight. The gun and arms are drawn
 		// with their own per-view block, which is blanked so they do not block the lens's view.
 		bool scope_rendering{}; // render thread
+		int glass_eye{};       // render thread: the eye render in progress (0 first, 1 second)
 		float scope_y_scale{};  // cot(render FOV / 2) of the scope render
 		std::atomic<std::uint64_t> scope_renders{};
 		std::atomic<std::uint64_t> scope_hidden_blocks{};
@@ -587,6 +588,15 @@ namespace bfvr::stereo
 		std::vector<std::uint8_t> upload;
 		std::atomic<std::uint64_t> late_blocks{};
 		std::atomic<std::uint64_t> late_patched{};
+		std::atomic<bool> late_readback{ true };          // setting eye_late_readback
+		std::atomic<std::uint64_t> late_from_readback{}; // late blocks patched from the first eye's read-back
+		// Research (eyecensus): this frame's first-person camera from the first eye's own blocks, against the fallback's.
+		float frame_fg_camera[3]{};
+		bool frame_fg_valid{};
+		std::uint64_t fallback_current{}, fallback_other{}, fallback_unknown{}, fallback_other_soldier{};
+		float fallback_worst{}, fallback_worst_soldier{};
+		std::uint64_t late32_no_cpu{}, late32_patch_failed{}, late32_ok{}; // research (eyecensus): 32-register late blocks
+		std::unordered_set<std::uint64_t> late_failed_keys; // research (eyecensus): late blocks whose patch failed, this render
 
 		void prepare_eye_blocks()
 		{
@@ -611,6 +621,15 @@ namespace bfvr::stereo
 				}
 				else if (patched_copy(b.buffer, b.first, b.count, reinterpret_cast<float*>(upload.data() + used)))
 				{
+					if (b.count == 32 && !frame_fg_valid)
+					{
+						alignas(16) float original[32 * 4];
+						if (read_back(b.buffer, b.first, 32, original) && constant_patch::shift_per_view_block(original, 32 * 4, 0.0f) && foreground_block(original))
+						{
+							std::memcpy(frame_fg_camera, original + 0x140 / 4, sizeof(frame_fg_camera));
+							frame_fg_valid = true;
+						}
+					}
 					result = used / 16;
 					used += aligned;
 					++blocks_patched;
@@ -717,8 +736,49 @@ namespace bfvr::stereo
 			const UINT aligned = (bytes + 255) & ~255u;
 			UINT result = ~0u;
 			alignas(16) static float block[4096 * 4];
-			if (cpu && first * 16 + bytes <= size && copy_guarded(block, cpu + first * 16, bytes)
+			const bool read = cpu && first * 16 + bytes <= size && copy_guarded(block, cpu + first * 16, bytes);
+			bool patched_late = read && patch_block(block, count) > 0;
+			// Flicker (the second-eye stray): a per-view block the game's jobs wrote before the first eye, bound only by the
+			// second eye, is not in the arena's current mapping (it never shows a camera there, not even after the render),
+			// but the first eye's read-back holds it. Without it the whole gun of that frame keeps the first eye's camera.
+			if (!patched_late && count == 32 && late_readback.load(std::memory_order_relaxed) && read_back(buffer, first, count, block)
+				&& [&] {
+					if (constant_patch::shift_per_view_block(block, 32 * 4, 0.0f) && foreground_block(block))
+					{
+						if (!frame_fg_valid)
+						{
+							++fallback_unknown;
+						}
+						else
+						{
+							const float* c = block + 0x140 / 4;
+							const float dx = c[0] - frame_fg_camera[0], dy = c[1] - frame_fg_camera[1], dz = c[2] - frame_fg_camera[2];
+							const float distance = std::sqrt(dx * dx + dy * dy + dz * dz);
+							fallback_worst = std::max(fallback_worst, distance);
+							++(distance < 1e-3f ? fallback_current : fallback_other);
+							if (distance >= 1e-3f && c[0] * c[0] + c[1] * c[1] + c[2] * c[2] < 16.0f)
+							{
+								++fallback_other_soldier;
+								fallback_worst_soldier = std::max(fallback_worst_soldier, distance);
+							}
+						}
+					}
+					return true;
+				}()
 				&& patch_block(block, count) > 0)
+			{
+				patched_late = true;
+				++late_from_readback;
+			}
+			if (count == 32 && !scope_rendering)
+			{
+				++(!read ? late32_no_cpu : !patched_late ? late32_patch_failed : late32_ok);
+			}
+			if (!patched_late)
+			{
+				late_failed_keys.insert(key);
+			}
+			if (patched_late)
 			{
 				D3D11_MAPPED_SUBRESOURCE mapped{};
 				const D3D11_MAP type = eye_buffer_discarded ? D3D11_MAP_WRITE_NO_OVERWRITE : D3D11_MAP_WRITE_DISCARD;
@@ -835,6 +895,272 @@ namespace bfvr::stereo
 		std::vector<census_entry> census;
 		std::string census_text;
 		HANDLE census_done{};
+
+		// Research (flicker, pipe eyeleak): first-eye draws that still read the eye pass's own patched buffer (bound in the
+		// second eye or the scope render and never rebound by the game). Counted while armed, per vertex shader.
+		std::atomic<bool> leak_watch{};
+		std::uint64_t leak_frames{}, leak_draws{}, leak_checked{};
+		std::uint64_t leak_frame_seen{};
+		std::uint64_t leak_render_index{}; // render thread: moves on at each first-eye render
+		struct leak_entry
+		{
+			std::uintptr_t shader{};
+			std::uint64_t draws{};
+			UINT stage_slots{}; // bit per slot: VS 0-3 low nibble, PS 0-3 high nibble
+		};
+		std::vector<leak_entry> leaks;
+		std::mutex leak_lock;
+
+		void check_eye1_leak(ID3D11DeviceContext* c)
+		{
+			if (!leak_watch.load(std::memory_order_relaxed) || !in_eye_render || patching || scope_rendering || glass_eye != 0 || !eye_buffer)
+			{
+				return;
+			}
+			ComPtr<ID3D11DeviceContext1> c1;
+			if (FAILED(c->QueryInterface(IID_PPV_ARGS(&c1))))
+			{
+				return;
+			}
+			ID3D11Buffer* vs[4]{};
+			ID3D11Buffer* ps[4]{};
+			c->VSGetConstantBuffers(0, 4, vs);
+			c->PSGetConstantBuffers(0, 4, ps);
+			UINT slots = 0;
+			for (int i = 0; i < 4; ++i)
+			{
+				slots |= (vs[i] == eye_buffer.Get() ? 1u : 0u) << i;
+				slots |= (ps[i] == eye_buffer.Get() ? 1u : 0u) << (4 + i);
+				if (vs[i]) vs[i]->Release();
+				if (ps[i]) ps[i]->Release();
+			}
+			++leak_checked;
+			if (!slots)
+			{
+				return;
+			}
+			++leak_draws;
+			if (leak_frame_seen != leak_render_index)
+			{
+				leak_frame_seen = leak_render_index;
+				++leak_frames;
+			}
+			ComPtr<ID3D11VertexShader> shader;
+			c->VSGetShader(&shader, nullptr, nullptr);
+			const auto key = reinterpret_cast<std::uintptr_t>(shader.Get());
+			const std::lock_guard guard(leak_lock);
+			auto found = std::find_if(leaks.begin(), leaks.end(), [&](const leak_entry& e) { return e.shader == key; });
+			if (found == leaks.end() && leaks.size() < 256)
+			{
+				leaks.push_back({ key, 0, 0 });
+				found = leaks.end() - 1;
+			}
+			if (found != leaks.end())
+			{
+				++found->draws;
+				found->stage_slots |= slots;
+			}
+		}
+
+		// Research (flicker, pipe eyecensus): over several second-eye renders, per vertex/pixel shader pair, which of the
+		// vertex-shader blocks at slots 0-3 were redirected to patched copies. A pair seen with different outcomes is a
+		// draw the patch catches some frames and misses in others: drawn then with the first eye's camera.
+		struct outcome_entry
+		{
+			std::uintptr_t vs{};
+			std::uintptr_t ps{};
+			UINT masks[4]{};      // bit i: slot i redirected; bit 4+i: slot i bound
+			std::uint64_t counts[4]{};
+			UINT sizes[4]{};
+			std::uint64_t render_seen{};
+			UINT cur_draws{}, cur_missed{}; // this render: draws, draws with no redirected slot
+			UINT min_draws{ ~0u }, max_draws{}, min_missed{ ~0u }, max_missed{};
+			std::uint64_t renders{}, renders_missed{};
+			std::uint64_t fg_missed{};
+
+			void close()
+			{
+				if (!cur_draws)
+				{
+					return;
+				}
+				++renders;
+				renders_missed += cur_missed ? 1 : 0;
+				min_draws = std::min(min_draws, cur_draws);
+				max_draws = std::max(max_draws, cur_draws);
+				min_missed = std::min(min_missed, cur_missed);
+				max_missed = std::max(max_missed, cur_missed);
+				cur_draws = cur_missed = 0;
+			}
+		};
+		std::atomic<int> eye_census_renders{}; // renders left to count
+		// Second-eye draws whose 512-byte block at VS slot 2 was not redirected, by what the first eye's copy holds.
+		std::uint64_t census_slot2_missed{}, census_no_copy{}, census_bad_layout{}, census_world_layout{}, census_foreground{};
+		std::uint64_t census_fg_renders{}, census_fg_max{}, census_fg_this{};
+		// The first-person misses, by what eye_block's lookup holds for them.
+		std::uint64_t census_fg_late{}, census_fg_draw_valid{}, census_fg_draw_foreground{};
+		std::vector<std::pair<ID3D11Buffer*, UINT>> census_fg_blocks; // this render's missed first-person blocks
+		std::uint64_t census_after_checked{}, census_after_valid{}, census_after_foreground{};
+		std::uint64_t census_fg_discarded{}, census_fg_plain_ok{}, census_fg_plain_failed{}, census_fg_keyed_ok{}, census_fg_keyed_failed{}, census_fg_absent{};
+		UINT census_fg_render_hist[6]{}; // renders with 0, 1, 2-4, 5-16, 17-64, more foreground misses
+		std::uint64_t eye_census_render{};
+		std::vector<outcome_entry> eye_census;
+		std::mutex eye_census_lock;
+
+		void eye_census_draw(ID3D11DeviceContext* c)
+		{
+			if (eye_census_renders.load(std::memory_order_relaxed) <= 0 || !patching || scope_rendering || !in_eye_render)
+			{
+				return;
+			}
+			ComPtr<ID3D11DeviceContext1> c1;
+			if (FAILED(c->QueryInterface(IID_PPV_ARGS(&c1))))
+			{
+				return;
+			}
+			ID3D11Buffer* buffers[4]{};
+			UINT first[4]{}, number[4]{};
+			c1->VSGetConstantBuffers1(0, 4, buffers, first, number);
+			UINT mask = 0;
+			UINT sizes[4]{};
+			for (int i = 0; i < 4; ++i)
+			{
+				if (buffers[i])
+				{
+					mask |= 1u << (4 + i);
+					mask |= (buffers[i] == eye_buffer.Get() ? 1u : 0u) << i;
+					sizes[i] = number[i] * 16;
+				}
+			}
+			bool foreground_missed = false;
+			if (buffers[2] && buffers[2] != eye_buffer.Get() && number[2] == 32)
+			{
+				++census_slot2_missed;
+				alignas(16) float block[32 * 4];
+				if (!read_back(buffers[2], first[2], 32, block))
+				{
+					++census_no_copy;
+				}
+				else if (!constant_patch::shift_per_view_block(block, 32 * 4, 0.0f))
+				{
+					++census_bad_layout;
+				}
+				else if (foreground_block(block))
+				{
+					++census_foreground;
+					++census_fg_this;
+					foreground_missed = true;
+					unsigned discards = 0;
+					{
+						const std::lock_guard guard(arena_lock);
+						for (int i = 0; i < arena_count; ++i)
+						{
+							if (arenas[i].buffer.Get() == buffers[2])
+							{
+								discards = arenas[i].eye_discards;
+							}
+						}
+					}
+					census_fg_discarded += discards ? 1 : 0;
+					const std::uint64_t plain = block_key(buffers[2], first[2]);
+					census_fg_late += late_failed_keys.count(plain) ? 1 : 0;
+					if (census_fg_blocks.size() < 512)
+					{
+						census_fg_blocks.emplace_back(buffers[2], first[2]);
+					}
+					alignas(16) float now_block[32 * 4];
+					if (read_arena_block(buffers[2], first[2], 32, now_block) && constant_patch::shift_per_view_block(now_block, 32 * 4, 0.0f))
+					{
+						++census_fg_draw_valid;
+						census_fg_draw_foreground += foreground_block(now_block) ? 1 : 0;
+					}
+					const auto p = patched_blocks.find(plain);
+					const auto k = patched_blocks.find(plain ^ (static_cast<std::uint64_t>(discards & 0xf) << 60));
+					if (p == patched_blocks.end() && k == patched_blocks.end())
+					{
+						++census_fg_absent;
+					}
+					if (p != patched_blocks.end())
+					{
+						++(p->second == ~0u ? census_fg_plain_failed : census_fg_plain_ok);
+					}
+					if (discards && k != patched_blocks.end())
+					{
+						++(k->second == ~0u ? census_fg_keyed_failed : census_fg_keyed_ok);
+					}
+				}
+				else
+				{
+					++census_world_layout;
+				}
+			}
+			for (ID3D11Buffer* b : buffers)
+			{
+				if (b)
+				{
+					b->Release();
+				}
+			}
+			ComPtr<ID3D11VertexShader> vs;
+			ComPtr<ID3D11PixelShader> ps;
+			c->VSGetShader(&vs, nullptr, nullptr);
+			c->PSGetShader(&ps, nullptr, nullptr);
+			const auto v = reinterpret_cast<std::uintptr_t>(vs.Get());
+			const auto p = reinterpret_cast<std::uintptr_t>(ps.Get());
+			const std::lock_guard guard(eye_census_lock);
+			auto found = std::find_if(eye_census.begin(), eye_census.end(), [&](const outcome_entry& e) { return e.vs == v && e.ps == p; });
+			if (found == eye_census.end())
+			{
+				if (eye_census.size() >= 2048)
+				{
+					return;
+				}
+				eye_census.push_back({ v, p });
+				found = eye_census.end() - 1;
+			}
+			outcome_entry& e = *found;
+			for (int i = 0; i < 4; ++i)
+			{
+				if (e.counts[i] == 0 || e.masks[i] == mask)
+				{
+					e.masks[i] = mask;
+					++e.counts[i];
+					if (e.counts[i] == 1)
+					{
+						std::copy(std::begin(sizes), std::end(sizes), e.sizes);
+					}
+					break;
+				}
+			}
+			if (e.render_seen != eye_census_render)
+			{
+				e.close();
+				e.render_seen = eye_census_render;
+			}
+			++e.cur_draws;
+			e.cur_missed += (mask & 0xf) == 0 && (mask & 0xf0) ? 1 : 0;
+			e.fg_missed += foreground_missed ? 1 : 0;
+		}
+
+		void eye_census_render_end()
+		{
+			for (const auto& [buffer, first] : census_fg_blocks)
+			{
+				alignas(16) float after[32 * 4];
+				++census_after_checked;
+				if (read_arena_block(buffer, first, 32, after) && constant_patch::shift_per_view_block(after, 32 * 4, 0.0f))
+				{
+					++census_after_valid;
+					census_after_foreground += foreground_block(after) ? 1 : 0;
+				}
+			}
+			census_fg_blocks.clear();
+			const std::uint64_t n = census_fg_this;
+			census_fg_renders += n ? 1 : 0;
+			census_fg_max = std::max(census_fg_max, n);
+			++census_fg_render_hist[n == 0 ? 0 : n == 1 ? 1 : n <= 4 ? 2 : n <= 16 ? 3 : n <= 64 ? 4 : 5];
+			census_fg_this = 0;
+		}
 
 		// True when the draw should be skipped (hide mode, unpatched).
 		bool scope_census_draw(ID3D11DeviceContext* c, UINT count)
@@ -1067,6 +1393,8 @@ namespace bfvr::stereo
 			{
 				return;
 			}
+			check_eye1_leak(c);
+			eye_census_draw(c);
 			muzzle_quads::note_plain(c, vertices, 1, start, 0);
 			original_draw(c, vertices, start);
 			note_exposure_draw(c);
@@ -1097,6 +1425,8 @@ namespace bfvr::stereo
 			{
 				return;
 			}
+			check_eye1_leak(c);
+			eye_census_draw(c);
 			muzzle_quads::note_plain(c, vertices, instances, start, first);
 			original_draw_instanced(c, vertices, instances, start, first);
 			note_exposure_draw(c);
@@ -1366,7 +1696,6 @@ namespace bfvr::stereo
 		// render (glass_eye, set where each eye render starts); a count is read back when the same query is issued again
 		// (the same draw of the same eye a frame later).
 		constexpr int glass_max_quads = glass_max_draws;
-		int glass_eye{};      // render thread: the eye render in progress (0 first, 1 second)
 
 		void note_exposure_draw(ID3D11DeviceContext* c)
 		{
@@ -3927,6 +4256,8 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 			{
 				return;
 			}
+			check_eye1_leak(c);
+			eye_census_draw(c);
 			const depth_clamp_scope near_kept(c);
 			if (probing.load(std::memory_order_relaxed) && probe_bindings.size() < 20000)
 			{
@@ -3986,6 +4317,8 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 			{
 				return;
 			}
+			check_eye1_leak(c);
+			eye_census_draw(c);
 			if (probing.load(std::memory_order_relaxed) && probe_bindings.size() < 20000)
 			{
 				probe_bindings.push_back({ 'D', count, nullptr, 0, instances });
@@ -4590,6 +4923,7 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 			begin_state_dump();
 			reset_eye_discards();
 			glass_eye = 0;
+			++leak_render_index;
 			grab_matches = 0;
 			reset_glass_arts(0);
 			reticle_capture_begin_eye(0);
@@ -4676,6 +5010,8 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 				}
 				projection_sy = centre_views[0][0x320 / 4 + 5];
 				patched_blocks.clear();
+				late_failed_keys.clear();
+				frame_fg_valid = false;
 				frame_foreground_y = 0.0f;
 				eye_offset = 0;
 				eye_buffer_discarded = false;
@@ -4717,6 +5053,12 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 			exposure_probe::note_post_state(renderer, slot, 1, false);
 			original_per_view_render(renderer, slot, context);
 			exposure_probe::note_post_state(renderer, slot, 1, true);
+			if (eye_census_renders.load() > 0)
+			{
+				eye_census_render_end();
+				++eye_census_render;
+				--eye_census_renders;
+			}
 			frame_memory::mark(frame_memory::stage::eye2_end);
 			muzzle_quads::end_pass();
 			in_eye_render = false;
@@ -4939,6 +5281,125 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 			discard_fix = on == 1;
 		}
 		return "eyefix discard_fix=" + std::to_string(discard_fix.load() ? 1 : 0) + " stale_after_discard=" + std::to_string(stale_after_discard.load());
+	}
+
+	void set_eye_late_readback(bool on)
+	{
+		late_readback = on;
+	}
+
+	std::string eye_census_command(const std::string& argument)
+	{
+		const int renders = argument.empty() ? 300 : std::clamp(std::atoi(argument.c_str()), 10, 5000);
+		{
+			const std::lock_guard guard(eye_census_lock);
+			eye_census.clear();
+		}
+		census_slot2_missed = census_no_copy = census_bad_layout = census_world_layout = census_foreground = 0;
+		census_fg_renders = census_fg_max = census_fg_this = 0;
+		late32_no_cpu = late32_patch_failed = late32_ok = 0;
+		fallback_current = fallback_other = fallback_unknown = fallback_other_soldier = 0;
+		fallback_worst = fallback_worst_soldier = 0.0f;
+		census_fg_late = census_fg_draw_valid = census_fg_draw_foreground = 0;
+		census_after_checked = census_after_valid = census_after_foreground = 0;
+		census_fg_blocks.clear();
+		census_fg_discarded = census_fg_plain_ok = census_fg_plain_failed = census_fg_keyed_ok = census_fg_keyed_failed = census_fg_absent = 0;
+		std::fill(std::begin(census_fg_render_hist), std::end(census_fg_render_hist), 0u);
+		eye_census_renders = renders;
+		const ULONGLONG start = GetTickCount64();
+		while (eye_census_renders.load() > 0 && GetTickCount64() - start < 60000)
+		{
+			Sleep(50);
+		}
+		eye_census_renders = 0;
+		Sleep(100);
+		const std::lock_guard guard(eye_census_lock);
+		for (outcome_entry& e : eye_census)
+		{
+			e.close();
+		}
+		std::vector<outcome_entry> sorted = eye_census;
+		// The suspects first: pairs whose missed count changes from render to render.
+		std::sort(sorted.begin(), sorted.end(), [](const outcome_entry& a, const outcome_entry& b) {
+			const bool av = a.min_missed != a.max_missed, bv = b.min_missed != b.max_missed;
+			return av != bv ? av : a.renders_missed > b.renders_missed;
+		});
+		std::string text = "eyecensus: second-eye renders " + std::to_string(renders) + "; per VS/PS pair: renders seen, draws per render min-max, draws with no redirected VS block per render min-max, renders with any\n";
+		int lines = 0;
+		for (const outcome_entry& e : sorted)
+		{
+			if (e.max_missed == 0 || lines >= 40)
+			{
+				continue;
+			}
+			++lines;
+			char line[260];
+			std::snprintf(line, sizeof(line), "%s vs %p ps %p renders %llu draws %u-%u missed %u-%u in %llu blocks %u %u %u %u\n",
+				e.min_missed != e.max_missed ? "VARIES" : "steady", reinterpret_cast<void*>(e.vs), reinterpret_cast<void*>(e.ps), e.renders,
+				e.min_draws, e.max_draws, e.min_missed, e.max_missed, e.renders_missed, e.sizes[0], e.sizes[1], e.sizes[2], e.sizes[3]);
+			text += line;
+		}
+		char summary[400];
+		std::snprintf(summary, sizeof(summary),
+			"slot-2 512-byte blocks not redirected %llu: no first-eye copy %llu, not a per-view layout %llu, world camera %llu, first-person camera %llu\n"
+			"renders with a first-person block left on the first eye's camera %llu of %d (most in one %llu; renders by count 0/1/2-4/5-16/17-64/more: %u %u %u %u %u %u)\n",
+			census_slot2_missed, census_no_copy, census_bad_layout, census_world_layout, census_foreground, census_fg_renders, renders, census_fg_max,
+			census_fg_render_hist[0], census_fg_render_hist[1], census_fg_render_hist[2], census_fg_render_hist[3], census_fg_render_hist[4], census_fg_render_hist[5]);
+		text += summary;
+		std::snprintf(summary, sizeof(summary),
+			"first-person misses: arena discarded in this render %llu; plain key patched %llu / failed %llu; discard key patched %llu / failed %llu; in neither %llu\n",
+			census_fg_discarded, census_fg_plain_ok, census_fg_plain_failed, census_fg_keyed_ok, census_fg_keyed_failed, census_fg_absent);
+		text += summary;
+		std::snprintf(summary, sizeof(summary), "first-person misses from a failed late block %llu; arena read again at the draw: a per-view layout %llu, first-person %llu\n",
+			census_fg_late, census_fg_draw_valid, census_fg_draw_foreground);
+		text += summary;
+		std::snprintf(summary, sizeof(summary), "the same blocks read after the second eye's render: %llu, a per-view layout %llu, first-person %llu\n",
+			census_after_checked, census_after_valid, census_after_foreground);
+		text += summary;
+		std::snprintf(summary, sizeof(summary), "first-person blocks from the read-back fallback: camera as the first eye's own %llu, another %llu (worst %.4f m; of them in soldier space %llu, worst %.4f m), no own block %llu\n",
+			fallback_current, fallback_other, fallback_worst, fallback_other_soldier, fallback_worst_soldier, fallback_unknown);
+		text += summary;
+		std::snprintf(summary, sizeof(summary), "late 32-register blocks in the second eye: not readable %llu, patch failed %llu, patched %llu\n",
+			late32_no_cpu, late32_patch_failed, late32_ok);
+		text += summary;
+		for (const outcome_entry& e : sorted)
+		{
+			if (e.fg_missed)
+			{
+				char line[200];
+				std::snprintf(line, sizeof(line), "first-person missed: vs %p ps %p %llu draws\n", reinterpret_cast<void*>(e.vs), reinterpret_cast<void*>(e.ps), e.fg_missed);
+				text += line;
+			}
+		}
+		text += "pairs " + std::to_string(eye_census.size()) + "\n";
+		return text;
+	}
+
+	std::string eye_leak_command(const std::string& argument)
+	{
+		const int seconds = argument.empty() ? 5 : std::clamp(std::atoi(argument.c_str()), 1, 60);
+		{
+			const std::lock_guard guard(leak_lock);
+			leaks.clear();
+		}
+		const std::uint64_t renders_before = leak_render_index;
+		leak_frames = leak_draws = leak_checked = 0;
+		leak_watch = true;
+		Sleep(static_cast<DWORD>(seconds * 1000));
+		leak_watch = false;
+		Sleep(100);
+		std::string text = "eyeleak " + std::to_string(seconds) + " s: first-eye renders " + std::to_string(leak_render_index - renders_before) + ", with a draw reading the eye pass's buffer "
+			+ std::to_string(leak_frames) + "; draws checked " + std::to_string(leak_checked) + ", leaking " + std::to_string(leak_draws) + "\n";
+		const std::lock_guard guard(leak_lock);
+		std::vector<leak_entry> sorted = leaks;
+		std::sort(sorted.begin(), sorted.end(), [](const leak_entry& a, const leak_entry& b) { return a.draws > b.draws; });
+		for (const leak_entry& e : sorted)
+		{
+			char line[160];
+			std::snprintf(line, sizeof(line), "vs %p draws %llu slots vs=%x ps=%x\n", reinterpret_cast<void*>(e.shader), e.draws, e.stage_slots & 0xf, e.stage_slots >> 4);
+			text += line;
+		}
+		return text;
 	}
 
 	std::string scope_census_command(const std::string& argument)
@@ -5303,11 +5764,11 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 	{
 		char text[1024];
 		std::snprintf(text, sizeof(text), "eye_frames=%llu eye_pairs=%llu eye_rejected=%llu eye_abandoned=%llu eye_ms=%.2f eye_readback_ms=%.2f eye_windows=%u "
-			"eye_redirected=%llu eye_blocks=%llu eye_overflows=%llu eye_late=%llu eye_late_patched=%llu eye_vp_shifted=%llu eye_view_blocks=%llu "
+			"eye_redirected=%llu eye_blocks=%llu eye_overflows=%llu eye_late=%llu eye_late_patched=%llu eye_late_readback=%d/%llu eye_vp_shifted=%llu eye_view_blocks=%llu "
 			"gpu_ms eye1=%.2f eye2=%.2f scope=%.2f scope_renders=%llu scope_hidden=%llu scope_ms=%.2f (worker %llu us, wait %llu us, render %llu us, compose %llu us) "
 			"arena_discards eye1=%llu eye2=%llu stale_after_discard=%llu discard_fix=%d arena_evictions=%llu scope_exposure_guard=%d guarded=%llu unguarded=%llu",
 			frames.load(), pairs.load(), rejected.load(), abandoned.load(), extra_ms.load(), readback_ms.load(), patch_windows.load(), bindings_redirected.load(),
-			blocks_patched.load(), eye_buffer_overflows.load(), late_blocks.load(), late_patched.load(), view_projections_shifted.load(), per_view_blocks_shifted.load(),
+			blocks_patched.load(), eye_buffer_overflows.load(), late_blocks.load(), late_patched.load(), late_readback.load() ? 1 : 0, late_from_readback.load(), view_projections_shifted.load(), per_view_blocks_shifted.load(),
 			gpu_eye_ms[0].load(), gpu_eye_ms[1].load(), gpu_eye_ms[2].load(), scope_renders.load(), scope_hidden_blocks.load(), scope_ms.load(), scope_prepare_us.load(), scope_wait_us.load(), scope_render_us.load(), scope_compose_us.load(),
 			arena_discards_eye1.load(), arena_discards_eye2.load(), stale_after_discard.load(), discard_fix.load() ? 1 : 0, arena_evictions.load(),
 			scope_exposure_guard_on.load() ? 1 : 0, scope_exposure_guarded, scope_exposure_unguarded);

@@ -436,6 +436,9 @@ gun_depth_clamp = 1
 # Step 4 of the flicker brief: the scope render's own light measurement (mostly the black round its lens) is kept out of
 # the game's exposure, which otherwise brightened and pumped the whole view while a magnified sight was up. 0 = as before.
 scope_exposure_guard = 1
+# The gun flickering into the other eye's place (#162): the second eye's camera blocks that the game wrote before the
+# first eye are patched from the first eye's copy; without it about one frame in four drew the gun with the wrong camera.
+eye_late_readback = 1
 # Rifle scopes (the bolt guns' 6x-8x): the game draws their crosshair only on the zoom model, a black card. On: the
 # crosshair is read once per gun and scope (the scope's zoom parts hidden for a few frames) and drawn in the glass.
 # 0 = a plain dot in their glass.
