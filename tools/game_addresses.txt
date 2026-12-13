@@ -50,6 +50,7 @@ data static_model_vtable         0x141D358F0
 data server_soldier_vtable       0x141E67BA0
 class unlock_asset_vtable        0x141E76F40 SoldierWeaponUnlockAsset
 data attachment_asset_vtable     0x141C46540
+class kit_attachment_vtable      0x141D98A50 UnlockAsset
 data customize_data_vtable       0x141E77120
 data synced_settings_vtable      0x141C58A20
 data crosshair_widget_vtable     0x141C27240

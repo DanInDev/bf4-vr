@@ -3,7 +3,6 @@
 #include <windows.h>
 
 #include <algorithm>
-#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -41,6 +40,10 @@ namespace bfvr::weapon
 		// lea rax,[0x142BE3090] (typeinfo BFUnlockAsset); ret, and slot 0 of this vtable points at it (2026-11-19, #137).
 		constexpr std::uintptr_t attachment_asset_vtable_179547 = 0x141C46540;
 		std::uintptr_t attachment_asset_vtable() { return ::bfvr::game::at(static_cast<std::uintptr_t>(attachment_asset_vtable_179547)); }
+		// UnlockAsset, the base class of BFUnlockAsset: most grips, barrels and some optics are plain UnlockAssets
+		// (2026-12-13: the UMP-45's RX01, heavy barrel and angled grip), so a search of BFUnlockAsset alone never found a grip.
+		constexpr std::uintptr_t kit_attachment_vtable_179547 = 0x141D98A50;
+		std::uintptr_t kit_attachment_vtable() { return ::bfvr::game::at(static_cast<std::uintptr_t>(kit_attachment_vtable_179547)); }
 		constexpr std::size_t max_attachments = 8;
 		constexpr std::uintptr_t customize_data_vtable_179547 = 0x141E77120;
 		std::uintptr_t customize_data_vtable() { return ::bfvr::game::at(static_cast<std::uintptr_t>(customize_data_vtable_179547)); }     // CustomizeSoldierData (live instances)
@@ -67,7 +70,7 @@ namespace bfvr::weapon
 
 		// One pass over committed private read/write memory for objects with this vtable; the callback says stop.
 		template <typename F>
-		void scan_heap(std::uintptr_t vtable, F&& keep_going)
+		void scan_heap(std::uintptr_t vtable, F&& keep_going, std::uintptr_t also = 0)
 		{
 			std::vector<std::uintptr_t> chunk(1 << 17);
 			MEMORY_BASIC_INFORMATION region{};
@@ -89,7 +92,7 @@ namespace bfvr::weapon
 					}
 					for (std::size_t i = 0; i < done / sizeof(std::uintptr_t); ++i)
 					{
-						if (chunk[i] == vtable && !keep_going(base + offset + i * sizeof(std::uintptr_t)))
+						if ((chunk[i] == vtable || (also && chunk[i] == also)) && !keep_going(base + offset + i * sizeof(std::uintptr_t)))
 						{
 							return;
 						}
@@ -177,7 +180,7 @@ namespace bfvr::weapon
 						}
 					}
 					return left > 0;
-				});
+				}, kit_attachment_vtable());
 			}
 			std::vector<std::uintptr_t> assets;
 			for (std::size_t i = 0; i < ids.size(); ++i)
@@ -359,9 +362,9 @@ namespace bfvr::weapon
 
 	void own_crate_settings(const settings::registry& store)
 	{
-		static constexpr const char* rows[2][4] = {
-			{ "crate_primary", "crate_primary_scope", "crate_primary_magnifier", "crate_primary_accessory" },
-			{ "crate_secondary", "crate_secondary_scope", "crate_secondary_magnifier", "crate_secondary_accessory" },
+		static constexpr const char* rows[2][5] = {
+			{ "crate_primary", "crate_primary_scope", "crate_primary_magnifier", "crate_primary_accessory", "crate_primary_grip" },
+			{ "crate_secondary", "crate_secondary_scope", "crate_secondary_magnifier", "crate_secondary_accessory", "crate_secondary_grip" },
 		};
 		const std::uint64_t now = GetTickCount64();
 		for (std::uint32_t slot = 0; slot < 2; ++slot)
@@ -370,9 +373,10 @@ namespace bfvr::weapon
 			const std::string scope = store.text(rows[slot][1], "none");
 			const std::string magnifier = store.text(rows[slot][2], "none");
 			const std::string accessory = store.text(rows[slot][3], "none");
-			const bool bare = scope == "none" && magnifier == "none" && accessory == "none";
+			const std::string grip = store.text(rows[slot][4], "none");
+			const bool bare = scope == "none" && magnifier == "none" && accessory == "none" && grip == "none";
 			// One value per slot: a new gun or any attachment row starts the give once all of them have settled.
-			const std::string pick = gun == "keep" && bare ? std::string("keep") : gun + "|" + scope + "|" + magnifier + "|" + accessory;
+			const std::string pick = gun == "keep" && bare ? std::string("keep") : gun + "|" + scope + "|" + magnifier + "|" + accessory + "|" + grip;
 			if (slot_watch[slot].update(pick, now, pending.load() > 0).empty())
 			{
 				continue;
@@ -383,7 +387,7 @@ namespace bfvr::weapon
 				log::write("own crate: attachments for slot %u, but no gun in hand to fit them to", slot);
 				continue;
 			}
-			if (!give_later(target, slot, armory::kit(target, scope, magnifier, accessory)))
+			if (!give_later(target, slot, armory::kit(target, scope, magnifier, accessory, grip)))
 			{
 				slot_watch[slot].retry(now);
 			}
@@ -418,20 +422,15 @@ namespace bfvr::weapon
 			return error;
 		}
 		std::string missing;
-		for (std::string part; words >> part && call.attachments.size() < max_attachments;)
+		std::vector<std::string> wanted;
+		for (std::string part; words >> part && wanted.size() < max_attachments;)
 		{
-			if (const std::uintptr_t asset = find_unlock_asset(part, attachment_asset_vtable()))
-			{
-				call.attachments.push_back(asset);
-			}
-			else
-			{
-				missing += " " + part;
-			}
+			wanted.push_back(part);
 		}
+		call.attachments = find_attachments(wanted, missing);
 		if (!missing.empty())
 		{
-			return "error: no attachment (BFUnlockAsset) named" + missing + " (pipe unlockfind <text> lists them)";
+			return "error: no attachment named" + missing + " (pipe unlockfind <text> lists them)";
 		}
 		{
 			const std::lock_guard guard(lock);
@@ -469,7 +468,7 @@ namespace bfvr::weapon
 				++found;
 			}
 			return found < 200;
-		});
+		}, kit_attachment_vtable());
 		return out.empty() ? "unlockfind: none for " + text : out + std::to_string(found) + " attachment unlocks";
 	}
 

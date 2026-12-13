@@ -119,10 +119,12 @@ namespace bfvr::settings
 			{ "crate_primary_scope", "Weapon", "Weapon Spawner", "Its scope", "Only what this gun has; Keep: the gun in your hands", weapon::armory::scope_choices },
 			{ "crate_primary_magnifier", "Weapon", "Weapon Spawner", "Its magnifier", "Flips behind a red dot", weapon::armory::magnifier_choices },
 			{ "crate_primary_accessory", "Weapon", "Weapon Spawner", "Its accessory", "Laser, light, canted irons", weapon::armory::accessory_choices },
+			{ "crate_primary_grip", "Weapon", "Weapon Spawner", "Its grip", "Vertical, angled, stubby, potato ...: only what this gun has", weapon::armory::grip_choices },
 			{ "crate_secondary", "Weapon", "Weapon Spawner", "Second gun", "Into the second slot; then its attachments below", weapon::crate::choices },
 			{ "crate_secondary_scope", "Weapon", "Weapon Spawner", "Its scope", "Only what this gun has", weapon::armory::scope_choices },
 			{ "crate_secondary_magnifier", "Weapon", "Weapon Spawner", "Its magnifier", "Flips behind a red dot", weapon::armory::magnifier_choices },
 			{ "crate_secondary_accessory", "Weapon", "Weapon Spawner", "Its accessory", "Laser, light, canted irons", weapon::armory::accessory_choices },
+			{ "crate_secondary_grip", "Weapon", "Weapon Spawner", "Its grip", "Only what this gun has", weapon::armory::grip_choices },
 			{ "unlock_all_weapons", "Weapon", "Weapon Spawner", "All crate weapons", "Every gun in the game's weapon crates can be picked too", "" },
 
 			// HUD
