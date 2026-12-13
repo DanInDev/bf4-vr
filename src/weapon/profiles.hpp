@@ -43,6 +43,10 @@ namespace bfvr::weapon
 	// Owner 2026-11-24: the length of a box magazine below the well (metres), for a grab zone near its bottom third;
 	// 0 for a top magazine (P90), a drum, a tube, a belt or a cylinder.
 	float magazine_length_for(std::string_view unlock_name);
+	// A pistol-calibre box magazine's body (metres): width across the gun and depth front to back, the round's length plus
+	// the walls. The off hand's magazine grips are the game's own on rifle magazines (AK-12, SCAR-H: 7.5 cm deep); on these
+	// thin ones the fingers close on this size instead of holding air. False: a rifle magazine (the grips fit it).
+	bool thin_magazine_for(std::string_view unlock_name, float& width, float& depth);
 	// The way this gun's magazine leaves its well, measured from the game's empty reload: degrees from straight down (gun
 	// -y) in the gun's mid-plane, + forward along the barrel. False: straight down (the reference, AK-12 and SCAR-H).
 	bool magazine_way_out_for(std::string_view unlock_name, float& degrees);

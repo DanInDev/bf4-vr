@@ -387,6 +387,21 @@ int main()
 			expect(!support_slide_limits_for(gun, back, forward), "a long handguard keeps the settings' range");
 		}
 	}
+	{
+		// Thin magazines: pistol-calibre bodies, well under the 7.5 cm rifle magazine the game's grips hold.
+		float width = 0.0f, depth = 0.0f;
+		const char* thin[] = { "U_CBJ-MS", "U_Scorpion", "U_JS2", "U_MX4", "U_PP2000", "U_UMP45" };
+		for (const char* gun : thin)
+		{
+			expect(thin_magazine_for(gun, width, depth) && width >= 0.02f && width <= 0.03f && depth >= 0.03f && depth <= 0.045f,
+				"a pistol-calibre magazine: 2-3 cm wide, 3-4.5 cm deep");
+		}
+		const char* rifle[] = { "U_AK12", "U_SCAR-H", "U_MK11", "U_M39EBR", "U_SVD12", "U_MagpulPDR", "U_P90", "U_M416" };
+		for (const char* gun : rifle)
+		{
+			expect(!thin_magazine_for(gun, width, depth), "a rifle magazine (or the P90's top one) keeps the game's grip");
+		}
+	}
 	if (failures == 0)
 	{
 		std::printf("gun_traits: all checks passed\n");

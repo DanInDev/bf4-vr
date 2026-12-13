@@ -2325,3 +2325,19 @@ its right side, eye shots brightened in a script.
   (thumb tip and index middle) may lie off the knob. The CBJ-MS has no handle point at all (its reload's hand was too
   loose, `variant-default`); the real gun's handle position was not found (Uzi-derived receiver).
 - Dead end for views: `Wep_Aim` cannot give the gun's front for a cap (it hangs from the spine, not the gun).
+
+## The magazine hand on thin magazines (2026-12-13)
+
+- Checked on the monitor (Release, Shanghai, fake hands, the gun seen from its right side): the off hand on the seated
+  magazine, pulling it out along the rail, and a new one from the chest pouch, on 16 guns (AK-12, SCAR-H, 8 PDWs, 6 DMRs).
+- The held magazine uses one of two grips captured from the game (AK-12, SCAR-H), both for a 7.5 cm deep rifle magazine.
+  They fit the AK and AR rifles and the DMRs. On the pistol-calibre magazines (MX4, CZ-3A1, PP-2000, UMP-45, CBJ-MS, JS2)
+  the hand stayed open with the thin magazine standing in the gap. Worse, the game's own hand takes these near the base
+  plate (`magazine_grab_for`: MX4 13.7 cm, CZ-3A1 11.7 cm below the top), so with the rifle grip three fingers were
+  below the magazine.
+- Fix (setting `magazine_fit`): `weapon::thin_magazine_for` gives each such gun's magazine body (width, depth: the round
+  plus the walls). For those guns the hand holds it at the grip's own depth (no per-gun hold drop, snap or lock depth),
+  and `close_authored_on_thin` closes each finger from the grip until it touches that body (held, on the rail, or
+  seated while snapped). Pipe `fingers` `thin_fit=1` and the per-finger gaps.
+- Not judged: the bullpups' magazines (P90 on top, PDW-R, QBU-88, RFB behind the grip) are hidden by the gun hand from
+  the side. The P90 and PDW-R new-magazine path from the pouch did not take a magazine in this scripted test.
