@@ -1162,6 +1162,7 @@ namespace bfvr::weapon
 				}
 				thin_hold = thin_width > 0.0f;
 				body::set_thin_magazine(thin_width, thin_depth);
+				body::set_top_magazine(magazine_fit_on.load(std::memory_order_relaxed) && traits_for(weapon.name).feed == feed::top);
 			}
 			frame.pump = gun.profile().manual_cycle && traits_for(weapon.name).cycle == cycle::pump;
 			frame.cup_grip = pistol_cup(); // #99
