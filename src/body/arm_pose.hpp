@@ -388,6 +388,10 @@ namespace bfvr::body
 	// hand takes the game's magazine grip on it (AK or AR variant) with those fingers, and after the grab
 	// eases back to the controller with the magazine in it. weight 0 = off.
 	void set_magazine_snap(float weight, bool ak, float grab_depth = 0.0f); // grab_depth: down the magazine from its top, metres
+	// The gun in hand's magazine body when it is thinner than the rifle magazine the game's grips hold (metres; 0: a rifle
+	// magazine, the grip as authored). Set: the off hand's fingers close from that grip until they touch it (weapon::
+	// thin_magazine_for, live setting magazine_fit).
+	void set_thin_magazine(float width, float depth);
 	// Grip lock (weapon/physical_reload): the drawn off hand holds the magazine at this pose (its top,
 	// Wep_Mag, and rotation, OpenXR LOCAL) with the game's magazine grip, blended by weight.
 	struct magazine_lock_pose

@@ -207,6 +207,37 @@ namespace bfvr::weapon
 		return kind == feed::box || kind == feed::rock ? 0.19f : 0.0f;
 	}
 
+	bool thin_magazine_for(std::string_view unlock_name, float& width, float& depth)
+	{
+		struct size
+		{
+			std::string_view name;
+			float width;
+			float depth;
+		};
+		// Monitor 2026-12-13: the game's AR grip held these magazines in an open hand, thumb and fingers 2 cm off each side.
+		// Depth: the cartridge's overall length plus ~5 mm of walls (9x19 29.7 mm, 6.5x25 CBJ 35 mm, .45 ACP 32.4 mm);
+		// width: a double stack of that case.
+		static constexpr size table[] = {
+			{ "U_Scorpion", 0.026f, 0.035f },
+			{ "U_JS2", 0.025f, 0.035f },
+			{ "U_MX4", 0.024f, 0.034f },
+			{ "U_PP2000", 0.025f, 0.035f },
+			{ "U_CBJ-MS", 0.025f, 0.040f },
+			{ "U_UMP45", 0.028f, 0.038f },
+		};
+		for (const size& gun : table)
+		{
+			if (gun.name == unlock_name)
+			{
+				width = gun.width;
+				depth = gun.depth;
+				return true;
+			}
+		}
+		return false;
+	}
+
 	float magazine_hold_drop(std::string_view unlock_name)
 	{
 		float grab[3]{};

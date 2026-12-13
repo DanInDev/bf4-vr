@@ -413,6 +413,10 @@ namespace bfvr::weapon
 		float handle_in_gun[3]{};
 		// #40: the open off hand snapping onto the seated magazine, eased in quickly and out more slowly (the
 		// hand returns to the controller after the grab with the magazine in it).
+		std::atomic<bool> magazine_fit_on{ true }; // setting magazine_fit: fingers close on thin magazines (thin_magazine_for)
+		// The gun in hand has a thin magazine and magazine_fit is on: the hand holds it by its body at the grip's own depth
+		// (the game's hand takes these near the base plate, where the rifle grip's fingers found nothing to close on).
+		bool thin_hold{};
 		std::atomic<bool> magazine_snapping{ true }; // always on since #48 (was magazine_snap)
 		std::atomic<float> magazine_reach{ 0.13f };   // #57: the magazine zone's reach (low chest down to the off-side hip)
 		float snap_weight{};
@@ -431,7 +435,7 @@ namespace bfvr::weapon
 			if (target > 0.0f)
 			{
 				snap_ak = ak;
-				snap_depth = result->magazine_grab_depth;
+				snap_depth = thin_hold ? 0.0f : result->magazine_grab_depth;
 			}
 			body::set_magazine_snap(snap_weight, snap_ak, snap_depth);
 		}
@@ -454,7 +458,7 @@ namespace bfvr::weapon
 			if (target > 0.0f)
 			{
 				lock_pose.ak = ak;
-				lock_pose.grab_depth = result->lock_grab_depth;
+				lock_pose.grab_depth = thin_hold ? 0.0f : result->lock_grab_depth;
 				lock_pose.position[0] = result->lock_position.x;
 				lock_pose.position[1] = result->lock_position.y;
 				lock_pose.position[2] = result->lock_position.z;
@@ -886,6 +890,11 @@ namespace bfvr::weapon
 		palming = enabled;
 	}
 
+	void set_magazine_fit(bool on)
+	{
+		magazine_fit_on = on;
+	}
+
 	void set_magazine_snapping(bool enabled)
 	{
 		magazine_snapping = enabled;
@@ -1145,6 +1154,15 @@ namespace bfvr::weapon
 			frame.magazine_grab = { grab[0], grab[1], grab[2] };
 			frame.has_way_out = per_gun && magazine_way_out_for(weapon.name, frame.way_out_degrees);
 			frame.magazine_length = magazine_length_for(weapon.name); // owner 2026-11-24: grabbed near its bottom third
+			{
+				float thin_width = 0.0f, thin_depth = 0.0f;
+				if (!(magazine_fit_on.load(std::memory_order_relaxed) && thin_magazine_for(weapon.name, thin_width, thin_depth)))
+				{
+					thin_width = thin_depth = 0.0f;
+				}
+				thin_hold = thin_width > 0.0f;
+				body::set_thin_magazine(thin_width, thin_depth);
+			}
 			frame.pump = gun.profile().manual_cycle && traits_for(weapon.name).cycle == cycle::pump;
 			frame.cup_grip = pistol_cup(); // #99
 			// #94: the hand pumps it, so the game's stroke after every shot is not drawn (keyed by the gun's ammo object).
@@ -1332,7 +1350,7 @@ namespace bfvr::weapon
 			pose.ak = gun.profile().kind == variant::ak;
 			pose.shell = gun.profile().tube;
 			pose.speedloader = gun.profile().revolver;
-			pose.hold_drop = settings::global().boolean("magazine_by_gun", true) ? magazine_hold_drop(weapon.name) : 0.0f;
+			pose.hold_drop = settings::global().boolean("magazine_by_gun", true) && !thin_hold ? magazine_hold_drop(weapon.name) : 0.0f;
 			pose.position[0] = result.magazine_position.x;
 			pose.position[1] = result.magazine_position.y;
 			pose.position[2] = result.magazine_position.z;

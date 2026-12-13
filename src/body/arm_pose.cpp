@@ -492,6 +492,10 @@ namespace bfvr::body
 		std::atomic<float> support_forward{ 0.08f };
 		// The gun in hand's own caps on that range (weapon::support_slide_limits_for: short PDWs), negative: none.
 		std::atomic<float> support_cap_back{ -1.0f };
+		// set_thin_magazine: the gun's pistol-calibre magazine body (0: a rifle magazine), and this frame's closing on it.
+		std::atomic<float> thin_width{ 0.0f };
+		std::atomic<float> thin_depth{ 0.0f };
+		bool thin_fitted{};
 		std::atomic<float> support_cap_forward{ -1.0f };
 		float capped_slide(float setting, float cap)
 		{
@@ -2682,6 +2686,100 @@ namespace bfvr::body
 		// Eases a hand's fingers into this frame's authored grip (over ~50 ms) and out of it. The grips are the
 		// left hand's; on the right hand each local rotation is mirrored (the bone axes mirror in z,
 		// fingers::mirrored_hand).
+		// Thin magazines (set_thin_magazine): the game's grips hold a 7.5 cm deep rifle magazine, so a pistol-calibre one
+		// stood in an open hand (monitor 2026-12-13, MX4, Scorpion, PP-2000). From that grip each finger closes towards its
+		// fist until a joint or its tip touches the magazine's body: where the grip holds it, or seated in the gun while the
+		// hand snaps or is locked onto it. Never opened past the grip. Runs after apply_authored.
+		void close_authored_on_thin(ik::bone_transform* local)
+		{
+			thin_fitted = false;
+			const float width = thin_width.load(std::memory_order_relaxed);
+			const float depth = thin_depth.load(std::memory_order_relaxed);
+			const authored_grip* grip = authored_shown;
+			if (width <= 0.0f || depth <= 0.0f || palm_contact || authored_weight < 0.5f || authored_hand_shown != 0
+				|| (grip != &magazine_grip_ak && grip != &magazine_grip_ar) || rig.arms[0].hand < 0 || rig.magazine < 0 || rig.weapon < 0)
+			{
+				return;
+			}
+			const ik::quat seated = ik::conjugate(ik::model_of(local, rig.parents, rig.weapon).rotation) * ik::model_of(local, rig.parents, rig.magazine).rotation;
+			ik::vec3 top;
+			ik::quat rotation;
+			if (magazine_request.detached)
+			{
+				// Held (as attach_held_magazine places it with the grip fully in) or on the rail with the hand locked to it
+				// (the hand placed so the grip holds it there; the thin magazine's lock has no grab depth).
+				const ik::bone_transform hand = ik::model_of(local, rig.parents, rig.arms[0].hand);
+				const float shift = magazine_request.in_hand ? contact::authored_grip_shift(magazine_request.hold_drop, grip == &magazine_grip_ak) : 0.0f;
+				rotation = ik::normalize(hand.rotation * grip->magazine_rotation);
+				top = hand.position + ik::rotate(hand.rotation, grip->magazine) + ik::rotate(rotation, ik::vec3{ 0.0f, shift, 0.0f });
+			}
+			else
+			{
+				const ik::bone_transform in_gun = ik::model_of(local, rig.parents, rig.magazine);
+				top = in_gun.position;
+				rotation = in_gun.rotation;
+			}
+			contact::magazine_size size = magazine_body;
+			size.width = width;
+			size.depth = depth;
+			const contact::box body = contact::magazine_box(top, rotation, seated, size);
+			for (int finger = 0; finger < fingers::count; ++finger)
+			{
+				const int (&joints)[fingers::joints] = rig.finger_bones[0][finger];
+				const int tip = rig.finger_tips[0][finger];
+				if (tip <= 0 || joints[0] <= 0)
+				{
+					continue;
+				}
+				const auto which = static_cast<fingers::finger>(finger);
+				ik::quat held[fingers::joints];
+				float from[fingers::joints]{};
+				float to[fingers::joints]{};
+				for (int joint = 0; joint < fingers::joints; ++joint)
+				{
+					if (joints[joint] <= 0)
+					{
+						continue;
+					}
+					held[joint] = local[joints[joint]].rotation;
+					from[joint] = fingers::bend_of(held[joint]);
+					const float open = fingers::bend_at(which, joint, 0.0f);
+					const float fist = fingers::bend_at(which, joint, 1.0f);
+					to[joint] = (fist - from[joint]) * (fist - open) > 0.0f ? fist : from[joint];
+				}
+				float nearest = 0.0f;
+				const auto touching = [&](float t) {
+					for (int joint = 0; joint < fingers::joints; ++joint)
+					{
+						if (joints[joint] > 0)
+						{
+							local[joints[joint]].rotation = fingers::with_bend(held[joint], from[joint] + (to[joint] - from[joint]) * t);
+						}
+					}
+					nearest = 1e9f;
+					for (const int point : { joints[1], joints[2], tip })
+					{
+						if (point > 0)
+						{
+							nearest = std::fmin(nearest, contact::signed_distance(body, ik::model_of(local, rig.parents, point).position));
+						}
+					}
+					return nearest <= finger_radius;
+				};
+				touching(contact::close_until(touching, 0.0f, 1.0f));
+				cup_gap_mm[finger] = (nearest - finger_radius) * 1000.0f;
+				for (int joint = 0; joint < fingers::joints; ++joint)
+				{
+					if (joints[joint] > 0)
+					{
+						finger_memory[0][finger][joint].written = local[joints[joint]];
+						finger_memory[0][finger][joint].has_written = true;
+					}
+				}
+			}
+			thin_fitted = true;
+		}
+
 		void apply_authored(ik::bone_transform* local, float seconds)
 		{
 			if (authored && (authored != authored_shown || authored_hand != authored_hand_shown))
@@ -2940,6 +3038,7 @@ namespace bfvr::body
 				}
 			}
 			apply_authored(local, seconds);
+			close_authored_on_thin(local);
 			apply_tweaks(local, seconds);
 			// The inside of the racking hand's index curl, for the next racking hold.
 			const int rack = racking_hand();
@@ -4285,6 +4384,13 @@ namespace bfvr::body
 		lock_request.weight = std::isfinite(pose.weight) ? std::fmax(0.0f, std::fmin(1.0f, pose.weight)) : 0.0f;
 	}
 
+	void set_thin_magazine(float width, float depth)
+	{
+		const bool valid = std::isfinite(width) && std::isfinite(depth) && width > 0.0f && depth > 0.0f;
+		thin_width = valid ? std::fmin(width, 0.1f) : 0.0f;
+		thin_depth = valid ? std::fmin(depth, 0.1f) : 0.0f;
+	}
+
 	void set_magazine_snap(float weight, bool ak, float grab_depth)
 	{
 		const std::lock_guard guard(rig_lock);
@@ -4345,10 +4451,10 @@ namespace bfvr::body
 		if (length > 0 && length < static_cast<int>(sizeof(text)))
 		{
 			std::snprintf(text + length, sizeof(text) - length,
-				"\nmagazine palm_up=%.2f on_palm=%.2f gap_mm thumb..pinky=%.0f %.0f %.0f %.0f %.0f"
+				"\nmagazine palm_up=%.2f on_palm=%.2f thin_fit=%d gap_mm thumb..pinky=%.0f %.0f %.0f %.0f %.0f"
 				"\nrack_grip=%s pinching=%d underhand=%d stroke_palm_up=%.2f thumb_gap_mm=%.0f pinch_in_hand=(%.3f,%.3f,%.3f)"
 				"\nauthored=%s weight=%.2f palm_contact=%d caught_beside=%d rack_fist_grip_minus_knob=(%.3f,%.3f,%.3f) %.3f measured=%d"
-				" held_top_above_fist=(%.3f,%.3f,%.3f) hold_drop=%.3f held=%d", cup_palm_up, cup_weight, cup_gap_mm[0], cup_gap_mm[1], cup_gap_mm[2], cup_gap_mm[3], cup_gap_mm[4],
+				" held_top_above_fist=(%.3f,%.3f,%.3f) hold_drop=%.3f held=%d", cup_palm_up, cup_weight, thin_fitted ? 1 : 0, cup_gap_mm[0], cup_gap_mm[1], cup_gap_mm[2], cup_gap_mm[3], cup_gap_mm[4],
 				rack_grip.load() == 0 ? "pinch" : rack_grip.load() == 1 ? "hook" : rack_grip.load() == 2 ? "auto" : fisting ? (handle_request.underhand ? "fist(under)" : "fist(over)") : "fist", pinching ? 1 : 0, hooking_under ? 1 : 0, rack_palm_up, pinch_gap_mm, pinch_in_hand.x, pinch_in_hand.y, pinch_in_hand.z,
 				authored_shown == &pinch_grip ? "pinch" : authored_shown == &magazine_grip_ak ? "magazine_ak"
 					: authored_shown == &magazine_grip_ar ? "magazine_ar" : "none",
