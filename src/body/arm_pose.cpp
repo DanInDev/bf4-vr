@@ -462,6 +462,26 @@ namespace bfvr::body
 		bool has_knife_fist{};
 		ik::vec3 knife_grip_in_anchor;
 		bool has_knife_grip{};
+		// #76 (owner 2026-11-16): the game's knife attack spins Wep_Root 103-113 degrees in the hand and animates the 34
+		// bones below it (the mesh hangs on one of them); the hand followed Wep_Root and twirled. The knife is held as it
+		// rests in the hand: Wep_Root in the hand and every bone below it, taken once the drawn knife has been still for
+		// steady_after seconds (kept for the session, so a quick knife from the melee gesture holds too). Pipe
+		// `arms knifehold 0|1` compares.
+		struct knife_rest_state
+		{
+			bool valid{};
+			bool below[max_bones]{};
+			ik::bone_transform root_in_hand;
+			ik::bone_transform locals[max_bones];
+			bool mapped{}; // below[] filled for the current rig (reset with every new rig)
+			double drawn_at{ -1.0 };
+			ik::quat last_in_hand;
+			double still_since{ -1.0 };
+			unsigned long long held_frames{};
+		};
+		knife_rest_state knife_rest;
+		std::atomic<bool> knife_hold_on{ true };
+		constexpr double knife_steady_after = 0.6; // seconds Wep_Root keeps within 3 degrees in the hand
 		// Until measured in this run (a capture with the hand on it): the U_Knife's grip in its own frame (monitor 2026-11-16).
 		// Two captures gave (0.017 0.157 0.124) and (-0.016 0.006 0.124): the second, on the knife's axis, is used.
 		const ik::vec3 knife_grip_default{ -0.0161f, 0.0063f, 0.1241f };
@@ -952,6 +972,7 @@ namespace bfvr::body
 				magazine_memory = {};
 				slide_memory = {};
 				points = {};
+				knife_rest = {};
 				edited_count = 0;
 				for (const ik::arm_bones& arm : rig.arms)
 				{
@@ -1150,6 +1171,81 @@ namespace bfvr::body
 			goal.hand = nlerp(goal.hand, hand, weight);
 		}
 
+		// #76: see knife_rest_state. Rest = Wep_Root steady in the hand (the idle hold); the attack's spin is never steady.
+		void hold_knife_at_rest(ik::bone_transform* local)
+		{
+			const int hand = rig.arms[1].hand;
+			if (rig.weapon < 0 || hand < 0 || !knife_in_hand.load(std::memory_order_relaxed))
+			{
+				knife_rest.drawn_at = knife_rest.still_since = -1.0;
+				return;
+			}
+			if (!knife_rest.mapped)
+			{
+				knife_rest.mapped = true;
+				for (int bone = 0; bone < rig.bones; ++bone)
+				{
+					for (int up = rig.parents[bone]; up >= 0; up = rig.parents[up])
+					{
+						if (up == rig.weapon)
+						{
+							knife_rest.below[bone] = true;
+							break;
+						}
+					}
+				}
+			}
+			const double now = steady_seconds();
+			const ik::bone_transform hand_model = ik::model_of(local, rig.parents, hand);
+			const ik::bone_transform in_hand = ik::compose(ik::inverse(hand_model), ik::model_of(local, rig.parents, rig.weapon));
+			if (knife_rest.drawn_at < 0.0)
+			{
+				knife_rest.drawn_at = now;
+				knife_rest.still_since = -1.0;
+			}
+			else
+			{
+				const ik::quat& a = in_hand.rotation;
+				const ik::quat& b = knife_rest.last_in_hand;
+				const float d = std::fabs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w);
+				const bool still = d >= 0.99966f; // within ~3 degrees of the last frame's
+				knife_rest.still_since = !still ? -1.0 : knife_rest.still_since < 0.0 ? now : knife_rest.still_since;
+			}
+			knife_rest.last_in_hand = in_hand.rotation;
+			if (!knife_rest.valid && knife_rest.still_since >= 0.0 && now - knife_rest.still_since >= knife_steady_after)
+			{
+				knife_rest.root_in_hand = in_hand;
+				for (int bone = 0; bone < rig.bones; ++bone)
+				{
+					if (knife_rest.below[bone])
+					{
+						knife_rest.locals[bone] = local[bone];
+					}
+				}
+				knife_rest.valid = true;
+				log::write("arms: knife rest taken (Wep_Root in hand rot %.3f %.3f %.3f %.3f)", in_hand.rotation.x, in_hand.rotation.y,
+					in_hand.rotation.z, in_hand.rotation.w);
+			}
+			if (!knife_rest.valid || !knife_hold_on.load(std::memory_order_relaxed))
+			{
+				return;
+			}
+			// Wep_Root at rest in the hand (the hand solve below then keeps the hand still), its bones at rest; the game's
+			// scale is kept (scale 0 is how it hides parts).
+			ik::bone_transform root = ik::compose(hand_model, knife_rest.root_in_hand);
+			root.scale = ik::model_of(local, rig.parents, rig.weapon).scale;
+			ik::set_model_transform(local, rig.parents, rig.weapon, root);
+			for (int bone = 0; bone < rig.bones; ++bone)
+			{
+				if (knife_rest.below[bone])
+				{
+					local[bone].position = knife_rest.locals[bone].position;
+					local[bone].rotation = knife_rest.locals[bone].rotation;
+				}
+			}
+			++knife_rest.held_frames;
+		}
+
 		// Called with rig_lock held, before the conversion: the arms reach for the controllers.
 		void edit_arms(ik::bone_transform* local)
 		{
@@ -1167,6 +1263,7 @@ namespace bfvr::body
 				}
 				bone.has_written = false;
 			}
+			hold_knife_at_rest(local);
 			last_arms[0].solved = last_arms[1].solved = false;
 			geometry.valid = rig.weapon >= 0;
 			if (geometry.valid)
@@ -3831,6 +3928,11 @@ namespace bfvr::body
 		knife_in_hand = knife;
 	}
 
+	void set_knife_hold(bool on)
+	{
+		knife_hold_on = on;
+	}
+
 	void set_gun_hand_item(bool item)
 	{
 		hand_item_in_gun_hand = item;
@@ -4633,13 +4735,13 @@ namespace bfvr::body
 			"controllers left=%d right=%d targets left=%d right=%d\n"
 			"fk_error=%.5f fk_error_conjugate=%.5f check_age_ms=%llu\n"
 			"camera_joint pos=%s rot=(%.4f,%.4f,%.4f,%.4f) right=%s up=%s back=%s scale=%.3f\n"
-			"knife=%d wep_root_in_camera=(%.3f,%.3f,%.3f,%.3f) torso_follow=%d torso_deg=%.1f\n"
+			"knife=%d knife_rest=%d knife_hold=%d knife_held_frames=%llu wep_root_in_camera=(%.3f,%.3f,%.3f,%.3f) torso_follow=%d torso_deg=%.1f\n"
 			"palette camera=(%.3f,%.3f,%.3f) wep_root=(%.3f,%.3f,%.3f) reference=(%.3f,%.3f,%.3f)\n",
 			ik_enabled.load() ? 1 : 0, rig.camera >= 0 ? rig.name : "-", rig.bones, conversions.load(), matched.load(), solved.load(),
 			hands.valid[0] ? 1 : 0, hands.valid[1] ? 1 : 0, hand_targets[0].active ? 1 : 0, hand_targets[1].active ? 1 : 0,
 			r.fk_error, r.fk_error_conjugate, r.at ? GetTickCount64() - r.at : 0ull,
 			v(r.camera.position, a), q.x, q.y, q.z, q.w, v(ik::rotate(q, { 1, 0, 0 }), b), v(ik::rotate(q, { 0, 1, 0 }), c),
-			v(ik::rotate(q, { 0, 0, 1 }), d), r.camera.scale, knife_in_hand.load() ? 1 : 0, r.weapon_in_camera.x, r.weapon_in_camera.y,
+			v(ik::rotate(q, { 0, 0, 1 }), d), r.camera.scale, knife_in_hand.load() ? 1 : 0, knife_rest.valid ? 1 : 0, knife_hold_on.load() ? 1 : 0, knife_rest.held_frames, r.weapon_in_camera.x, r.weapon_in_camera.y,
 			r.weapon_in_camera.z, r.weapon_in_camera.w, torso_follow.load() ? 1 : 0, torso_report.load() * 57.29578f,
 			r.palette_camera.x, r.palette_camera.y, r.palette_camera.z, r.palette_weapon.x, r.palette_weapon.y, r.palette_weapon.z,
 			r.reference.x, r.reference.y, r.reference.z);

@@ -33,6 +33,8 @@ namespace bfvr::body
 	// The knife is in the gun hand: its animated hand is not a gun grip, so the knife itself is turned
 	// to the controller (blade along the aim, edge down) and the hand holds it as animated.
 	void set_knife_in_hand(bool knife);
+	// #76, pipe `arms knifehold 0|1`: the knife held at its rest in the hand through the game's attack (on by default).
+	void set_knife_hold(bool on);
 	// #68: the hand grenade or the C4 detonator is drawn in the gun hand; with gun_hand_pose neutral it is held by
 	// the controller grip. Other gadgets (launchers) keep their own hold.
 	void set_gun_hand_item(bool item);

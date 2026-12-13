@@ -775,6 +775,11 @@ namespace bfvr::control
 					body::force_empty_hands(state == "1" ? 1 : state == "0" ? 0 : -1);
 					return "empty hands forced: " + state;
 				}
+				if (argument.rfind("knifehold ", 0) == 0)
+				{
+					body::set_knife_hold(argument.substr(10) == "1");
+					return "knife hold: " + argument.substr(10);
+				}
 				return body::report();
 			}
 			if (command == "fingers")

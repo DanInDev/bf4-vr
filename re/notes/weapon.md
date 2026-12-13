@@ -2346,3 +2346,16 @@ its right side, eye shots brightened in a script.
   and with the rifle grip it stuck out of the hand at about 45 degrees, held by one end. It now has the game's own P90
   grip (`magazine_grip_p90`, re/notes/skeleton.md "Authored grips"). From the
   rear (yaw -30) the gun forearm runs tight along the AUG's seated magazine: whether it passes through is for the headset.
+
+## The knife held still through its attack (#76, 2026-12-13)
+
+- The game's knife attack spins Wep_Root 103-113 degrees in the hand and animates the 34 bones below it (the mesh hangs on
+  one of them); the hand followed Wep_Root and twirled. Holding only Wep_Root failed (2026-12-04: the blade floated off on
+  its own bones). Now `hold_knife_at_rest` (body/arm_pose.cpp) keeps Wep_Root at its rest place in the hand **and** every
+  bone below it at its rest local transform (the game's scale kept: scale 0 hides parts). The rest is taken once the drawn
+  knife's Wep_Root has kept within 3 degrees in the hand for 0.6 s; kept until the next rig, so the melee gesture's quick
+  knife (in hand ~0.3 s) holds too once a knife was drawn.
+- Monitor (Release, Shanghai, `holster knife` with BF4 in front, fake hand `fakehand 75 0 ... 0.05 -0.05 -0.40`: blade
+  side-on in view; straight ahead it hides behind the fist): hold off, the knife spins in the hand at 100-600 ms after RT;
+  hold on, hand and knife unchanged in every shot. Pipe `arms knifehold 0|1`, `arms` shows `knife_rest= knife_held_frames=`.
+- Open: a quick knife before any knife was drawn this session still twirls (no rest yet).
