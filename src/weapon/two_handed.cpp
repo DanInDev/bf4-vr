@@ -34,7 +34,6 @@ namespace bfvr::weapon
 	{
 		std::atomic<bool> enabled{ true };
 		std::atomic<bool> pistol_hold_on{ true }; // setting pistol_two_hands (#99)
-		std::atomic<bool> slide_per_gun{ true };  // setting support_slide_per_gun: the short PDWs' caps on the off hand's slide
 		std::atomic<float> convergence{ 25.0f };
 		std::atomic<bool> shot_from_gun{ true }; // live setting shot_line
 		bool sight_line{};                        // the drawn line is the gun's measured sight, not its barrel
@@ -127,11 +126,6 @@ namespace bfvr::weapon
 	void set_pistol_two_hands(bool on)
 	{
 		pistol_hold_on = on;
-	}
-
-	void set_support_slide_per_gun(bool on)
-	{
-		slide_per_gun = on;
 	}
 
 	namespace
@@ -315,7 +309,7 @@ namespace bfvr::weapon
 			}
 			// The gun's own caps on the off hand's slide (short PDWs), with the grip read.
 			float cap_back = -1.0f, cap_forward = -1.0f;
-			if (!(slide_per_gun.load(std::memory_order_relaxed) && sight.valid && support_slide_limits_for(sight.weapon, cap_back, cap_forward)))
+			if (!(sight.valid && support_slide_limits_for(sight.weapon, cap_back, cap_forward)))
 			{
 				cap_back = cap_forward = -1.0f;
 			}

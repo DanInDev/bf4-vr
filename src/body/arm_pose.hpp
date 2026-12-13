@@ -390,10 +390,10 @@ namespace bfvr::body
 	void set_magazine_snap(float weight, bool ak, float grab_depth = 0.0f); // grab_depth: down the magazine from its top, metres
 	// The gun in hand's magazine body when it is thinner than the rifle magazine the game's grips hold (metres; 0: a rifle
 	// magazine, the grip as authored). Set: the off hand's fingers close from that grip until they touch it (weapon::
-	// thin_magazine_for, live setting magazine_fit).
+	// thin_magazine_for).
 	void set_thin_magazine(float width, float depth);
 	// The gun's magazine lies on top (the P90): the off hand holds it with the game's own P90 grip instead of a rifle
-	// magazine's (it stuck out of the hand like a stick; live setting magazine_fit).
+	// magazine's (it stuck out of the hand like a stick).
 	void set_top_magazine(bool top);
 	// Grip lock (weapon/physical_reload): the drawn off hand holds the magazine at this pose (its top,
 	// Wep_Mag, and rotation, OpenXR LOCAL) with the game's magazine grip, blended by weight.

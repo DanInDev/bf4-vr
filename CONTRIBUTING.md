@@ -18,8 +18,8 @@ Open pull requests against **`dev`**. A pull request against `main` is retargete
   tools compile.
 - Say what you checked in the game and what only a headset can judge. A change that needs the headset gets a row in
   [docs/HEADSET-TESTS.md](docs/HEADSET-TESTS.md).
-- Conventions: C++20, MSVC, tabs, `bfvr::` namespaces. Every new feature gets a live on/off setting, a row on the in-VR
-  settings panel and a line in `tools/bfvr.ini.example`. New engine-free logic gets a unit test under `tests/`.
+- Conventions: C++20, MSVC, tabs, `bfvr::` namespaces. A fix that makes something right is simply on; a setting (with a
+  panel row and a line in `tools/bfvr.ini.example`) is only for a real player choice or a value to tune. New engine-free logic gets a unit test under `tests/`.
   Every engine address is verified (bytes or prologue) before it is hooked, with the evidence in `re/notes/`.
 
 ## Releases

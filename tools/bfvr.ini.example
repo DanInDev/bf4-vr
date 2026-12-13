@@ -324,13 +324,6 @@ forearm_twist = 0.7
 # own camera into your view, which turned them with your head (the spot off to the side you looked). Pipe `fplight`.
 support_slide_back = 0.06
 support_slide_forward = 0.08
-# Short PDWs (CBJ-MS, CZ-3A1, JS2, MX4, P90, PDW-R, PP-2000, UMP-45): the range above narrowed to what their short
-# front holds (the P90's front loop, the PP-2000's guard), so the off hand never holds air in front of the gun.
-support_slide_per_gun = 1
-# Thin pistol-calibre magazines (CBJ-MS, CZ-3A1, JS2, MX4, PP-2000, UMP-45): the off hand's fingers close on the
-# magazine instead of the game's rifle-magazine grip, which held them in an open hand; the P90's top magazine lies flat
-# in the game's own P90 grip (the rifle grip held it like a stick).
-magazine_fit = 1
 # rack_grip fist: where the fist sits against the charging handle's knob (metres, the gun's frame): overhand out on
 # the handle's side and up, underhand out and down, so it holds the knob from outside the gun. Panel page Skeleton.
 rack_over_out = 0.005

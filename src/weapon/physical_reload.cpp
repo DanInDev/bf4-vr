@@ -413,8 +413,7 @@ namespace bfvr::weapon
 		float handle_in_gun[3]{};
 		// #40: the open off hand snapping onto the seated magazine, eased in quickly and out more slowly (the
 		// hand returns to the controller after the grab with the magazine in it).
-		std::atomic<bool> magazine_fit_on{ true }; // setting magazine_fit: fingers close on thin magazines (thin_magazine_for)
-		// The gun in hand has a thin magazine and magazine_fit is on: the hand holds it by its body at the grip's own depth
+		// The gun in hand has a thin magazine (thin_magazine_for): the hand holds it by its body at the grip's own depth
 		// (the game's hand takes these near the base plate, where the rifle grip's fingers found nothing to close on).
 		bool thin_hold{};
 		std::atomic<bool> magazine_snapping{ true }; // always on since #48 (was magazine_snap)
@@ -890,11 +889,6 @@ namespace bfvr::weapon
 		palming = enabled;
 	}
 
-	void set_magazine_fit(bool on)
-	{
-		magazine_fit_on = on;
-	}
-
 	void set_magazine_snapping(bool enabled)
 	{
 		magazine_snapping = enabled;
@@ -1156,13 +1150,13 @@ namespace bfvr::weapon
 			frame.magazine_length = magazine_length_for(weapon.name); // owner 2026-11-24: grabbed near its bottom third
 			{
 				float thin_width = 0.0f, thin_depth = 0.0f;
-				if (!(magazine_fit_on.load(std::memory_order_relaxed) && thin_magazine_for(weapon.name, thin_width, thin_depth)))
+				if (!thin_magazine_for(weapon.name, thin_width, thin_depth))
 				{
 					thin_width = thin_depth = 0.0f;
 				}
 				thin_hold = thin_width > 0.0f;
 				body::set_thin_magazine(thin_width, thin_depth);
-				body::set_top_magazine(magazine_fit_on.load(std::memory_order_relaxed) && traits_for(weapon.name).feed == feed::top);
+				body::set_top_magazine(traits_for(weapon.name).feed == feed::top);
 			}
 			frame.pump = gun.profile().manual_cycle && traits_for(weapon.name).cycle == cycle::pump;
 			frame.cup_grip = pistol_cup(); // #99

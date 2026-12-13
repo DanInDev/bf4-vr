@@ -2313,7 +2313,7 @@ its right side, eye shots brightened in a script.
   edge at once; CZ-3A1 and MX4 at 3; PDW-R at 2-3. At 8 cm the hand held air ahead of the CBJ-MS, JS2, P90 and PP-2000.
   6 cm back took the P90's hand into its trigger hole and the PP-2000's onto the gun hand inside its guard. The six DMRs
   held their handguards at 8 cm ahead and 6 cm back. **Fixed:** `support_slide_limits_for` caps the range per gun
-  (setting `support_slide_per_gun`, default on; `arms` support line shows `range=`). Monitor after: CBJ-MS +2.0 cm
+  (always on since 2026-12-13, no setting; `arms` support line shows `range=`). Monitor after: CBJ-MS +2.0 cm
   on its front (off: +8.0 cm, ahead of the muzzle), P90 and PP-2000 +1.0 cm on the loop and guard; QBU-88, RFB +8.
 - The CZ-3A1, MX4 and UMP-45 did not take the hold with the controller 6-17 cm ahead of the gun hand (`held=0`): their
   handguard zone starts further forward, so the backward slide is hardly reachable there.
@@ -2335,7 +2335,7 @@ its right side, eye shots brightened in a script.
   the hand stayed open with the thin magazine standing in the gap. Worse, the game's own hand takes these near the base
   plate (`magazine_grab_for`: MX4 13.7 cm, CZ-3A1 11.7 cm below the top), so with the rifle grip three fingers were
   below the magazine.
-- Fix (setting `magazine_fit`): `weapon::thin_magazine_for` gives each such gun's magazine body (width, depth: the round
+- Fix (always on, no setting since 2026-12-13): `weapon::thin_magazine_for` gives each such gun's magazine body (width, depth: the round
   plus the walls). For those guns the hand holds it at the grip's own depth (no per-gun hold drop, snap or lock depth),
   and `close_authored_on_thin` closes each finger from the grip until it touches that body (held, on the rail, or
   seated while snapped). Pipe `fingers` `thin_fit=1` and the per-finger gaps.
@@ -2344,5 +2344,5 @@ its right side, eye shots brightened in a script.
 - Bullpups (2026-12-13, seen from the gun's left side, where the gun hand does not hide the magazine): the PDW-R, QBU-88,
   RFB, AUG, FAMAS, SAR-21, QBZ-95-1 and A-91 hold their magazines like the rifles. The P90's magazine lies flat on top,
   and with the rifle grip it stuck out of the hand at about 45 degrees, held by one end. It now has the game's own P90
-  grip (`magazine_grip_p90`, re/notes/skeleton.md "Authored grips"), under the same setting `magazine_fit`. From the
+  grip (`magazine_grip_p90`, re/notes/skeleton.md "Authored grips"). From the
   rear (yaw -30) the gun forearm runs tight along the AUG's seated magazine: whether it passes through is for the headset.

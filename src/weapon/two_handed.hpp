@@ -20,9 +20,6 @@ namespace bfvr::weapon
 	void set_two_hand_lock(bool lock);
 	// #99: pistols and the revolver held with both hands, the off hand cupping the gun hand (setting pistol_two_hands).
 	void set_pistol_two_hands(bool on);
-	// The off hand's slide along the gun capped per gun where the gun is short (weapon::support_slide_limits_for; setting
-	// support_slide_per_gun).
-	void set_support_slide_per_gun(bool on);
 	// The gun in hand is held at the grip by the game's own off hand (a pistol or revolver) and the setting is on.
 	bool pistol_cup();
 	// #91 pipe "foregrip [auto|0..3]": the gun's foregrip (weapon/foregrip) as read and as handed to body/arm_pose;
