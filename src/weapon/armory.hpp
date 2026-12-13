@@ -5,10 +5,11 @@
 #include <vector>
 
 // The Armory's attachments (#80 follow-up, owner 2026-11-25): pick a crate gun on the panel, then its scope, flip
-// magnifier and accessory, each from what that gun really has. The table is every crate gun's attachment unlocks as
-// Shanghai has them loaded (pipe `unlockfind`, 2026-11-25: optics and accessories only; grips and muzzles are not
-// loaded there). The names are not regular ("U_Mk11_ACOG" for U_MK11, "U_SV98_RX_01", "U_SCAR-H_Acog"), so the table
-// keeps the exact ids and the panel works with one key per attachment. Engine-free; tested by tests/armory_test.cpp.
+// magnifier, accessory and grip, each from what that gun really has. The table is every crate gun's attachment unlocks
+// as Shanghai has them loaded (pipe `unlockfind`: optics and accessories 2026-11-25; grips 2026-12-13, once the search
+// took in the UnlockAsset class they are; muzzles and barrels left out, they change nothing in the hands). The names
+// are not regular ("U_Mk11_ACOG" for U_MK11, "U_SV98_RX_01", "U_SCAR-H_Acog"), so the table keeps the exact ids
+// and the panel works with one key per attachment. Engine-free; tested by tests/armory_test.cpp.
 namespace bfvr::weapon::armory
 {
 	enum class part
@@ -16,9 +17,10 @@ namespace bfvr::weapon::armory
 		scope,
 		magnifier,
 		accessory,
+		grip,
 	};
 
-	// Setting values (the panel rows crate_<slot>_scope / _magnifier / _accessory) and their readable names.
+	// Setting values (the panel rows crate_<slot>_scope / _magnifier / _accessory / _grip) and their readable names.
 	inline constexpr const char* scope_values = "none|rx01|coyote|kobra|pkas|holo|trubrite|cp1|m145|pka|acog|pso1|compact4x|cl6x|visionking|variable|rifle|pks07|ballistic|irnv|thor";
 	inline constexpr const char* scope_choices = "none=None|rx01=Reflex RDS (RX01)|coyote=Coyote|kobra=Kobra|pkas=PK-AS|holo=Holo (EOTech)|trubrite=TruBrite"
 		"|cp1=Prisma (CP1)|m145=M145|pka=PKA|acog=ACOG|pso1=PSO-1|compact4x=Compact 4x|cl6x=CL6X|visionking=Vision King|variable=Variable zoom"
@@ -28,6 +30,9 @@ namespace bfvr::weapon::armory
 	inline constexpr const char* accessory_values = "none|laser|greenlaser|flashlight|tribeam|peq15|combo|canted|rangefinder";
 	inline constexpr const char* accessory_choices = "none=None|laser=Laser sight|greenlaser=Green laser|flashlight=Flashlight|tribeam=Tri-beam laser"
 		"|peq15=Laser and light (PEQ-15)|combo=Laser and light combo|canted=Canted iron sights|rangefinder=Rangefinder (Storm)";
+	inline constexpr const char* grip_values = "none|vertical|angled|folding|stubby|potato|ergo|bipod";
+	inline constexpr const char* grip_choices = "none=None|vertical=Vertical grip|angled=Angled grip|folding=Folding grip|stubby=Stubby grip"
+		"|potato=Potato grip|ergo=Ergo grip|bipod=Bipod";
 
 	// Lowercase letters and digits only ("PK-AS" -> "pkas").
 	std::string normalized(std::string_view text);
@@ -39,7 +44,8 @@ namespace bfvr::weapon::armory
 	// The gun is in the table (a crate gun).
 	bool known_gun(std::string_view gun);
 	// The ids to give with the gun, skipping what it does not have.
-	std::vector<std::string> kit(std::string_view gun, std::string_view scope, std::string_view magnifier, std::string_view accessory);
+	std::vector<std::string> kit(std::string_view gun, std::string_view scope, std::string_view magnifier, std::string_view accessory,
+		std::string_view grip = "none");
 
 	// The panel's filter for an attachment row (crate_primary_scope ...): the value fits the gun picked in that slot's
 	// row (crate_primary), or for "keep" the gun in hand. "none" always fits; so does everything when the gun is not

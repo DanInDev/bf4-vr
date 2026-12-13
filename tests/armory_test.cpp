@@ -104,7 +104,19 @@ int main()
 
 	// The panel filter.
 	expect(armory::gun_row_of("crate_primary_scope") == "crate_primary" && armory::gun_row_of("crate_secondary_accessory") == "crate_secondary", "rows");
-	expect(armory::gun_row_of("crate_primary").empty() && armory::gun_row_of("crate_primary_grip").empty(), "not an attachment row");
+	expect(armory::gun_row_of("crate_primary").empty() && armory::gun_row_of("crate_primary_muzzle").empty(), "not an attachment row");
+	expect(armory::gun_row_of("crate_secondary_grip") == "crate_secondary", "the grip row");
+	expect(armory::attachment_id("U_M416", "angled") == "U_M416_Foregrip_Angled" && armory::attachment_id("U_M416", "potato") == "U_M416_Foregrip_Potato",
+		"the M416's grips");
+	expect(armory::attachment_id("U_M416", "stubby") == "U_M416_Foregrip_Stubby", "stubby and potato apart");
+	expect(armory::choice_allowed("crate_primary_grip", "angled", "U_M416", ""), "the M416 offers its angled grip");
+	expect(!armory::choice_allowed("crate_primary_grip", "angled", "U_SV98", ""), "the SV-98 has none");
+	const auto gripped = armory::kit("U_M416", "acog", "none", "laser", "vertical");
+	expect(gripped.size() == 3 && gripped[2] == "U_M416_Foregrip_Vertical", "the grip goes with the kit");
+	{
+		armory::part slot{};
+		expect(armory::part_of("ergo", slot) && slot == armory::part::grip, "ergo is a grip");
+	}
 	expect(armory::choice_allowed("crate_primary_scope", "pks07", "U_SV98", ""), "the SV-98 offers its PKS-07");
 	expect(!armory::choice_allowed("crate_primary_scope", "pks07", "U_M416", ""), "the M416 does not");
 	expect(armory::choice_allowed("crate_primary_scope", "none", "U_SPAS12", ""), "none always");

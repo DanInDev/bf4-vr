@@ -706,7 +706,13 @@ for asset names.
 **Foregrips (#91, 2026-11-21).** Names: `U_<gun>_Foregrip_Vertical|_Angled|_Folding|_Stubby|_Ergo` (all seen in
 Shanghai's memory: AK-12, Galil ACE 23/53, Saiga 20K, AUG, SG553, Pecheneg, Type95B; "potato" not seen). `weapon/foregrip`
 classifies them (vertical / angled / stubby); pipe `foregrip` lists the gun's unlocks and can force a kind.
-- **Pitfall:** `unlockfind` (heap walk of the attachment-unlock vtable) finds no grip in Shanghai, and `givegun` gives guns
+- **Solved 2026-12-13: grips are plain `UnlockAsset`s.** The kit attachments come in two classes: `BFUnlockAsset`
+  (vtable `0x141C46540`) and its base `UnlockAsset` (vtable `0x141D98A50`, 48785: `0x141D96ED8`, unique in both dumps,
+  `class kit_attachment_vtable` in `tools/game_addresses.txt`). Every grip, barrel and some optics (the UMP-45's RX01) are
+  the base class, so the old search of `BFUnlockAsset` alone found none. `unlockfind` and `givegun` now walk both:
+  `unlockfind Foregrip` lists 200+ grips in Shanghai (every crate gun's, potato included), and `givegun U_M416 0
+  U_M416_Foregrip_Angled U_M416_EOTech U_M416_GreenLaser` gives the kit; `foregrip` then reads `angled`.
+- **Old pitfall (before that):** `unlockfind` (heap walk of the attachment-unlock vtable) found no grip in Shanghai, and `givegun` gave guns
   without attachments. Only the name strings are in memory (a text table: name pointer and length every 0x30 bytes).
   **The game's weapon crate gives its guns with their grips**: its menu shows each gun's kit (UMP-45: RX01, heavy barrel,
   angled grip; MX4: Kobra, flash hider, stubby grip), and the gun taken from it has the grip in its unlock tree

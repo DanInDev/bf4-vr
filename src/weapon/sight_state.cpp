@@ -1,6 +1,7 @@
 #include "weapon/sight_state.hpp"
 
 #include "common/controlled.hpp"
+#include "weapon/attachment_kit.hpp"
 
 #include <windows.h>
 
@@ -8,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
+#include <vector>
 #include <iterator>
 
 namespace bfvr::weapon
@@ -195,7 +197,28 @@ namespace bfvr::weapon
 		const float power = zoom_power(s);
 		char tail[120];
 		std::snprintf(tail, sizeof(tail), " power=%.2f foregrip=%s grip=%s", power, foregrip_name(s.foregrip), s.grip[0] ? s.grip : "none");
-		return out + tail;
+		out += tail;
+		// The kit as weapon/attachment_kit reads the same tree (docs/tasks/attachments.md): every slot, and the parts no
+		// record knows.
+		std::vector<std::string> names;
+		for (int i = 0; i < s.unlock_count; ++i)
+		{
+			names.emplace_back(s.unlocks[i]);
+		}
+		const attachment_kit kit = read_kit(names, s.weapon);
+		out += std::string("\nkit optic=") + (kit.optic ? kit.optic->key : "iron") + " magnifier=" + (kit.magnifier ? "1" : "0") + " canted="
+			+ (kit.canted ? "1" : "0") + " grip=" + foregrip_name(kit.grip) + " bipod=" + (kit.bipod ? "1" : "0") + " launcher="
+			+ (kit.launcher ? "1" : "0") + " rail=" + rail_name(kit.rail) + " muzzle=" + (kit.muzzle ? "1" : "0") + " heavy_barrel="
+			+ (kit.heavy_barrel ? "1" : "0") + " unknown=";
+		for (const std::string& name : kit.unknown)
+		{
+			out += name + " ";
+		}
+		if (kit.unknown.empty())
+		{
+			out += "-";
+		}
+		return out;
 	}
 
 	float zoom_power(const sight_state& state)
