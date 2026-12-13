@@ -325,3 +325,16 @@ Pitfalls: the headless **Debug** run renders the scope in only ~1 frame of 3 (th
 3-7 fps); scope renders on separate frames only shift the ring's cadence and never reach the first eye, so the effect is
 invisible there. Measure exposure on Release. Shanghai's night scenes sit at the exposure clamp: read the free value
 (`exposure`, `post eye1 ... exposure=<clamped> <free>`), not the picture.
+
+## The scope render's draws on the eye's camera (#177, 2026-12-13)
+
+The scope render and the second eye replay the first eye's draw lists; each bound constant block is patched by matching windows
+of the eye camera's own values (`constant_patch`), and only `VSSetConstantBuffers1` bindings are redirected. A draw whose blocks
+hold the camera in another form, or bind a buffer outside the arenas, keeps the first eye's camera: harmless 3.2 cm away in the
+second eye, a whole other picture in the scope. #177's report (terrain under you covering the scope's lower half, following the
+head) fits terrain drawn that way. Pipe `scopecensus` counts, in one scope render, the draws whose vertex-shader blocks at slots
+0-3 were none redirected (by vertex shader, with their block sizes); `scopecensus hide|show` skips them there.
+
+Release, Shanghai hotel window, M39 ACOG: 1 of 902 draws unpatched (one quad, a 64 KB block), the picture clean. The window
+gives no terrain (buildings, water, sky), and a pitched controller does not tilt a two-handed gun, so the terrain explanation
+is untested: it needs open ground (a level start outdoors or the headset; run `scopecensus` there).
