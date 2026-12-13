@@ -124,8 +124,8 @@ The camera follows yaw and pitch only and is level; it cannot leave the rendered
 image is ±47° wide and the default 80° leaves 7° each side.
 
 Not in it: what the mod adds as OpenXR layers (the aim dot, grab rings, the separate sight lens quad,
-the panel, notices, the laser). Use VR View for those. The scope picture is in it when `scope_in_frame`
-draws it into the eye image (the default).
+the panel, notices, the laser). Use VR View for those. The scope picture is in it (drawn in the optic's own
+glass in the eye image).
 
 OBS:
 1. Sources > **Window Capture**, window `[bf4.exe]: Battlefield 4`, capture method *Windows 10 (1903 and up)*;

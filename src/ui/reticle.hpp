@@ -12,8 +12,6 @@ namespace bfvr::ui
 {
 	// Premultiplied BGRA: a bright dot with a dark ring so it reads on light and dark backgrounds.
 	void reticle_texture(int size, std::vector<std::uint32_t>& pixels);
-	// sight_dot (#39): a reflex sight's red dot, a bright core with a soft glow, no dark ring.
-	void sight_dot_texture(int size, std::vector<std::uint32_t>& pixels);
 	// grab_debug: a ring with a faint fill, amber, or green while a hand is inside (hot).
 	void ring_texture(int size, bool hot, std::vector<std::uint32_t>& pixels);
 	// Where a held magazine goes back (headset 2026-11-14): a faint disc and ring with three rounds in the middle,

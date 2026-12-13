@@ -1667,11 +1667,6 @@ namespace bfvr::stereo
 			return true;
 		}
 
-		// #39 step 3 (setting scope_in_frame): the magnifier's picture drawn in the game's frame at its lens, just
-		// before the game's reticle quad, with that quad's stencil test (the lens mask: reference 2), so the glass
-		// cuts it and it sits where each eye's own image has the optic. Before, an OpenXR quad showed it, composited
-		// apart from the frame (11-20 degrees off in the right eye in the headset, 2026-11-12).
-		std::atomic<bool> scope_in_frame_on{ true };
 		std::mutex lens_eye_lock;
 		pose lens_eye;            // the first eye as this frame renders it (camera_hook), OpenXR LOCAL
 		bool lens_eye_valid{};
@@ -1680,7 +1675,6 @@ namespace bfvr::stereo
 		std::mutex lens_axes_lock;
 		bool lens_axes_valid{};
 		float lens_along[3]{}, lens_up[3]{}; // view space of the rendered eyes (both share the orientation)
-		std::atomic<bool> scope_glass_on{ true };
 		std::atomic<std::uint64_t> glass_masks{};
 		std::atomic<std::uint64_t> glass_composed{};
 		std::atomic<std::uint64_t> glass_no_picture{};
@@ -2072,7 +2066,7 @@ namespace bfvr::stereo
 					std::fill(std::begin(capture_failed), std::end(capture_failed), 0);
 				}
 				const std::uint64_t kit = gun_kit_now();
-				const bool wanted = reticle_capture_on.load(std::memory_order_relaxed) && scope_glass_on.load(std::memory_order_relaxed)
+				const bool wanted = reticle_capture_on.load(std::memory_order_relaxed)
 					&& !safety::mod_disabled() && kit && optic_zoom_card_now() && glass_power(optic_power_now()) && !cached_art_for(kit)
 					&& !capture_has_failed(kit);
 				switch (capture)
@@ -2557,7 +2551,7 @@ float4 ps_glass(v2p i) : SV_Target
 			// With the glass on, a magnified optic shows the picture only through the glass: its lens draws on the sight
 			// line, else (its own glass closed, the SRS's hip model) a virtual eyepiece on the line; only to the eye behind
 			// the sight (a real scope shows nothing to the eye beside it). Never the flat picture then.
-			const bool glass_mode = scope_glass_on.load(std::memory_order_relaxed) && glass_power(fresh ? lens_image.magnification : optic_power_now());
+			const bool glass_mode = glass_power(fresh ? lens_image.magnification : optic_power_now());
 			const bool disc_glass = glass_mode && disc;
 			if (!fresh && !(glass_mode && (masked || disc)))
 			{
@@ -2589,7 +2583,7 @@ float4 ps_glass(v2p i) : SV_Target
 			{
 				++glass_fallbacks;
 			}
-			if (!glass && (glass_mode || !scope_in_frame_on.load(std::memory_order_relaxed)))
+			if (!glass)
 			{
 				++lens_skipped;
 				glass_exit_seen = 1782;
@@ -3077,7 +3071,7 @@ float4 probe(float4 position : SV_Position) : SV_Target
 		// stencil-tested against ref 2, no depth write, the lens blend; cheap checks first (every small indexed draw).
 		bool glass_lens_draw(ID3D11DeviceContext* c)
 		{
-			if (!scope_glass_on.load(std::memory_order_relaxed) || !glass_power(optic_power_now()))
+			if (!glass_power(optic_power_now()))
 			{
 				return false;
 			}
@@ -3560,7 +3554,7 @@ float4 ps(float4 position : SV_Position) : SV_Target { return float4(0.0, 1.0, 0
 				const bool wanted = depth_view && eyepiece_request_for(c, glass_eye, request);
 				eyepiece_finder_step(c, depth_view.Get(), wanted ? &request : nullptr);
 			}
-			if (!art && !(scope_glass_on.load(std::memory_order_relaxed) && glass_power(optic_power_now()) && glass_quads < glass_max_quads))
+			if (!art && !(glass_power(optic_power_now()) && glass_quads < glass_max_quads))
 			{
 				return false;
 			}
@@ -3656,7 +3650,7 @@ float4 ps(float4 position : SV_Position) : SV_Target { return float4(0.0, 1.0, 0
 			}
 			// A scope's own reticle (no material: the quad of its model). Seen only through its glass, so it is kept for the
 			// glass and not drawn on the lens quads (where it would sit at a made-up size on the scope's front).
-			if (art && !material_art.known && scope_glass_on.load(std::memory_order_relaxed))
+			if (art && !material_art.known)
 			{
 				const float scope_power = optic_power_now();
 				reticle_material scope_art;
@@ -3683,7 +3677,7 @@ float4 ps(float4 position : SV_Position) : SV_Target { return float4(0.0, 1.0, 0
 			// #139: a magnifying level with a fresh scope picture: this quad only marks the glass (draw_glass_mask).
 			const float power = optic_power_now();
 			glass_power_seen = power;
-			bool glass = scope_glass_on.load(std::memory_order_relaxed) && glass_power(power) && lens_quad_blend(c);
+			bool glass = glass_power(power) && lens_quad_blend(c);
 			if (glass)
 			{
 				// O2: marked with or without a picture ready (draw_lens_picture shows the glass dark without one).
@@ -5519,11 +5513,6 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 		std::memcpy(lens_up, up, sizeof(lens_up));
 	}
 
-	void set_scope_glass(bool on)
-	{
-		scope_glass_on = on;
-	}
-
 	void set_scope_eye_box(float metres)
 	{
 		scope_eye_box_m = std::isfinite(metres) ? std::fmax(0.005f, std::fmin(0.05f, metres)) : glass_eye_box;
@@ -5572,7 +5561,7 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 
 	bool scope_glass_shown()
 	{
-		return scope_glass_on.load(std::memory_order_relaxed) && GetTickCount64() - glass_shown_at.load(std::memory_order_relaxed) < 300;
+		return GetTickCount64() - glass_shown_at.load(std::memory_order_relaxed) < 300;
 	}
 
 	std::string set_glass_debug(int debug_mode)
@@ -5598,30 +5587,12 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 		lens_eye_valid = true;
 	}
 
-	void set_scope_in_frame(bool on)
-	{
-		scope_in_frame_on = on;
-	}
-
 	bool scope_drawn_in_frame()
 	{
-		// #145 (headset 2026-11-24): with the glass on the picture is only ever in the optic's own glass (or the virtual
-		// eyepiece), in the frame; the theater's quad showed it a second time as a disc 15 cm ahead of the eye, in front of
-		// the optic (an OpenXR layer: no eye shot shows it, only the headset and the SteamVR view).
-		if (scope_glass_on.load(std::memory_order_relaxed))
-		{
-			return true;
-		}
-		static std::uint64_t seen = 0;
-		static ULONGLONG changed_at = 0;
-		const std::uint64_t now_draws = lens_draws.load(std::memory_order_relaxed);
-		const ULONGLONG now = GetTickCount64();
-		if (now_draws != seen)
-		{
-			seen = now_draws;
-			changed_at = now;
-		}
-		return scope_in_frame_on.load(std::memory_order_relaxed) && now - changed_at < 200;
+		// #145 (headset 2026-11-24): the picture is only ever in the optic's own glass (or its disc at the eyepiece), in the
+		// frame; the theater's quad showed it a second time as a disc 15 cm ahead of the eye (an OpenXR layer). #181: the
+		// old in-frame lens path and the setting scope_glass are gone; the glass is the only way.
+		return true;
 	}
 
 	std::string lens_report()
@@ -5629,15 +5600,15 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 		char text[1400];
 		const std::lock_guard guard(lens_debug_lock);
 		std::snprintf(text, sizeof(text),
-			"reticle_span=%.4f level_fov=%.1f | scope_glass=%d glass_masks=%llu glass_composed=%llu glass_no_picture=%llu power=%.2f uv_per_tangent=%.3f line_uv=(%.3f %.3f) quads=%d glass_quad=%d areas=%llu/%llu/%llu on_line=%llu/%llu/%llu field=%.3f virtual=%llu projection_offset=(%.4f %.4f) | sight_lens=%d reticles=%llu art_size=%.4f fov=%.1f | scope_in_frame=%d lens_draws=%llu lens_skipped=%llu shift=%.4f extra=(%.4f %.4f) quad=(%.3f %.3f %.3f)\n"
+			"reticle_span=%.4f level_fov=%.1f | glass_masks=%llu glass_composed=%llu glass_no_picture=%llu power=%.2f uv_per_tangent=%.3f line_uv=(%.3f %.3f) quads=%d glass_quad=%d areas=%llu/%llu/%llu on_line=%llu/%llu/%llu field=%.3f virtual=%llu projection_offset=(%.4f %.4f) | sight_lens=%d reticles=%llu art_size=%.4f fov=%.1f | lens_draws=%llu lens_skipped=%llu shift=%.4f extra=(%.4f %.4f) quad=(%.3f %.3f %.3f)\n"
 			"  eye1 at (%.3f %.3f %.3f) lens in view (%.3f %.3f %.3f) ndc_x=%.3f\n  eye2 at (%.3f %.3f %.3f) lens in view (%.3f %.3f %.3f) ndc_x=%.3f",
-			lens_span_seen.load(), optic_level_fov_now(), scope_glass_on.load() ? 1 : 0, static_cast<unsigned long long>(glass_masks.load()), static_cast<unsigned long long>(glass_composed.load()),
+			lens_span_seen.load(), optic_level_fov_now(), static_cast<unsigned long long>(glass_masks.load()), static_cast<unsigned long long>(glass_composed.load()),
 			static_cast<unsigned long long>(glass_no_picture.load()), glass_power_seen.load(), glass_scale_seen.load(), glass_line_uv[0].load(), glass_line_uv[1].load(), glass_quads_seen.load(), glass_pick_seen.load(),
 			static_cast<unsigned long long>(glass_area_seen[0].load()), static_cast<unsigned long long>(glass_area_seen[1].load()), static_cast<unsigned long long>(glass_area_seen[2].load()),
 			static_cast<unsigned long long>(glass_on_line[0][0] + glass_on_line[1][0]), static_cast<unsigned long long>(glass_on_line[0][1] + glass_on_line[1][1]),
 			static_cast<unsigned long long>(glass_on_line[0][2] + glass_on_line[1][2]), glass_field_seen.load(),
 			static_cast<unsigned long long>(glass_fallbacks.load()), world_projection_copy[8], world_projection_copy[9],
-			sight_lens_on.load() ? 1 : 0, static_cast<unsigned long long>(lens_reticles.load()), lens_size_seen.load(), sight_lens_fov.load(), scope_in_frame_on.load() ? 1 : 0, static_cast<unsigned long long>(lens_draws.load()), static_cast<unsigned long long>(lens_skipped.load()),
+			sight_lens_on.load() ? 1 : 0, static_cast<unsigned long long>(lens_reticles.load()), lens_size_seen.load(), sight_lens_fov.load(), static_cast<unsigned long long>(lens_draws.load()), static_cast<unsigned long long>(lens_skipped.load()),
 			eye_shift_metres.load(), lens_extra_dx[0].load(), lens_extra_dx[1].load(), lens_debug_quad[0], lens_debug_quad[1], lens_debug_quad[2],
 			lens_debug_eye[0][0], lens_debug_eye[0][1], lens_debug_eye[0][2], lens_debug_centre[0][0], lens_debug_centre[0][1], lens_debug_centre[0][2],
 			lens_debug_centre[0][3], lens_debug_eye[1][0], lens_debug_eye[1][1], lens_debug_eye[1][2], lens_debug_centre[1][0], lens_debug_centre[1][1],

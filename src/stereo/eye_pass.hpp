@@ -75,8 +75,6 @@ namespace bfvr::stereo
 	// zoom level's own) and
 	// sight_lens_brightness, sight_lens_min_size (AIM-22: the smallest a sight's art is drawn, degrees; not magnifying optics).
 	void set_sight_lens(bool on, float ads_fov_degrees, float brightness, float min_degrees);
-	// #139: a magnifying optic shows the world magnified on its own glass (setting scope_glass).
-	void set_scope_glass(bool on);
 	// #139 (owner 2026-11-24): the whole picture within this many metres of the sight line (setting scope_eye_box).
 	void set_scope_eye_box(float metres);
 	// O3 (setting eyepiece_glass): the optic's glass drawn at its eyepiece, depth-tested against the first-person gun.
@@ -96,7 +94,6 @@ namespace bfvr::stereo
 	// Research (pipe "glassdebug 0|1|2"): 1 the glass mask's lens quads in colour and the sight line's point magenta; 2 the
 	// glass black with its reticle art pure green (the drawn reticle's size).
 	std::string set_glass_debug(int mode);
-	void set_scope_in_frame(bool on);
 	// The picture went into the frame within the last 200 ms (the theater then leaves its quad out).
 	bool scope_drawn_in_frame();
 	// Pipe "scope": the in-frame lens counters.

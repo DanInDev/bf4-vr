@@ -59,10 +59,9 @@ namespace bfvr::weapon
 		bool eye_line_valid{};      // sight_reticle: a sight is at an eye and its line is fresh
 		float eye_line[3]{};        // that line's direction, OpenXR LOCAL
 		std::atomic<bool> sight_reticle{ true }; // live setting sight_reticle
-		// sight_dot: how far off the sight line an eye still sees the dot (live setting sight_dot_reach; the
+		// How far off the sight line an eye still looks through the sight (live setting sight_dot_reach; the
 		// lens is about 1.5 cm in radius, a hand-held headset eye needs a little more).
 		std::atomic<float> sight_dot_lens_radius{ 0.02f };
-		sight_dot_line dot_line;
 		bool dot_seen[2]{}; // report
 		bool dot_seen_last{}; // the previous update's dot_seen, either eye (the lens ring's colour)
 		const char* dot_skip = "no_update"; // report: why the last update drew no dot line
@@ -117,7 +116,6 @@ namespace bfvr::weapon
 			set_sight_at_eye(false);
 			view_latch.reset();
 			set_sight_in_view(false);
-			dot_line = {};
 			dot_seen[0] = dot_seen[1] = false;
 			input::set_sight_aim(false);
 		}
@@ -390,7 +388,6 @@ namespace bfvr::weapon
 			last_trigger_at = ticks;
 		}
 		bool aiming = false;
-		dot_line = {};
 		dot_seen_last = dot_seen[0] || dot_seen[1];
 		dot_seen[0] = dot_seen[1] = false;
 		const stereo::head_sample head = stereo::latest_head_sample();
@@ -447,7 +444,7 @@ namespace bfvr::weapon
 			const sight_state sight = read_sight_state();
 			// #139: the glass shows the zoom only with the scope picture on (setting scope); else the game's aim zooms.
 			const settings::registry& store = settings::global();
-			const bool glass = store.boolean("scope_glass", true) && store.boolean("scope", true);
+			const bool glass = store.boolean("scope", true);
 			const bool game_aim = !sight.attachments_known || needs_game_aim(sight.optics, glass) || hip_accuracy_strength() < 0.99f;
 			if (sight_ads.load(std::memory_order_relaxed) && game_aim)
 			{
@@ -471,13 +468,7 @@ namespace bfvr::weapon
 			}
 			if (points.has_optic && (!sight.attachments_known || sight.optics.reflex))
 			{
-				dot_line.valid = true;
-				std::copy(std::begin(start), std::end(start), dot_line.start);
-				std::copy(std::begin(barrel), std::end(barrel), dot_line.direction);
 				const float reach = sight_dot_lens_radius.load(std::memory_order_relaxed);
-				dot_line.lens_radius = reach;
-				dot_line.max_behind = sight_eye_relief;
-				dot_line.max_ahead = ahead;
 				for (int e = 0; e < 2; ++e)
 				{
 					float at[3];
@@ -531,12 +522,6 @@ namespace bfvr::weapon
 	void set_sight_dot_reach(float metres)
 	{
 		sight_dot_lens_radius = std::clamp(metres, 0.005f, 0.06f);
-	}
-
-	sight_dot_line latest_sight_dot_line()
-	{
-		const std::lock_guard guard(lock_);
-		return dot_line;
 	}
 
 	bool aim_point(float (&point)[3])

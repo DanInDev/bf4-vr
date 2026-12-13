@@ -243,8 +243,9 @@ float4 ps(vertex v) : SV_Target
 		const D3D11_BOX box{ (desc.Width - width) / 2, (desc.Height - height) / 2, 0, (desc.Width - width) / 2 + width, (desc.Height - height) / 2 + height, 1 };
 		context->CopySubresourceRegion(source.Get(), 0, 0, 0, 0, back_buffer, 0, &box);
 
-		// #139: the optic's own glass draws the optic's own reticle over the picture: no dot burnt in then.
-		const float dot = scope_glass_shown() ? 0.0f : 0.95f;
+		// #181: no dot burnt into the picture: the optic's own glass draws its own reticle over it (the old generic dot showed
+		// in a flipped magnifier whenever its glass was not found).
+		const float dot = 0.0f;
 		const float vision = scope_vision_on.load(std::memory_order_relaxed) ? static_cast<float>(optic_vision_now()) : 0.0f;
 		const constants values{ { 0.022f, 0.04f, 0.35f, 0.0f }, { 1.0f, 0.12f, 0.06f, dot },
 			{ vision, static_cast<float>(composed.load() % 997), 16.0f, 0.0f } };
