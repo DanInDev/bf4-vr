@@ -20,6 +20,9 @@ namespace bfvr::weapon
 		// Empty hands (#38): the gun hand is free (the gun dropped or slung), so it may take the grenade too;
 		// then it holds and throws, and the off hand pulls the pin.
 		bool either_hand{};
+		// #182: the off hand holds the gun by the handguard (free hands): it takes no grenade, and the gun hand's
+		// grenade has its pin pulled against that hand (hooked on it, pulled away) or by the teeth.
+		bool off_holds_gun{};
 		// The mouth (the head's point a little below and ahead of the eyes): a grenade held there a moment
 		// takes its pin in the teeth, and yanked away the pin comes out (owner's idea, 2026-11-14).
 		bool has_mouth{};
@@ -48,13 +51,17 @@ namespace bfvr::weapon
 		int hand{};       // which hand holds the grenade: 0 = off hand, 1 = gun hand (either_hand)
 		bool pin_bitten{}; // the pin is in the teeth (held to the mouth); yank the grenade away to pull it
 		bool bite_now{};   // this update the teeth took the pin (a tick)
+		bool pin_on_gun{}; // #182: the pin is pulled against the off hand holding the gun (reach_pin_hook)
 	};
 
 	struct grenade_config
 	{
 		float reach_belt{ 0.10f };  // the grenade pouch, high on the chest (body_rig)
-		float reach_pin{ 0.12f };   // the other palm this close to the grenade grabs the pin (palms, headset 2026-11-10)
-		float pin_pull{ 0.05f };    // pulled this far away = pin out
+		// The other palm this close to the grenade grabs the pin (palms, headset 2026-11-10: 12 cm; owner 2026-12-08, #182:
+		// larger with both hands on the grenade).
+		float reach_pin{ 0.18f };
+		float reach_pin_hook{ 0.10f }; // #182: the grenade this close to the off hand on the gun hooks the pin there
+		float pin_pull{ 0.05f };    // the hands pulled this far apart = pin out
 		float pin_press_grace{ 0.4f }; // a squeeze this recent still takes the pin on arriving (not one held on the gun)
 		float throw_speed{ 1.5f };  // hand speed at release that counts as a throw (m/s)
 		float velocity_window{ 0.08f }; // seconds of hand motion averaged into one velocity

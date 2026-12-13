@@ -410,7 +410,9 @@ namespace bfvr::weapon
 		frame.off_grip = (pad.buttons & XINPUT_GAMEPAD_LEFT_SHOULDER) != 0;
 		frame.gun_grip = (pad.buttons & XINPUT_GAMEPAD_RIGHT_SHOULDER) != 0;
 		frame.have_grenade = weapon.valid && weapon.count > 0;
-		frame.either_hand = gun_dropped(); // #38: the gun on the floor or the sling frees the gun hand
+		// #38: the gun on the floor or the sling frees the gun hand; #182: so does the gun held in the off hand.
+		frame.off_holds_gun = gun_in_off_hand() && !gun_dropped();
+		frame.either_hand = gun_dropped() || frame.off_holds_gun;
 		{
 			// The mouth for the teeth pin pull: 8 cm below and 9 cm ahead of the eyes.
 			const stereo::head_sample head = stereo::latest_head_sample();
@@ -453,7 +455,8 @@ namespace bfvr::weapon
 		{
 			const v3 at = result.hand == 1 ? frame.gun_hand : frame.off_hand;
 			const float pin[3] = { at.x, at.y, at.z };
-			publish_grab_zone(grab_slot::grenade_pin, pin, grenade_config{}.reach_pin, result.hand == 1 ? result.off_busy : result.gun_busy);
+			const grenade_config config{};
+			publish_grab_zone(grab_slot::grenade_pin, pin, result.pin_on_gun ? config.reach_pin_hook : config.reach_pin, result.hand == 1 ? result.off_busy : result.gun_busy);
 		}
 		else
 		{

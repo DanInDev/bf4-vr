@@ -1576,6 +1576,48 @@ namespace
 		expect(r.event == grenade_event::thrown && r.velocity.z < -3.0f && close(r.position.x, 0.1f, 1e-3f), "the gun hand throws it, from where it is");
 	}
 
+	// #182 (owner 2026-12-08): a larger pin zone with both hands on the grenade; and with the gun in the off hand the free
+	// gun hand takes the grenade, its pin hooked on the off hand and pulled away (the off hand never lets go of the gun).
+	void test_grenade_pin_zone_and_gun_in_off_hand()
+	{
+		grenade_rig wide;
+		wide.step();
+		wide.frame.off_hand = wide.frame.belt;
+		wide.frame.off_grip = true;
+		wide.step();
+		wide.move({ -0.1f, -0.3f, -0.3f }, 0.3f);
+		wide.frame.gun_hand = { 0.06f, -0.3f, -0.3f }; // 16 cm from the grenade
+		wide.frame.gun_grip = true;
+		wide.step();
+		wide.frame.gun_hand = { 0.14f, -0.3f, -0.3f };
+		grenade_result r = wide.step();
+		expect(r.event == grenade_event::pin_pulled && r.armed && !r.pin_on_gun, "a squeeze 16 cm from the grenade takes the pin");
+
+		grenade_rig g;
+		g.frame.either_hand = true;
+		g.frame.off_holds_gun = true;
+		g.frame.off_grip = true; // holding the gun
+		g.step();
+		g.frame.off_hand = g.frame.belt;
+		r = g.step();
+		expect(!r.holding, "the off hand on the gun takes no grenade");
+		g.frame.off_hand = { -0.15f, -0.3f, -0.4f };
+		g.frame.gun_hand = g.frame.belt;
+		g.frame.gun_grip = true;
+		r = g.step();
+		expect(r.event == grenade_event::taken && r.hand == 1, "the free gun hand takes the grenade");
+		g.frame.gun_hand = { 0.0f, -0.3f, -0.4f }; // 15 cm from the off hand: not hooked
+		g.step();
+		g.frame.gun_hand = { 0.1f, -0.3f, -0.4f };
+		r = g.step();
+		expect(!r.armed && r.pin_on_gun, "15 cm from the off hand does not hook the pin");
+		g.frame.gun_hand = { -0.08f, -0.3f, -0.4f }; // 7 cm: hooked, no squeeze needed
+		g.step();
+		g.frame.gun_hand = { 0.0f, -0.3f, -0.4f };
+		r = g.step();
+		expect(r.event == grenade_event::pin_pulled && r.armed && r.hand == 1, "the grenade pulled away from the off hand on the gun: pin out");
+	}
+
 	void test_grenade_drop_and_put_back()
 	{
 		grenade_rig g;
@@ -2906,6 +2948,7 @@ int main()
 	test_grenade_pin_early_squeeze();
 	test_magazine_lower_third();
 	test_grenade_either_hand();
+	test_grenade_pin_zone_and_gun_in_off_hand();
 	test_grenade_teeth();
 	test_level_head();
 	test_grenade_drop_and_put_back();
