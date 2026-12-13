@@ -369,6 +369,24 @@ int main()
 			}
 		}
 	}
+	// The off hand's slide capped on short PDWs (2026-12-13, monitor: the game's own spot already sits at the front loop,
+	// the trigger-guard front or the short handguard's end; 8 cm ahead held air in front of the CBJ-MS, JS2, P90, PP-2000).
+	{
+		float back = 0.0f, forward = 0.0f;
+		const char* capped[] = { "U_CBJ-MS", "U_Scorpion", "U_JS2", "U_MX4", "U_P90", "U_MagpulPDR", "U_PP2000", "U_UMP45" };
+		for (const char* gun : capped)
+		{
+			expect(support_slide_limits_for(gun, back, forward) && forward >= 0.0f && forward <= 0.03f && back >= 0.0f && back <= 0.06f,
+				"a short PDW: at most 3 cm ahead and 6 cm behind the game's spot");
+		}
+		expect(support_slide_limits_for("U_P90", back, forward) && back <= 0.01f, "P90: the front loop, not into the trigger hole");
+		expect(support_slide_limits_for("U_PP2000", back, forward) && back <= 0.01f, "PP-2000: the guard's front, not onto the gun hand");
+		const char* free_guns[] = { "U_MK11", "U_M39EBR", "U_QBU88", "U_RFB_SP", "U_SCAR-HSV", "U_SVD12", "U_AK12", "U_SCAR-H" };
+		for (const char* gun : free_guns)
+		{
+			expect(!support_slide_limits_for(gun, back, forward), "a long handguard keeps the settings' range");
+		}
+	}
 	if (failures == 0)
 	{
 		std::printf("gun_traits: all checks passed\n");

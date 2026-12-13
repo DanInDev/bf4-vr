@@ -2295,3 +2295,33 @@ blocks in soldier space carried this frame's first-person camera exactly (the ot
 other views); fps 111 on, 112 off. The earlier attempts (#162 comments) went at blocks bound after a discard; the GPU copy
 at bind time worked because it copied exactly these blocks. `tools/stray_check.ps1` cannot show it in the hotel room:
 the rain and the fake hold's renewals keep every shot above its threshold (16 of 16 on and off).
+
+## Off hand and handles on the PDWs and DMRs (2026-12-13, monitor, Release, Shanghai hotel room)
+
+Owner's request: check the 8 PDWs and 6 DMRs for finger position, the chambering point and whether both hands sit on the
+gun without clipping. Bare guns from `givegun <gun> 0`, `fakehead 0.064`, both fake grips held (`pad ... 0300`),
+`free_hands 0`, `use_reach 0`, `holster zones off`; the gun turned 90 degrees (`fakehand 90 0 ...`) so the camera sees
+its right side, eye shots brightened in a script.
+
+- **Fingers:** both hands use the game's own animated fingers (`fingers` task gun_grip / support, animated=1): the
+  trigger finger in the guard and the off hand's grip are the game's authored poses for each gun; none looked wrong.
+- **The gun hand:** on the pistol grip on all 14 (the gun hangs from the game's own right hand).
+- **The off hand:** the game's own support spot (x, y and rotation) slid along the barrel within `support_slide_back`
+  (6 cm) and `support_slide_forward` (8 cm). On short PDWs the game's spot already sits at the end of what a hand can
+  hold, so the forward slide put the hand in front of the gun: stepped 0/2/4/6 cm ahead, the CBJ-MS and JS2 hand reached
+  the front edge at 2 cm and left it at 4; the P90 (front loop), PP-2000 (trigger-guard front) and UMP-45 were at the
+  edge at once; CZ-3A1 and MX4 at 3; PDW-R at 2-3. At 8 cm the hand held air ahead of the CBJ-MS, JS2, P90 and PP-2000.
+  6 cm back took the P90's hand into its trigger hole and the PP-2000's onto the gun hand inside its guard. The six DMRs
+  held their handguards at 8 cm ahead and 6 cm back. **Fixed:** `support_slide_limits_for` caps the range per gun
+  (setting `support_slide_per_gun`, default on; `arms` support line shows `range=`). Monitor after: CBJ-MS +2.0 cm
+  on its front (off: +8.0 cm, ahead of the muzzle), P90 and PP-2000 +1.0 cm on the loop and guard; QBU-88, RFB +8.
+- The CZ-3A1, MX4 and UMP-45 did not take the hold with the controller 6-17 cm ahead of the gun hand (`held=0`): their
+  handguard zone starts further forward, so the backward slide is hardly reachable there.
+- **Charging handles:** every DMR and PDW racked (`reload` racking=1) and the fist locks onto the stored point (#87,
+  `rack_fist_grip_minus_knob` 0.7 cm). Whether a point lies on the drawn handle could not be judged: from the handle's
+  side the off arm hides the fist (side views at head height, a gun rolled onto its side or upside down: tried, none
+  clear). Suspicious and open: the M39 (-0.102, 0.013, 0.428) and QBU-88 (-0.104, ...) points sit 10 cm right of the
+  centre line and the JS2's (0.071, 0.111, ...) 7 cm left and 11 cm up, wider than their receivers: the measured pinch
+  (thumb tip and index middle) may lie off the knob. The CBJ-MS has no handle point at all (its reload's hand was too
+  loose, `variant-default`); the real gun's handle position was not found (Uzi-derived receiver).
+- Dead end for views: `Wep_Aim` cannot give the gun's front for a cap (it hangs from the spine, not the gun).
