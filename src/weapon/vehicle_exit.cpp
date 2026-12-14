@@ -25,6 +25,7 @@ namespace bfvr::weapon
 		hand_ = -1;
 		held_ = 0.0f;
 		exiting_ = false;
+		by_button_ = false;
 	}
 
 	vehicle_exit_result vehicle_exit::update(const vehicle_exit_frame& frame)
@@ -32,8 +33,8 @@ namespace bfvr::weapon
 		vehicle_exit_result result;
 		if (exiting_)
 		{
-			// Held for as long as the grip is, wherever the hand goes (the game may need a held key).
-			if (hand_ >= 0 && frame.grip[hand_])
+			// Held for as long as the grip (or the button) is, wherever the hand goes (the game may need a held key).
+			if (by_button_ ? frame.button : hand_ >= 0 && frame.grip[hand_])
 			{
 				result.exit = true;
 				result.hand = hand_;
@@ -47,10 +48,20 @@ namespace bfvr::weapon
 			reset();
 			return result;
 		}
-		if (hand_ >= 0 && !(frame.grip[hand_] && reaching_out(frame, hand_)))
+		if (by_button_ && !frame.button)
+		{
+			reset();
+		}
+		if (!by_button_ && hand_ >= 0 && !(frame.grip[hand_] && reaching_out(frame, hand_)))
 		{
 			hand_ = -1;
 			held_ = 0.0f;
+		}
+		if (hand_ < 0 && frame.button)
+		{
+			hand_ = 0;
+			held_ = 0.0f;
+			by_button_ = true;
 		}
 		if (hand_ < 0)
 		{
@@ -70,8 +81,9 @@ namespace bfvr::weapon
 		}
 		held_ += frame.seconds;
 		result.hand = hand_;
-		result.progress = std::fmin(1.0f, held_ / config_.hold_seconds);
-		if (held_ >= config_.hold_seconds)
+		const float needed = by_button_ ? config_.button_seconds : config_.hold_seconds;
+		result.progress = std::fmin(1.0f, held_ / needed);
+		if (held_ >= needed)
 		{
 			exiting_ = true;
 			result.exit = true;
