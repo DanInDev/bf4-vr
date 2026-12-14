@@ -33,7 +33,7 @@ def line():
     a = command('arms')
     r = command('reload')
     return ' | '.join([grab(r, r'weapon=\S+ slot=\d+'), grab(t, r'two_handed=\d held=\d weight=[\d.]+'), grab(t, r'pistol=\d along=[-\d.]+'),
-                       grab(a, r'support along_now=[-\d.]+ along_hold=[-\d.]+ cupping=\d held=\d solved_wrist_in_gun=\([^)]*\) game_hand_in_gun=\([^)]*\)')])
+                       grab(a, r'support .*?along_now=[-\d.]+ along_hold=[-\d.]+ cupping=\d.*? held=\d solved_wrist_in_gun=\([^)]*\) game_hand_in_gun=\([^)]*\)')])
 
 
 def keys(k):
