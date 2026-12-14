@@ -73,6 +73,8 @@ namespace bfvr::weapon
 	bool reload_owns_off_hand();
 	// Stricter: the off hand holds a magazine or racks (a hand merely inside a reload zone does not count).
 	bool reload_engages_off_hand();
+	// Owner 2026-12-13: the off hand holds the seated magazine (a magwell hold); the gun is steered by it as by the handguard.
+	bool off_hand_on_seated_magazine();
 	// #65: GetTickCount64 of the last shot of the gun in hand seen (the game's count going down), 0 before any.
 	unsigned long long last_shot_tick();
 

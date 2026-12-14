@@ -134,6 +134,36 @@ namespace
 		expect(!busy.update(b).held, "pistol: a busy off hand (a magazine) does not grab");
 	}
 
+	// Owner 2026-12-13: the off hand on the seated magazine holds the gun firmly: the hold lasts as long as the reload's lock,
+	// however far the controller strays, the gun does not jump at the grab and turns with both hands.
+	void test_magazine_hold()
+	{
+		const vec3 magazine{ 0.2f, -0.42f, -0.42f };
+		const quat off_pose = yaw(-30.0f);
+		const auto hold = [&](quat gun_turn, quat off_turn, vec3 off, bool on)
+		{
+			two_hand_input input = frame_with(gun_at({ 0.2f, -0.3f, -0.3f }, gun_turn), off, on);
+			input.magazine_hold = on;
+			input.busy = on; // the reload owns the off hand meanwhile
+			input.off_orientation[0] = off_turn.x;
+			input.off_orientation[1] = off_turn.y;
+			input.off_orientation[2] = off_turn.z;
+			input.off_orientation[3] = off_turn.w;
+			return input;
+		};
+		two_hand_grip grip;
+		two_hand_output out = grip.update(hold({}, off_pose, magazine, true));
+		expect(out.held && out.claim_grip && near(yaw_of(out), 0.0f, 1e-2f), "magazine: held at once, no jump at the grab");
+		out = run(grip, hold(yaw(6.0f), off_pose, magazine, true), 0.3f);
+		expect(near(yaw_of(out), 3.0f, 0.05f), "magazine: the gun hand turns 6 degrees, the off hand holds: the gun turns 3");
+		out = run(grip, hold(yaw(6.0f), off_pose * yaw(6.0f), magazine + vec3{ 0.4f, 0.0f, 0.3f }, true), 0.3f);
+		expect(out.held && near(yaw_of(out), 6.0f, 0.05f), "magazine: 50 cm away still held (no distance break); both turn 6: the gun 6");
+		out = run(grip, hold({}, off_pose, magazine, false), 0.3f);
+		expect(!out.held && near(out.weight, 0.0f) && near(yaw_of(out), 0.0f, 1e-3f), "magazine: the lock ends: one-handed again");
+		out = grip.update(frame_with(level_gun, handguard, true));
+		expect(out.held, "magazine: after it, a handguard grab works as before");
+	}
+
 	void test_handguard_zone()
 	{
 		const two_hand_config config;
@@ -478,6 +508,7 @@ int main()
 {
 	test_handguard_zone();
 	test_pistol_cup();
+	test_magazine_hold();
 	test_grab_and_steer();
 	test_lock();
 	test_blend_and_release();
