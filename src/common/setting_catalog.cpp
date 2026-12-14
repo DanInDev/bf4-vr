@@ -13,7 +13,7 @@ namespace bfvr::settings
 	{
 		std::atomic<choice_filter> filter{};
 
-		constexpr std::string_view pages[] = { "Start-up", "Display", "Body", "Weapon", "HUD", "Controls", "Skeleton", "Advanced" };
+		constexpr std::string_view pages[] = { "Start-up", "Display", "Body", "Weapon", "HUD", "Controls", "Sound", "Skeleton", "Advanced" };
 
 		// Settings no page shows (owner 2026-12-04): always on (the start-up VR switches, the optic plumbing) or not working
 		// well enough to offer (the stream view). Their ini lines still work.
@@ -91,10 +91,13 @@ namespace bfvr::settings
 			{ "manual_cycle", "Weapon", "Reloading", "Bolt and pump by hand", "Work the bolt or pump after each shot", "" },
 			{ "magazine_palming", "Weapon", "Reloading", "Palming (AR)", "Catch the old magazine beside the new one", "" },
 			{ "drop_discards_ammo", "Weapon", "Reloading", "Dropped magazines lose rounds", "Off: they go back to the reserve", "" },
-			{ "reload_sounds", "Weapon", "Reloading", "Reload sounds", "Magazines, bolt, pouch and pin", "" },
+			{ "reload_sounds", "Sound", "Weapon sounds", "Reload sounds", "Magazines, bolt, pouch and pin", "" },
 			{ "magazine_reach", "Weapon", "Reloading", "Magazine pouch reach", "Metres around the belly and the off-side hip", "", true },
 			{ "grenade_throw_scale", "Weapon", "Grenades and gadgets", "Throw strength", "Launch speed times your hand speed", "" },
-			{ "pin_volume", "Weapon", "Grenades and gadgets", "Pin pull volume", "0 silent, 1 full", "" },
+			{ "pin_volume", "Sound", "Weapon sounds", "Pin pull volume", "0 silent, 1 full", "" },
+			// Owner 2026-12-14: hear each sound to compare the mod's with the game's own (the gun in hand's); stepping plays it.
+			{ "sound_test", "Sound", "Try the sounds", "Play", "Step to a sound to hear it; Mod: ours, Game: the gun's own",
+				"off=Pick one|mod_draw=Mod: gun drawn|mod_knife=Mod: knife drawn|mod_cloth=Mod: pouch rustle|mod_pin=Mod: grenade pin|mod_magazine_out=Mod: magazine out|mod_magazine_in=Mod: magazine in|mod_chamber=Mod: chambering|mod_bolt_back=Mod: bolt back|mod_bolt_home=Mod: bolt home|game_magazine_out=Game: magazine out|game_magazine_in=Game: magazine in|game_chambered=Game: chambering|game_shell=Game: shell in|game_lid_open=Game: feed cover open|game_lid_close=Game: feed cover shut" },
 			{ "trigger_press", "Weapon", "Buttons", "Trigger pull to fire", "Higher: a resting finger never fires", "" },
 			{ "grips_to_game", "Weapon", "Buttons", "Grips to the game", "Grips also press LB and RB", "", true },
 			{ "ads_trigger", "Weapon", "Buttons", "Left trigger aims", "The game's zoom on the left trigger", "", true },

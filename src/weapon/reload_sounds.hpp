@@ -17,6 +17,8 @@ namespace bfvr::weapon
 		pin,
 		bolt_back, // the charging handle reaching its rear stop
 		bolt_home, // released from the rear: the bolt slams home
+		draw,      // a gun out of its holster or off the sling: leather and a click (Sound page test, 2026-12-14)
+		knife,     // a knife out of its sheath: a steel scrape and a ring
 		count,
 	};
 
