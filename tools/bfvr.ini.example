@@ -337,6 +337,12 @@ rack_under_down = 0.005
 reload_sounds = 1
 # #82: loudness of the grenade pin pull (0 silent .. 1 full); a bfvr_sounds\pin.wav still replaces the sound.
 pin_volume = 0.35
+# Owner 2026-12-14, tuning (Weapon > Sight picture): the magnified picture's disc moved right, up and forward (cm, along
+# the gun) and sized (times its radius) for the sight in hand; pipe optic shows them. The numbers go into the catalog.
+optic_picture_right = 0
+optic_picture_up = 0
+optic_picture_forward = 0
+optic_picture_size = 1
 # Sound page (owner 2026-12-14): step to a sound to hear it once and compare the mod's (mod_...) with the gun in hand's own
 # reload sound (game_...): off, mod_draw, mod_knife, mod_cloth, mod_pin, mod_magazine_out, mod_magazine_in, mod_chamber,
 # mod_bolt_back, mod_bolt_home, game_magazine_out, game_magazine_in, game_chambered, game_shell, game_lid_open, game_lid_close.

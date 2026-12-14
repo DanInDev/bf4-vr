@@ -77,6 +77,9 @@ namespace bfvr::stereo
 	void set_sight_lens(bool on, float ads_fov_degrees, float brightness, float min_degrees);
 	// #139 (owner 2026-11-24): the whole picture within this many metres of the sight line (setting scope_eye_box).
 	void set_scope_eye_box(float metres);
+	// Owner 2026-12-14: the magnified picture's disc moved (metres along the gun's right, up, barrel) and sized (times its
+	// radius) by hand for the sight in hand; pipe optic shows it, to be written into that optic's catalog record.
+	void set_optic_picture_tune(float right, float up, float forward, float size);
 	// O3 (setting eyepiece_glass): the optic's glass drawn at its eyepiece, depth-tested against the first-person gun.
 	void set_eyepiece_glass(bool on);
 	// O4 (setting gun_depth_clamp): the first-person draws without depth clipping, so the near plane does not cut them.
