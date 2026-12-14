@@ -111,11 +111,11 @@ namespace
 
 	void test_button()
 	{
-		// The left X held 0.3 s gets out with the hands on the wheel; held until it is let go; a tap does nothing.
+		// The left Y held 0.3 s gets out with the hands on the wheel; held until it is let go; a tap does nothing.
 		vehicle_exit gesture;
 		vehicle_exit_frame frame = seat(wheel_left, true, wheel_right, true);
 		frame.button = true;
-		expect(frames_until_exit(gesture, frame) == 3, "the left X held 0.3 s gets out");
+		expect(frames_until_exit(gesture, frame) == 3, "the left Y held 0.3 s gets out");
 		frame.button = true;
 		expect(gesture.update(frame).exit, "held while the button is");
 		frame.button = false;
