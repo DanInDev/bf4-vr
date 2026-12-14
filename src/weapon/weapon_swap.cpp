@@ -791,6 +791,7 @@ namespace bfvr::weapon
 			}
 			frame.grip[0] = (buttons & XINPUT_GAMEPAD_LEFT_SHOULDER) != 0;
 			frame.grip[1] = (buttons & XINPUT_GAMEPAD_RIGHT_SHOULDER) != 0;
+			frame.button = (buttons & XINPUT_GAMEPAD_X) != 0; // input/vr_controls keeps it from the game in a vehicle
 			frame.busy = ui::vr_panel_view().open;
 			const vehicle_exit_result out = leaver.update(frame);
 			if (out.hand >= 0 && exit_hand < 0)
@@ -800,7 +801,7 @@ namespace bfvr::weapon
 			if (out.exit && !use_down)
 			{
 				++vehicle_exits;
-				log::write("vehicle: hand %d reached out of the vehicle: interact (E) held", out.hand);
+				log::write("vehicle: %s: interact (E) held", frame.button ? "left X held" : out.hand == 0 ? "left hand reached out" : "right hand reached out");
 			}
 			exit_hand = out.hand;
 			exit_progress = out.progress;

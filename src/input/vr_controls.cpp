@@ -192,10 +192,8 @@ namespace bfvr::input
 			{
 				pad.buttons &= static_cast<std::uint16_t>(~(XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_RIGHT_SHOULDER));
 			}
-			if (x_menu.load(std::memory_order_relaxed) && (pad.buttons & XINPUT_GAMEPAD_X))
-			{
-				pad.buttons = static_cast<std::uint16_t>((pad.buttons & ~XINPUT_GAMEPAD_X) | XINPUT_GAMEPAD_START);
-			}
+			// In a vehicle the left X gets out (weapon/vehicle_exit, owner 2026-12-14); the left menu button still pauses.
+			pad.buttons &= static_cast<std::uint16_t>(~XINPUT_GAMEPAD_X);
 			// The head looks around; the game's own look (right stick) would turn the camera under it.
 			pad.right_x = 0;
 			pad.right_y = 0;

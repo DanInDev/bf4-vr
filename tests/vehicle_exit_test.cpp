@@ -108,6 +108,27 @@ namespace
 		vehicle_exit gesture;
 		expect(frames_until_exit(gesture, seat(left_door, true, wheel_right, true, 1.5708f)) == 5, "the pose turns with the head");
 	}
+
+	void test_button()
+	{
+		// The left X held 0.3 s gets out with the hands on the wheel; held until it is let go; a tap does nothing.
+		vehicle_exit gesture;
+		vehicle_exit_frame frame = seat(wheel_left, true, wheel_right, true);
+		frame.button = true;
+		expect(frames_until_exit(gesture, frame) == 3, "the left X held 0.3 s gets out");
+		frame.button = true;
+		expect(gesture.update(frame).exit, "held while the button is");
+		frame.button = false;
+		expect(!gesture.update(frame).exit, "let go: the key comes up");
+		vehicle_exit tap;
+		frame.button = true;
+		tap.update(frame);
+		frame.button = false;
+		for (int i = 0; i < 10; ++i)
+		{
+			expect(!tap.update(frame).exit, "a tap does not get out");
+		}
+	}
 }
 
 int main()
@@ -115,6 +136,7 @@ int main()
 	test_door();
 	test_not_an_exit();
 	test_turned_head();
+	test_button();
 	if (failures)
 	{
 		std::printf("%d failure(s)\n", failures);

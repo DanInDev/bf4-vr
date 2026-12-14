@@ -18,6 +18,7 @@ namespace bfvr::weapon
 		bool hand_valid[2]{};
 		v3 hand[2];       // 0 left, 1 right: the controllers' grip points
 		bool grip[2]{};
+		bool button{};    // the left X (the game menu's button on foot): held, it gets out too (owner 2026-12-14)
 		bool busy{};      // the panel is open
 	};
 
@@ -38,6 +39,7 @@ namespace bfvr::weapon
 		float min_forward{ -0.35f }; // from a little behind the head ...
 		float max_forward{ 0.60f };  // ... to well ahead
 		float hold_seconds{ 0.5f };
+		float button_seconds{ 0.3f }; // a press, not a brush of the thumb
 	};
 
 	class vehicle_exit
@@ -54,5 +56,6 @@ namespace bfvr::weapon
 		int hand_{ -1 };
 		float held_{};
 		bool exiting_{};
+		bool by_button_{};
 	};
 }

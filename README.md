@@ -259,7 +259,8 @@ To drive with the wheel, set **Drive with** to **Steering wheel** on the panel (
 and the left stick still drives. **Wheel turn for full lock** sets how far the wheel turns (less is quicker steering).
 
 **Getting out:** reach a hand out to your side, as if for the door (or the boat's side), and hold its **grip** for half
-a second.
+a second, or hold the **left X** (in a vehicle the left X gets out instead of opening the game menu; the left menu
+button still pauses).
 
 ### Settings and remapping
 
