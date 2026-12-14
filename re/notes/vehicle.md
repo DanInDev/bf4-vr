@@ -43,6 +43,14 @@ boost?), not repeated. The vehicle data has `AutoHandBrakeIfNoThrottleAndSteer`,
 Not tried: Y (likely exit vehicle), D-pad, and the keyboard's vehicle binding through `pipe key`
 (`hooks::press_game_key`), which is the next thing to try for a handbrake / drift button.
 
+**Getting out (#180, 2026-12-14 night, not yet tried live):** the mod presses the keyboard's interact key (E, BF4's PC
+"Interaction, Enter/Exit vehicle") through `hooks::press_game_key` when a hand reaches out to its own side of the seat
+(38 cm or more out from the head, below the eyes) and holds its grip for half a second (`weapon/vehicle_exit`, status
+`holster` line `vehicle_exit`). The use reach could not do it: a seat draws no soldier arms, so its palms are stale. The
+pad's exit button stays unknown (Y passes to the game in a vehicle; X is the menu under `x_menu`). To check on the
+monitor in a vehicle: `fakehand` with the left controller 50 cm left of the head, `pad 0 0 0 0 1500 0100`; expect
+`exits=1` and `controlled` back on the soldier.
+
 ## Dead ends (do not repeat)
 
 - The input mapping data (`InputActionsData` vtable `0x141D86960`, `PadInputActionData` `0x141D86A40`,
