@@ -217,6 +217,9 @@ Grab by putting a hand into a zone and squeezing its **grip**.
 
 ![Grab zones around the body: shoulders, chest and hips](docs/img/grab-zones.svg)
 
+Let go of a gun and it flies back to the sling at your belly (a pistol to its hip holster); grab it there again. The
+off hand on the handguard, or on the magazine in the gun, holds the gun with both hands.
+
 ### Squad attack
 
 The campaign's "engage" order (keyboard **Q** on the PC).
@@ -255,9 +258,13 @@ is the other choice.
 To drive with the wheel, set **Drive with** to **Steering wheel** on the panel (**Controls > Driving**); let go of it
 and the left stick still drives. **Wheel turn for full lock** sets how far the wheel turns (less is quicker steering).
 
+**Getting out:** reach a hand out to your side, as if for the door (or the boat's side), and hold its **grip** for half
+a second.
+
 ### Settings and remapping
 
-Hold the **left menu button (≡)** for the settings panel inside VR. Buttons can be remapped on its **Controls**
+Hold the **left menu button (≡)** for the settings panel inside VR. Its **Help** page has short how-tos for everything
+above. Buttons can be remapped on its **Controls**
 page or in the launcher, with presets such as "Jump on B, reload on A". The full controller mapping for menus is
 in the [technical notes](docs/architecture/README.md#controller-mapping-in-menus-theater-mode).
 

@@ -97,6 +97,8 @@ namespace bfvr::weapon
 		v3 feed_tray;
 		v3 belt_end;
 		float lid_degrees{ 102.6f };
+		// #157: this gun's magazine eject speed (weapon/gun_traits magazine_eject_speed); 0: hand_config's eject_speed.
+		float eject_speed{};
 		// #69: this gun's own handle zones (weapon/profiles rack_zones_for), else hand_config's.
 		bool has_rack_shape{};
 		rack_zone_shape rack_shape;
@@ -229,6 +231,7 @@ namespace bfvr::weapon
 		// Grip lock: the drawn off hand holds the magazine at lock_position / lock_rotation (its top and
 		// rotation, as magazine_position) with the game's magazine grip, at this weight (0 or 1).
 		float hand_lock{};
+		bool seated_hold{}; // the off hand holds the seated magazine (a magwell hold): it steers the gun like the handguard grab
 		v3 lock_position;
 		q4 lock_rotation;
 		bool guided{};      // the held magazine rides the magwell's rail
@@ -302,7 +305,10 @@ namespace bfvr::weapon
 		// The magazine is grabbed by its body, this far below where it seats (gun frame -y): on an AK the
 		// charging handle sits only ~3 cm from the magwell, the hand on the magazine well below it.
 		float magazine_grab_drop{ 0.08f };
-		float magazine_grab_fraction{ 0.65f }; // the zone's centre this far down a known magazine length: on its lower third (0.75 put the hand under an M416 magazine, monitor 2026-11-24)
+		float magazine_grab_fraction{ 0.65f };
+		// The locked hand on the seated magazine closes this far down it (owner 2026-12-13: hand and fingers a little higher
+		// than the zone's lower third, "not too much").
+		float seated_grab_fraction{ 0.5f }; // the zone's centre this far down a known magazine length: on its lower third (0.75 put the hand under an M416 magazine, monitor 2026-11-24)
 		float magazine_zone_reach{ 0.13f };    // ... and its reach there (the handle and handguard zones still win where they overlap)
 		// Ahead of the magwell along the barrel is the handguard (the two-handed grip), not the magazine.
 		float magazine_ahead_limit{ 0.03f };

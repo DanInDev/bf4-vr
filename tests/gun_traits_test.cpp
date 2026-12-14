@@ -409,6 +409,18 @@ int main()
 		}
 		expect(top == 1 && traits_for("U_P90").feed == feed::top, "the P90 is the one top magazine");
 	}
+	{
+		// #157: eject speeds by magazine kind, the rifle box the reference.
+		const float box = magazine_eject_speed(traits_for("U_SCAR-H"), false);
+		expect(box == 1.0f, "a rifle box magazine leaves at the reference 1.0 m/s");
+		expect(magazine_eject_speed(traits_for("U_P226"), true) > box, "a handgun magazine drops clear faster");
+		expect(magazine_eject_speed(traits_for("U_USAS-12_SP"), false) < box, "a drum slides out slower");
+		for (std::size_t i = 0; i < crate_gun_count(); ++i)
+		{
+			const float speed = magazine_eject_speed(traits_for(crate_gun_at(i)), false);
+			expect(speed >= 0.5f && speed < 1.5f, "every crate gun ejects between 0.5 and 1.5 m/s (1.5 felt too fast)");
+		}
+	}
 	if (failures == 0)
 	{
 		std::printf("gun_traits: all checks passed\n");

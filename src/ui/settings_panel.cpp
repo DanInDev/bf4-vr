@@ -6,6 +6,7 @@
 
 #include "common/setting_catalog.hpp"
 #include "common/settings_store.hpp"
+#include "ui/tutorials.hpp"
 
 namespace bfvr::ui
 {
@@ -109,8 +110,19 @@ namespace bfvr::ui
 			return item;
 		}
 
+		// A Help paragraph's height: its text wrapped at about 64 characters a line, 26 pixels each (size 20 over the row's
+		// width), plus a little room.
+		constexpr int text_size = 20;
+		constexpr int text_line_height = 26;
+		constexpr std::size_t text_line_chars = 64;
+
 		int height_of(const row& line)
 		{
+			if (line.is_text())
+			{
+				const int lines = static_cast<int>((line.text.size() + text_line_chars - 1) / text_line_chars);
+				return lines * text_line_height + 16;
+			}
 			return line.is_heading() ? heading_height : setting_height;
 		}
 
@@ -173,8 +185,26 @@ namespace bfvr::ui
 			{
 				result.push_back(std::move(next));
 			}
+			if (title == "Controls" && store.definition_of("tutorial_popups"))
+			{
+				// The mod's own registry (its tutorial setting): the Help page after Controls.
+				result.push_back(help_page());
+			}
 		}
 		return result;
+	}
+
+	page help_page()
+	{
+		page help{ "Help", {} };
+		for (const tutorials::entry& entry : tutorials::all())
+		{
+			add_heading(help, entry.title);
+			row paragraph;
+			paragraph.text = std::string(entry.text);
+			help.rows.push_back(std::move(paragraph));
+		}
+		return help;
 	}
 
 	settings_panel::settings_panel(std::vector<page> pages)
@@ -705,6 +735,14 @@ namespace bfvr::ui
 		{
 			const row& line = *row_at(item.row);
 			const rect area = item.area;
+			if (line.is_text())
+			{
+				draw_item paragraph = text({ area.x + 18, area.y + 6, area.w - 36, area.h - 8 }, text_main, line.text, 0, text_size);
+				paragraph.wrap = true;
+				items.push_back(box(area, row_back, 10));
+				items.push_back(std::move(paragraph));
+				continue;
+			}
 			if (line.is_heading())
 			{
 				items.push_back(text({ area.x + 4, area.y + 10, area.w, area.h - 10 }, accent, upper(line.heading), 0, 18, true));

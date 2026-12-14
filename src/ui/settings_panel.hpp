@@ -50,13 +50,16 @@ namespace bfvr::ui
 		bool operator==(const target&) const = default;
 	};
 
-	// One line: a section heading (heading set, name empty), a setting, or one component of a vec3.
+	// One line: a section heading (heading set, name empty), a setting, one component of a vec3, or (#142, the Help page)
+	// a paragraph of text (text set, name empty).
 	struct row
 	{
 		std::string name;
 		int component{ -1 }; // 0..2 for vec3 (x, y, z), else -1
 		std::string heading;
-		bool is_heading() const { return name.empty(); }
+		std::string text;
+		bool is_heading() const { return name.empty(); } // no setting on the row (a heading or a paragraph)
+		bool is_text() const { return name.empty() && !text.empty(); }
 	};
 
 	struct page
@@ -70,6 +73,8 @@ namespace bfvr::ui
 	// their page's name, and any setting the catalog does not know under Other). Hidden settings show
 	// nowhere. vec3 settings become three rows. Empty pages are left out.
 	std::vector<page> default_pages(const settings::registry& store);
+	// #142: the Help page, the tutorials (ui/tutorials) as headings and paragraphs; default_pages puts it after Controls.
+	page help_page();
 
 	struct draw_item
 	{

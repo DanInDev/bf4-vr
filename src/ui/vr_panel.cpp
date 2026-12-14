@@ -7,10 +7,15 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <future>
+#include <iterator>
 #include <mutex>
 
 #include "body/arm_ik.hpp"
+#include "common/config.hpp"
+#include "common/controlled.hpp"
 #include "common/log.hpp"
 #include "common/settings_store.hpp"
 #include "control/control_pipe.hpp"
@@ -22,6 +27,7 @@
 #include "ui/menu_button.hpp"
 #include "ui/panel_canvas.hpp"
 #include "ui/settings_panel.hpp"
+#include "ui/tutorials.hpp"
 
 namespace bfvr::ui
 {
@@ -255,6 +261,46 @@ namespace bfvr::ui
 			});
 		}
 
+		// #142: tutorial pop-ups, each once (the seen ids in bfvr_tutorials.txt beside bfvr.ini). Present thread.
+		constexpr ULONGLONG tutorial_ms = 9000;
+		std::string tutorials_seen;
+		bool tutorials_loaded{};
+		bool was_in_vehicle{};
+		std::string tutorial_notice;
+		ULONGLONG tutorial_until{};
+
+		std::filesystem::path tutorials_path()
+		{
+			const std::wstring ini = config::ini_path();
+			return ini.empty() ? std::filesystem::path() : std::filesystem::path(ini).parent_path() / L"bfvr_tutorials.txt";
+		}
+
+		void tutorial_trigger(tutorials::trigger when, bool pop_ups_on)
+		{
+			const std::filesystem::path path = tutorials_path();
+			if (!tutorials_loaded)
+			{
+				tutorials_loaded = true;
+				if (std::ifstream file(path, std::ios::binary); file)
+				{
+					tutorials_seen.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+				}
+			}
+			const tutorials::entry* entry = tutorials::due(when, tutorials_seen, pop_ups_on);
+			if (!entry)
+			{
+				return;
+			}
+			tutorial_notice = std::string(entry->pop_up);
+			tutorial_until = GetTickCount64() + tutorial_ms;
+			tutorials_seen = tutorials::with_seen(tutorials_seen, entry->id);
+			if (std::ofstream file(path, std::ios::binary | std::ios::trunc); file)
+			{
+				file << tutorials_seen;
+			}
+			log::write("panel: tutorial \"%s\" shown once (Help page has it)", std::string(entry->id).c_str());
+		}
+
 		// Called with lock held: the notice for this frame (empty: none).
 		void show_notice(const std::string& text, bool warning)
 		{
@@ -365,6 +411,14 @@ namespace bfvr::ui
 		}
 
 		hint_shown = hint.update(safety::campaign_level_loaded(), seconds) && enabled.load() && store.boolean("menu_hint", true) && !open;
+		{
+			const bool in_vehicle = safety::campaign_level_loaded() && game::in_vehicle();
+			if (in_vehicle && !was_in_vehicle)
+			{
+				tutorial_trigger(tutorials::trigger::vehicle, enabled.load() && store.boolean("tutorial_popups", true));
+			}
+			was_in_vehicle = in_vehicle;
+		}
 		calibration_view calibration;
 		const bool calibrating = body_calibration_screen(calibration);
 		show_calibration(calibrating, calibration);
@@ -383,6 +437,10 @@ namespace bfvr::ui
 		else if (std::string flashed = flashed_notice(); !flashed.empty())
 		{
 			show_notice(flashed, true);
+		}
+		else if (GetTickCount64() < tutorial_until && !open)
+		{
+			show_notice(tutorial_notice, false);
 		}
 		else if (hint_shown)
 		{

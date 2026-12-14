@@ -2324,8 +2324,25 @@ What the fallback blocks are, and the rules that did **not** separate the flashi
   stage; only inside the first-person draws. Rates 2-7 of 40-50 shots each. Exact equality to the frame's *first*
   first-person block gave 0 of 80 but halves the fallbacks (stray 55-69 of 300).
 - hiding the one full-screen-looking draw (ps 006B8F78) changed nothing (6 of 40).
-Next: find which second-eye draw lights the room in a flash render (`eyeskip` ranges on a flash render, or a GPU capture),
-then fix the stray at its source (where this frame's block went) instead of taking last frame's.
+**Cause found (2026-12-14 night, monitor, Release, research patch outside git).** Every second-eye draw that used a
+fallback block went into one target: a **1296x1296 depth-only** pass (no colour target, one depth-stencil view), never the
+eye's 2160x2160 colour passes (a draw-time swap back to the game's block for depth-only draws switched 106 times, back to
+the fallback 0 times). Skipping every second-eye draw into that 1296 pass lit the room in **every** right-eye shot (80 of 80)
+exactly as the flashes do: the curtain glowing, the floor lit through the window. So that pass is the **shadow map of the
+light through the window**: with it empty or wrong the room is unshadowed, the "lightning". The fallback patched those
+shadow-pass blocks (whose layout carries the first-person camera at 0x140, so they count as first-person views) and broke the
+shadow map. Substituting this frame's own first-person block instead of last frame's still flashed (16 of 160): the shadow
+pass must not get an eye's camera at all. Rules tried that night: colour target bound at the binding (never true: the game
+binds blocks before it sets the targets), draw-time swap (0 of 240 flashes, but it simply undoes every fallback), substitute
+(flashes).
+
+Consequence for #162: the `eyecensus` count it was measured by ("renders with a first-person block left on the first eye's
+camera", 46-79 of 300) is these **shadow-pass draws**: 7,900 of 8,230 such draws went into depth-only 1296/648 targets, about
+220 into the eye's colour target (full-screen passes, one draw each). Leaving a shadow pass on the first eye's blocks is right:
+a shadow map is the same for both eyes. The fallback never touched the gun's colour draws, so it cannot have fixed a visible
+stray; it stays off (and can go). Whether the gun stray of 2025-11-25 (`tools/stray_check.ps1`, Type 88 + PKA) is still seen
+is a headset question (VIEW-23). Do not judge the stray by that census line again; `eyecensus` should count colour-target
+draws only.
 
 ## Off hand and handles on the PDWs and DMRs (2026-12-13, monitor, Release, Shanghai hotel room)
 
@@ -2390,3 +2407,43 @@ its right side, eye shots brightened in a script.
   side-on in view; straight ahead it hides behind the fist): hold off, the knife spins in the hand at 100-600 ms after RT;
   hold on, hand and knife unchanged in every shot. Pipe `arms knifehold 0|1`, `arms` shows `knife_rest= knife_held_frames=`.
 - Open: a quick knife before any knife was drawn this session still twirls (no rest yet).
+
+## The crate attachment survey (2026-12-13/14, monitor, Release, Shanghai, `tools/attachment_survey.py`, A2)
+
+All 50 crate guns after the REX, each part given alone with the gun (`survey.json` under `re/dumps/attachment_survey`,
+git-ignored): 723 optic takes, 211 grips, 365 accessories.
+
+**Optics.**
+- 679 of 723 are read as the optic given. The 44 misses:
+  - LS06 on 42 guns is read as no optic: there is no catalog record and the sight state says `optic=none`. What the LS06 is
+    stays open (A5).
+  - `RX_01` on the A-91 and G36C: fixed (`optic_catalog` joins the two parts, branch `fix/rx-01-name`).
+- Magnified sights composed their glass picture within 1.5 s in 346 of 401 takes. The 55 misses:
+  - mostly the IRNV and Thor, and every scope on the SRS and FY-JS. Bolt guns need the game's aim seen once (CLAUDE.md
+    pitfall "rifle scopes"), so these are survey artefacts until a take with `ads_trigger` says otherwise;
+  - 6 takes where the eye never reached the sight line (`eye_off` 8-15 cm: M240 IRNV, MG4/Type 88 Thor, SCAR-H SV PKA and
+    Thor).
+- The game's power is 0.685 of the catalog's nominal power on every fixed combat optic: ACOG and PSO-1 2.74 against 4,
+  PKA, M145 and Prismatic 2.35 against 3.4, CL6X 4.08 against 6, PKS-07 4.78 against 7. That is how the game's zoom FOV turns
+  into power, not a fault: the glass shows the game's. Not on that ratio:
+  - Ballistic Scope 26.4 against 14, and VisionKing 13.6 against 8 (both higher);
+  - VariableZoom 1.0 (its first zoom step?). Check before trusting the variable-zoom record (O6).
+- Reflex sights: 213 of 278 takes showed the mod's dot in at least one eye.
+
+**Grips.**
+- Measured only on the CBJ-MS through the M1014 (24 grips): every grip read as its kind, the off hand on the game's spot
+  (0.0 cm), `on_grip=1`.
+- From the QBS-09 on, the grip checks came back empty (187 grips **not measured** in that run). The `arms` support line had
+  gained `sprint=` before `along_now=` (2026-12-13), which the tool's regex did not expect; fixed. The run's relative
+  output folder also lost every picture (the pipe's `shot` wrote nothing, with no error back).
+- Rerun with the fixed parser (2026-12-14 06:20, `re/dumps/attachment_survey_grips`): all 187 grips on the 32 guns are held
+  (`on_grip=1 held=1`) with the drawn off hand on the game's own spot, at most 0.1 cm off. Read as vertical 94, stubby
+  62, angled 31 (Ergo and Folding count as vertical, Potato as stubby). So every crate grip (211) passes.
+
+**Accessories (first-person light count given / after the toggle).**
+- These toggle as expected (1 / 0): Flashlight, GreenLaser, TargetPointer, TriBeam.
+- PEQ15 stays 1 / 1 (the toggle changes its mode, not off: check its modes).
+- Tactical_Light gives no first-person light: -1 on 34 guns, 0 / 0 on 13. A fault (A5).
+- Storm: -1 on the five bolt guns.
+- CantedIronSights: no light, as expected.
+- The picture-change measure failed with the pictures (same relative-folder cause).

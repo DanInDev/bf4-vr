@@ -1,6 +1,7 @@
 #include "weapon/optic_catalog.hpp"
 
 #include <cctype>
+#include <cstdio>
 #include <cstring>
 
 namespace bfvr::weapon
@@ -131,6 +132,13 @@ namespace bfvr::weapon
 			if (!found && before != unlock_name && std::strcmp(previous, "atn") == 0 && std::strcmp(suffix, "thor") == 0)
 			{
 				found = optic_by_key("atnthor");
+			}
+			if (!found && before != unlock_name && !match(suffix))
+			{
+				// "RX_01" (the A-91's and G36C's spelling of the RX01, attachment survey 2026-12-14): the two parts joined.
+				char joined[64]{};
+				std::snprintf(joined, sizeof(joined), "%s%s", previous, suffix);
+				found = match(joined);
 			}
 		}
 		return found ? found : match(suffix);

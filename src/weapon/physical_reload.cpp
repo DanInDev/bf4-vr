@@ -219,6 +219,7 @@ namespace bfvr::weapon
 		std::atomic<bool> block_grip{};
 		// The off hand is doing reload work (holding a magazine, racking), not only near a reload zone.
 		std::atomic<bool> hand_engaged{};
+		std::atomic<bool> seated_hold{}; // the off hand holds the seated magazine (two_handed steers the gun by it)
 		// Accessory toggle by touch (any gun, either reload mode): D-pad up pulse until this tick.
 		std::atomic<bool> touch_enabled{ true };
 		std::atomic<bool> accessory_busy{};
@@ -1019,6 +1020,7 @@ namespace bfvr::weapon
 			block_trigger = false;
 			block_grip = false;
 			hand_engaged = false;
+			seated_hold = false;
 			claims_free_hand = false;
 			body::set_pump_rest(false, 0);
 			body::set_bolt_pose(false, 0.0f, 0.0f);
@@ -1160,6 +1162,7 @@ namespace bfvr::weapon
 			}
 			frame.pump = gun.profile().manual_cycle && traits_for(weapon.name).cycle == cycle::pump;
 			frame.cup_grip = pistol_cup(); // #99
+			frame.eject_speed = magazine_eject_speed(traits_for(weapon.name), frame.cup_grip); // #157
 			// #94: the hand pumps it, so the game's stroke after every shot is not drawn (keyed by the gun's ammo object).
 			{
 				// #96: a turn bolt worked in its four steps; its bolt is drawn from the hand, never the game's own cycle.
@@ -1418,6 +1421,7 @@ namespace bfvr::weapon
 		body::set_bolt_pose(result.bolt_drawn, result.bolt_turn, result.bolt_pull);
 		block_grip = result.off_hand_busy;
 		hand_engaged = gun.state().holding || result.racking;
+		seated_hold = result.seated_hold && !swapped;
 		claims_free_hand = swapped && (gun.state().holding || result.racking || (result.off_hand_busy && !grip_first));
 #endif
 	}
@@ -1438,6 +1442,11 @@ namespace bfvr::weapon
 		held_magazine_view view = magazine_view;
 		view.held = view.held && GetTickCount64() - magazine_view_at < 250;
 		return view;
+	}
+
+	bool off_hand_on_seated_magazine()
+	{
+		return active.load(std::memory_order_relaxed) && seated_hold.load(std::memory_order_relaxed);
 	}
 
 	bool reload_owns_off_hand()

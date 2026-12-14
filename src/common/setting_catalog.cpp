@@ -183,6 +183,7 @@ namespace bfvr::settings
 			{ "haptics_strength", "Controls", "Vibration", "Vibration strength", "0 to 1", "" },
 			{ "panel_opacity", "Controls", "Menus", "Panel opacity", "1 = solid", "" },
 			{ "menu_hint", "Controls", "Menus", "How-to hint after loading", "Shown for 8 seconds", "" },
+			{ "tutorial_popups", "Controls", "Menus", "Tutorial pop-ups", "Once each, the first time; all on the Help page", "" },
 			{ "mark_tap", "Controls", "Menus", "Tap both sticks to mark", "Saves a moment for feedback", "" },
 			{ "show_advanced", "Controls", "Menus", "Show advanced settings", "Tuning: hand poses, items on the body, grab zones, the pose editor", "" },
 			{ "physical_pad", "Controls", "Menus", "A real gamepad too", "Off: only the VR controllers", "", true },

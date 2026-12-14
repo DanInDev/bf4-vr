@@ -66,6 +66,8 @@ namespace bfvr::weapon
 		bool grip_in_reach{}; // in_off_hand and the gun hand is at the pistol grip (a ring, a tick)
 		bool slung{};         // dropped onto the sling: position and yaw follow the body
 		bool in_off_grip{};   // the off hand holds the gun by the pistol grip (picked up with the off hand)
+		// #171: slung, it flies from the hand that let go to its place on the body: 0 at the release, 1 once there.
+		float flight{ 1.0f };
 		bool off_in_reach{};  // dropped and the off hand is close enough to pick it up
 	};
 
@@ -78,6 +80,9 @@ namespace bfvr::weapon
 		float lie_height{ 0.04f };      // the gun's root above the floor when lying on its side
 		float regrip_reach{ 0.12f };    // the gun hand's palm this close to the pistol grip takes the gun back
 		float sling_reach{ 0.15f };     // and this close to the slung gun takes it (the grenade pouch is ~23 cm away)
+		// #171 (owner 2026-12-04, from the BF3 fork: "You should not be able to drop your gun"): a let-go gun flies to the
+		// sling or its holster in this long, the way a gun picked up flies to the hand.
+		float flight_seconds{ 0.3f };
 	};
 
 	class free_hands
@@ -100,6 +105,8 @@ namespace bfvr::weapon
 		float off_open_for_{};
 		v3 position_;
 		float yaw_{};
+		v3 flight_from_;     // where the hand let it go
+		float flight_time_{}; // seconds since (flight_seconds or more: arrived)
 		float open_for_{};
 		// The gun-hand grip closed, free and in reach last frame: a take happens when that becomes true (a press
 		// there, or a grip still held arriving there, #148), not again while it stays true.

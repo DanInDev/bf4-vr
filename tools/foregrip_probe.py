@@ -46,7 +46,7 @@ def hands(left, dz=0.0):
 def support():
     a = command('arms')
     drawn, game = vec(a, 'solved_wrist_in_gun'), vec(a, 'game_hand_in_gun')
-    line = grab(a, r'support along_now=.*')
+    line = grab(a, r'support .*along_now=.*')
     if not drawn or not game or not re.search(r' held=1 ', line):
         return None, line
     return [drawn[k] - game[k] for k in range(3)], line

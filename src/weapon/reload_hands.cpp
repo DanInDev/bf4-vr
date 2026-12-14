@@ -442,7 +442,9 @@ namespace bfvr::weapon
 		{
 			from_gun_ = false;
 		}
-		if (!lockable || !frame.grip || !gun.state().magazine_in || distance(reach, frame.magwell) > config_.lock_leave)
+		// Owner 2026-12-13: a hold on the seated magazine is as firm as the handguard grab: only the opened grip ends it,
+		// never the controller's distance (the hand came off it as soon as the controller strayed lock_leave).
+		if (!lockable || !frame.grip || !gun.state().magazine_in)
 		{
 			lock_hold_ = false;
 		}
@@ -502,7 +504,8 @@ namespace bfvr::weapon
 			{
 				// Released from the gun: pushed out of the well along its way out, with the gun's motion
 				// (a flick throws it further; headset 2026-11-14: it dropped straight down).
-				start_fall(frame.magwell, frame.magazine_rotation, magwell_velocity_ + rail_down * config_.eject_speed, frame);
+				const float speed = frame.eject_speed > 0.0f ? frame.eject_speed : config_.eject_speed;
+				start_fall(frame.magwell, frame.magazine_rotation, magwell_velocity_ + rail_down * speed, frame);
 			}
 			emit(result, event);
 		}
@@ -1040,8 +1043,9 @@ namespace bfvr::weapon
 				result.hand_lock = 1.0f;
 				result.lock_position = result.draw == magazine_draw::in_hand ? result.magazine_position : frame.magwell;
 				result.lock_rotation = result.draw == magazine_draw::in_hand ? result.magazine_rotation : frame.magazine_rotation;
-				// Owner 2026-11-24: on the seated magazine the locked hand closes on its lower third, where it took it.
-				result.lock_grab_depth = result.draw != magazine_draw::in_hand && lower_third ? frame.magazine_length * config_.magazine_grab_fraction : 0.0f;
+				// Owner 2026-11-24: on the seated magazine the locked hand closes on it where it took it; 2026-12-13 a little higher.
+				result.lock_grab_depth = result.draw != magazine_draw::in_hand && lower_third ? frame.magazine_length * config_.seated_grab_fraction : 0.0f;
+				result.seated_hold = result.draw != magazine_draw::in_hand;
 			}
 		}
 		else

@@ -97,6 +97,10 @@ namespace bfvr::weapon
 		{
 			held_ = false; // the gun in hand changed kind under the hold (a weapon switch): let go, take it afresh
 		}
+		if (input.magazine_hold || held_on_magazine_)
+		{
+			return update_magazine(input);
+		}
 		if (input.pistol)
 		{
 			return update_pistol(input);
@@ -164,6 +168,42 @@ namespace bfvr::weapon
 		output.held = held_;
 		output.weight = weight_;
 		output.claim_grip = held_ || (input.tracked && !input.busy && on_handguard(input.gun, input.off_hand, config_));
+		output.claim_trigger = held_;
+		output.toggle_accessory = held_ && trigger_down_ && !trigger_was_down;
+		store(weight_ > 0 ? blend(one_handed, to_quat(two_handed_), weight_) : one_handed, output.rotation);
+		return output;
+	}
+
+	two_hand_output two_hand_grip::update_magazine(const two_hand_input& input)
+	{
+		const quat one_handed = to_quat(input.gun.orientation);
+		const quat off = to_quat(input.off_orientation);
+		last_grip_ = input.grip;
+		const bool trigger_was_down = trigger_down_;
+		trigger_down_ = trigger_down_ ? input.trigger > config_.trigger_release : input.trigger >= config_.trigger_press;
+		if (input.magazine_hold && !held_on_magazine_)
+		{
+			// A handguard hold that slid onto the magazine starts afresh from the gun's pose now: no jump.
+			store(body::ik::normalize(body::ik::conjugate(off) * one_handed), off_to_gun_);
+			held_ = held_on_magazine_ = true;
+			held_as_pistol_ = false;
+		}
+		untracked_ = held_ && !input.tracked ? untracked_ + std::max(input.seconds, 0.0f) : 0.0f;
+		if (!input.magazine_hold || untracked_ > config_.release_grace)
+		{
+			held_ = held_on_magazine_ = false;
+		}
+		if (held_ && input.tracked)
+		{
+			const quat from_off = body::ik::normalize(off * to_quat(off_to_gun_));
+			store(blend(one_handed, from_off, std::clamp(config_.magazine_share, 0.0f, 1.0f)), two_handed_);
+		}
+		const float rate = config_.blend_time > 0 ? std::max(input.seconds, 0.0f) / config_.blend_time : 1.0f;
+		weight_ = std::clamp(weight_ + (held_ ? rate : -rate), 0.0f, 1.0f);
+		two_hand_output output;
+		output.held = held_;
+		output.weight = weight_;
+		output.claim_grip = held_;
 		output.claim_trigger = held_;
 		output.toggle_accessory = held_ && trigger_down_ && !trigger_was_down;
 		store(weight_ > 0 ? blend(one_handed, to_quat(two_handed_), weight_) : one_handed, output.rotation);

@@ -25,6 +25,10 @@ namespace bfvr::weapon
 		// pistol, not a barrel line between hands a few cm apart).
 		float cup_reach{ 0.15f };
 		float pistol_share{ 0.5f };
+		// Owner 2026-12-13: the off hand on the seated magazine (two_hand_input magazine_hold) holds the gun as firmly as on the
+		// handguard: the gun keeps its pose relative to that hand from the grab, steadied by the gun hand (magazine_share of
+		// the off hand's turn; the two hands are too close for a barrel line between them, as on a pistol).
+		float magazine_share{ 0.5f };
 	};
 
 	struct two_hand_input
@@ -42,6 +46,7 @@ namespace bfvr::weapon
 		// #99: a one-handed gun (the game holds it with both hands at the grip): the cup grip, see two_hand_config.
 		bool pistol{};
 		float off_orientation[4]{ 0, 0, 0, 1 }; // the off hand's aim rotation
+		bool magazine_hold{};   // the off hand holds the seated magazine (physical reload's lock): a hold for as long as it lasts
 	};
 
 	struct two_hand_output
@@ -78,7 +83,9 @@ namespace bfvr::weapon
 		float two_handed_[4]{ 0, 0, 0, 1 }; // last two-handed rotation (kept for the release blend)
 		float off_to_gun_[4]{ 0, 0, 0, 1 }; // #99: the gun hand's aim in the off hand's at the cup grab
 		bool held_as_pistol_{};               // the running hold's kind: a change of kind lets go (never mixes the two)
+		bool held_on_magazine_{};             // the running hold is on the seated magazine
 		two_hand_output update_pistol(const two_hand_input& input);
+		two_hand_output update_magazine(const two_hand_input& input);
 	};
 
 	// Whether the off hand is on the handguard: within reach of the barrel line, between grab_near

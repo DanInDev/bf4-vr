@@ -194,6 +194,7 @@ add_library(bfvr_runtime STATIC
 	src/weapon/holsters.cpp
 	src/weapon/melee_gesture.cpp
 	src/weapon/use_reach.cpp
+	src/weapon/vehicle_exit.cpp
 	src/weapon/ladder_climb.cpp
 	src/weapon/ladders.cpp
 	src/weapon/free_hands.cpp
@@ -221,6 +222,7 @@ add_library(bfvr_runtime STATIC
 	src/ui/held_grenade.cpp
 	src/ui/magazine_label.cpp
 	src/ui/settings_panel.cpp
+	src/ui/tutorials.cpp
 	src/ui/vignette.cpp
 	src/ui/hud_widgets.cpp
 	src/ui/hud_widget_table.cpp
@@ -397,8 +399,10 @@ if(BFVR_BUILD_TESTS)
 	target_link_libraries(bfvr_attachment_kit_test PRIVATE bfvr_common)
 
 	# In-VR settings panel: pages, hit tests, clicks, GDI rasterising; with a path it writes a BMP snapshot.
-	add_executable(bfvr_settings_panel_test tests/settings_panel_test.cpp src/ui/settings_panel.cpp src/ui/panel_canvas.cpp src/ui/menu_button.cpp src/ui/magazine_label.cpp)
+	add_executable(bfvr_settings_panel_test tests/settings_panel_test.cpp src/ui/settings_panel.cpp src/ui/tutorials.cpp src/ui/panel_canvas.cpp src/ui/menu_button.cpp src/ui/magazine_label.cpp)
 	target_link_libraries(bfvr_settings_panel_test PRIVATE bfvr_common)
+	add_executable(bfvr_tutorials_test tests/tutorials_test.cpp src/ui/tutorials.cpp)
+	target_link_libraries(bfvr_tutorials_test PRIVATE bfvr_common)
 
 	# Body calibration step screen (#50): steps, loading segments, titles; with a folder it writes each stage as a BMP.
 	add_executable(bfvr_calibration_screen_test tests/calibration_screen_test.cpp src/ui/calibration_screen.cpp src/ui/panel_canvas.cpp)
@@ -423,6 +427,8 @@ if(BFVR_BUILD_TESTS)
 	# Use by reaching (the game's interact); exits non-zero on failure.
 	add_executable(bfvr_use_reach_test tests/use_reach_test.cpp src/weapon/use_reach.cpp)
 	target_link_libraries(bfvr_use_reach_test PRIVATE bfvr_common)
+	add_executable(bfvr_vehicle_exit_test tests/vehicle_exit_test.cpp src/weapon/vehicle_exit.cpp)
+	target_link_libraries(bfvr_vehicle_exit_test PRIVATE bfvr_common)
 	# Ladders by hand (#134): rungs, the game's climb stick, hand over hand, mounting by reach.
 	add_executable(bfvr_ladder_climb_test tests/ladder_climb_test.cpp src/weapon/ladder_climb.cpp)
 	target_link_libraries(bfvr_ladder_climb_test PRIVATE bfvr_common)
@@ -540,12 +546,14 @@ if(BFVR_BUILD_TESTS)
 	add_test(NAME foregrip COMMAND bfvr_foregrip_test)
 	add_test(NAME attachment_kit COMMAND bfvr_attachment_kit_test)
 	add_test(NAME settings_panel COMMAND bfvr_settings_panel_test)
+	add_test(NAME tutorials COMMAND bfvr_tutorials_test)
 	add_test(NAME calibration_screen COMMAND bfvr_calibration_screen_test)
 	add_test(NAME vignette COMMAND bfvr_vignette_test)
 	add_test(NAME held_grenade COMMAND bfvr_held_grenade_test)
 	add_test(NAME hud_widgets COMMAND bfvr_hud_widgets_test)
 	add_test(NAME melee COMMAND bfvr_melee_test)
 	add_test(NAME use_reach COMMAND bfvr_use_reach_test)
+	add_test(NAME vehicle_exit COMMAND bfvr_vehicle_exit_test)
 	add_test(NAME ladder_climb COMMAND bfvr_ladder_climb_test)
 	add_test(NAME free_hands COMMAND bfvr_free_hands_test)
 	add_test(NAME sling_primary COMMAND bfvr_sling_primary_test)
@@ -592,6 +600,7 @@ if(BFVR_GAME STREQUAL "bf4")
 		src/launcher/theme.cpp
 		src/ui/panel_canvas.cpp
 		src/ui/settings_panel.cpp
+		src/ui/tutorials.cpp
 		src/launcher/launcher.rc
 		src/launcher/launcher.manifest
 	)

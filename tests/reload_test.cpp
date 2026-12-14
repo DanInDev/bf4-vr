@@ -2251,7 +2251,7 @@ namespace
 
 	// Owner 2026-11-16: gripping the magazine in the gun felt floaty and did not always take the fingers onto it. Now it
 	// locks the hand on it like the handguard: a grip on the seated magazine holds the hand there (the game's grip)
-	// until the grip opens or the controller is far off.
+	// until the grip opens (owner 2026-12-13: firm like the gun grab, so no distance breaks it; the hand holds the gun).
 	void test_seated_hold()
 	{
 		reload gun(ar);
@@ -2265,7 +2265,7 @@ namespace
 		r = hands.update(gun, locked_at({ magwell.x + 0.08f, magwell.y - 0.10f, magwell.z }, true));
 		expect(r.hand_lock == 1.0f && close(r.lock_position.y, magwell.y), "seated hold: the controller 8 cm off, the hand stays on it");
 		r = hands.update(gun, locked_at({ magwell.x + 0.30f, magwell.y - 0.08f, magwell.z }, true));
-		expect(r.hand_lock == 0.0f, "seated hold: 30 cm off, it lets go");
+		expect(r.hand_lock == 1.0f && r.seated_hold, "seated hold: 30 cm off, it still holds (the gun follows both hands)");
 		r = hands.update(gun, locked_at(on_body, false));
 		r = hands.update(gun, locked_at(on_body, true));
 		expect(r.hand_lock == 1.0f, "seated hold: gripped again, locked again");

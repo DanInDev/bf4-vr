@@ -41,6 +41,7 @@
 #include "weapon/slot_capture_start.hpp"
 #include "weapon/two_handed.hpp"
 #include "weapon/use_reach.hpp"
+#include "weapon/vehicle_exit.hpp"
 #include "weapon/weapon_pickup.hpp"
 
 namespace bfvr::weapon
@@ -171,6 +172,12 @@ namespace bfvr::weapon
 		use_reach user;
 		std::atomic<bool> use_down{}; // read by the camera hook (use_reach_direction)
 		std::uint64_t uses{};
+		// #180: out of a vehicle by reaching to its side (weapon/vehicle_exit); it presses the same key as the use reach.
+		vehicle_exit leaver;
+		bool in_vehicle_now{};
+		int exit_hand{ -1 };
+		float exit_progress{};
+		std::uint64_t vehicle_exits{};
 		melee_gesture melee;
 		// Free hands (#35).
 		std::atomic<bool> free_hands_on{};
@@ -580,7 +587,11 @@ namespace bfvr::weapon
 			frame.attempts = em::item_capture_attempts(em::captured::primary);
 			v3 at{};
 			float yaw{};
-			frame.sling_valid = body_rig_point(sling_point, at) && body_yaw(yaw);
+			// #75 (owner 2026-11-16): the belly holds the last gun held. When the gun out (a rifle in the second slot) hangs
+			// there itself (free hands let it go, #171), the primary's copy moves to the gun-side thigh: two guns drawn at
+			// one sling point was the "merged" AK and SCAR.
+			const bool belly_taken = dropped_now.load() && last_slung && held.valid && held.current != 0 && !held_is_pistol();
+			frame.sling_valid = body_rig_point(belly_taken ? holster_config{}.zones[1].offset : sling_point, at) && body_yaw(yaw);
 			frame.test_show = sling_test_show;
 			const sling_primary_result result = sling_copy.update(frame);
 			if (result.forget)
@@ -762,8 +773,45 @@ namespace bfvr::weapon
 			picking = update_weapon_pickup(points, now - points.at < points_max_age_ms, head_valid, head_at, (buttons & XINPUT_GAMEPAD_LEFT_SHOULDER) != 0,
 				(buttons & XINPUT_GAMEPAD_RIGHT_SHOULDER) != 0, busy, weapon_changed, seconds);
 		}
-		if (use_enabled.load(std::memory_order_relaxed) && !picking)
+		in_vehicle_now = game::in_vehicle();
+		if (in_vehicle_now)
 		{
+			// A seat draws no soldier arms (the weapon points are stale): the controllers themselves are read.
+			const stereo::hand_sample hands = stereo::latest_hand_sample();
+			const std::uint16_t buttons = input::latest().buttons;
+			vehicle_exit_frame frame;
+			frame.seconds = seconds;
+			frame.head_valid = head_valid;
+			frame.head = head;
+			frame.head_yaw = head_yaw;
+			for (int hand = 0; hand < 2; ++hand)
+			{
+				frame.hand_valid[hand] = hands.valid[hand];
+				frame.hand[hand] = { hands.grip[hand].position[0], hands.grip[hand].position[1], hands.grip[hand].position[2] };
+			}
+			frame.grip[0] = (buttons & XINPUT_GAMEPAD_LEFT_SHOULDER) != 0;
+			frame.grip[1] = (buttons & XINPUT_GAMEPAD_RIGHT_SHOULDER) != 0;
+			frame.busy = ui::vr_panel_view().open;
+			const vehicle_exit_result out = leaver.update(frame);
+			if (out.hand >= 0 && exit_hand < 0)
+			{
+				input::haptic(out.hand, input::pulses::tick); // the hold has started
+			}
+			if (out.exit && !use_down)
+			{
+				++vehicle_exits;
+				log::write("vehicle: hand %d reached out of the vehicle: interact (E) held", out.hand);
+			}
+			exit_hand = out.hand;
+			exit_progress = out.progress;
+			use_reaching = false;
+			hold_use(out.exit);
+		}
+		else if (use_enabled.load(std::memory_order_relaxed) && !picking)
+		{
+			leaver.reset();
+			exit_hand = -1;
+			exit_progress = 0.0f;
 			use_frame reach;
 			reach.head_valid = head_valid;
 			reach.head = head;
@@ -832,7 +880,12 @@ namespace bfvr::weapon
 			drop.grip_point = { points.grip[0], points.grip[1], points.grip[2] };
 			drop.sling = sling_on.load(std::memory_order_relaxed);
 			drop.off_busy = grenade_in_hand() || reload_owns_off_hand() || off_grip_claimed.load() || ui::vr_panel_view().open;
-			drop.sling_valid = body_rig_point(sling_point, drop.sling_at) && body_yaw(drop.sling_yaw);
+			// #171: a let-go pistol goes to its own holster at the hip, a rifle to the sling.
+			// A handgun goes to its hip holster; a rifle in the second slot (Shanghai's AK) to the sling like the primary.
+			// The head's yaw stands in until the body's is known (monitor 2026-12-14: right after a load the first let-go
+			// found no body yaw, and the gun fell to the floor for good with the sling on).
+			drop.sling_valid = body_rig_point(gun.current == 1 && held_is_pistol() ? holster_config{}.zones[1].offset : sling_point, drop.sling_at,
+				drop.sling_yaw);
 			const float* q = points.hand_rotation[1];
 			drop.hand_yaw = std::atan2(2.0f * (q[0] * q[2] + q[1] * q[3]), 1.0f - 2.0f * (q[0] * q[0] + q[1] * q[1]));
 			dropper.set_release_seconds(free_hands_release.load(std::memory_order_relaxed));
@@ -872,10 +925,12 @@ namespace bfvr::weapon
 			gun_hand_full = drop.gun_in_hand && !dropped.dropped && !dropped.in_off_hand && !dropped.in_off_grip;
 			body::set_gun_in_off_hand(dropped.in_off_hand || dropped.in_off_grip, dropped.in_off_grip);
 			const float lying[3]{ dropped.position.x, dropped.position.y, dropped.position.z };
-			body::set_dropped_gun(dropped.dropped, lying, dropped.yaw, dropped.slung);
+			body::set_dropped_gun(dropped.dropped, lying, dropped.yaw, dropped.slung, dropped.flight);
 			if (dropped.dropped)
 			{
-				publish_grab_zone(grab_slot::dropped_gun, lying, dropped.slung ? dropper.config().sling_reach : dropper.config().pickup_reach, dropped.in_reach || dropped.off_in_reach);
+				const float home[3]{ drop.sling_at.x, drop.sling_at.y, drop.sling_at.z };
+				publish_grab_zone(grab_slot::dropped_gun, dropped.slung ? home : lying, dropped.slung ? dropper.config().sling_reach : dropper.config().pickup_reach,
+					dropped.in_reach || dropped.off_in_reach);
 			}
 			else if (dropped.in_off_hand && drop.has_grip_point)
 			{
@@ -1232,14 +1287,15 @@ namespace bfvr::weapon
 			request(which, GetTickCount64());
 		}
 		const slot_state slot = read_slot();
-		char text[1024];
+		char text[1280];
 		std::snprintf(text, sizeof(text),
 			"holsters=%d slot=%d in_hand=%d weapon=%s zone=%s pending=%s switches=%llu failed=%llu last=%s body_yaw=%.2f\nsquad_signal=%d raised=%d orders=%llu\nmelee_gesture=%d strikes=%llu forward_speed=%.2f\n"
-			"use_reach=%d reaching=%d using=%d uses=%llu palm_forward=%.2f side=%.2f up=%.2f\nfree_hands=%d dropped=%d unarmed=%d in_off_hand=%d in_off_grip=%d drops=%llu pickups=%llu hand_overs=%llu floor_y=%.2f grip=(%.3f,%.3f,%.3f) grip_in_reach=%d slung=%d at=(%.3f,%.3f,%.3f)",
+			"use_reach=%d reaching=%d using=%d uses=%llu palm_forward=%.2f side=%.2f up=%.2f\nvehicle_exit in_vehicle=%d hand=%d progress=%.2f exits=%llu\nfree_hands=%d dropped=%d unarmed=%d in_off_hand=%d in_off_grip=%d drops=%llu pickups=%llu hand_overs=%llu floor_y=%.2f grip=(%.3f,%.3f,%.3f) grip_in_reach=%d slung=%d at=(%.3f,%.3f,%.3f)",
 			enabled && !zones_paused ? 1 : 0, slot.current, in_hand_slot.load(), slot.name, holster_name(last_zone), holster_name(pending), static_cast<unsigned long long>(switches),
 			static_cast<unsigned long long>(failed), last_result, zones.body_yaw(), signal_enabled ? 1 : 0, signal_raised ? 1 : 0,
 			static_cast<unsigned long long>(orders), melee_enabled ? 1 : 0, static_cast<unsigned long long>(strikes), melee.forward_speed(),
 			use_enabled ? 1 : 0, use_reaching ? 1 : 0, use_down ? 1 : 0, static_cast<unsigned long long>(uses), use_offset[0], use_offset[1], use_offset[2],
+			in_vehicle_now ? 1 : 0, exit_hand, exit_progress, static_cast<unsigned long long>(vehicle_exits),
 			free_hands_on ? 1 : 0, dropped_now ? 1 : 0, unarmed_now ? 1 : 0, off_hand_now ? 1 : 0, off_grip_now ? 1 : 0, static_cast<unsigned long long>(drops), static_cast<unsigned long long>(pickups), static_cast<unsigned long long>(hand_overs),
 			body::latest_weapon_points().floor_y, last_grip_point[0], last_grip_point[1], last_grip_point[2], last_grip_in_reach ? 1 : 0, last_slung ? 1 : 0, last_dropped_at[0], last_dropped_at[1], last_dropped_at[2]);
 		float aim_yaw{}, aim_pitch{};
