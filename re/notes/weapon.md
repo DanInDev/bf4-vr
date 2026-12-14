@@ -2407,3 +2407,40 @@ its right side, eye shots brightened in a script.
   side-on in view; straight ahead it hides behind the fist): hold off, the knife spins in the hand at 100-600 ms after RT;
   hold on, hand and knife unchanged in every shot. Pipe `arms knifehold 0|1`, `arms` shows `knife_rest= knife_held_frames=`.
 - Open: a quick knife before any knife was drawn this session still twirls (no rest yet).
+
+## The crate attachment survey (2026-12-13/14, monitor, Release, Shanghai, `tools/attachment_survey.py`, A2)
+
+All 50 crate guns after the REX, each part given alone with the gun (`survey.json` under `re/dumps/attachment_survey`,
+git-ignored): 723 optic takes, 211 grips, 365 accessories.
+
+**Optics.**
+- 679 of 723 are read as the optic given. The 44 misses:
+  - LS06 on 42 guns is read as no optic: there is no catalog record and the sight state says `optic=none`. What the LS06 is
+    stays open (A5).
+  - `RX_01` on the A-91 and G36C: fixed (`optic_catalog` joins the two parts, branch `fix/rx-01-name`).
+- Magnified sights composed their glass picture within 1.5 s in 346 of 401 takes. The 55 misses:
+  - mostly the IRNV and Thor, and every scope on the SRS and FY-JS. Bolt guns need the game's aim seen once (CLAUDE.md
+    pitfall "rifle scopes"), so these are survey artefacts until a take with `ads_trigger` says otherwise;
+  - 6 takes where the eye never reached the sight line (`eye_off` 8-15 cm: M240 IRNV, MG4/Type 88 Thor, SCAR-H SV PKA and
+    Thor).
+- The game's power is 0.685 of the catalog's nominal power on every fixed combat optic: ACOG and PSO-1 2.74 against 4,
+  PKA, M145 and Prismatic 2.35 against 3.4, CL6X 4.08 against 6, PKS-07 4.78 against 7. That is how the game's zoom FOV turns
+  into power, not a fault: the glass shows the game's. Not on that ratio:
+  - Ballistic Scope 26.4 against 14, and VisionKing 13.6 against 8 (both higher);
+  - VariableZoom 1.0 (its first zoom step?). Check before trusting the variable-zoom record (O6).
+- Reflex sights: 213 of 278 takes showed the mod's dot in at least one eye.
+
+**Grips.**
+- Measured only on the CBJ-MS through the M1014 (24 grips): every grip read as its kind, the off hand on the game's spot
+  (0.0 cm), `on_grip=1`.
+- From the QBS-09 on, the run was started with a relative output folder. The pipe's `shot` wrote nothing (no folder there,
+  no error back), and the `arms` reading came back empty, so those 187 grips are **not measured**. Rerun them with an
+  absolute folder (`--parts grips`).
+
+**Accessories (first-person light count given / after the toggle).**
+- These toggle as expected (1 / 0): Flashlight, GreenLaser, TargetPointer, TriBeam.
+- PEQ15 stays 1 / 1 (the toggle changes its mode, not off: check its modes).
+- Tactical_Light gives no first-person light: -1 on 34 guns, 0 / 0 on 13. A fault (A5).
+- Storm: -1 on the five bolt guns.
+- CantedIronSights: no light, as expected.
+- The picture-change measure failed with the pictures (same relative-folder cause).
