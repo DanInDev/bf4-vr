@@ -46,10 +46,10 @@ namespace bfvr::ui::tutorials
 				"At the top keep pulling to climb over; from the top, kneel at the edge and grip the ladder's hooks.",
 				trigger::none },
 			{ "driving", "Driving",
-				"Driving: the left stick steers and drives.\nA steering wheel: Controls > Driving.",
-				"By default the left stick drives: sideways steers, forward is throttle, back brakes and reverses. With Drive with set to "
-				"Steering wheel (Controls > Driving), squeeze both grips to hold the wheel and turn it; right trigger throttle, left "
-				"trigger brake and reverse. Let go of the wheel and the stick still drives.",
+				"Driving: the left stick steers and drives.\nOut: a hand out to the side, hold its grip.",
+				"The left stick drives: sideways steers, forward is throttle, back brakes and reverses. With Drive with set to Steering "
+				"wheel (Controls > Driving), squeeze both grips to hold the wheel and turn it; right trigger throttle, left trigger brake. "
+				"To get out, reach a hand out to your side, as if for the door, and hold its grip for half a second.",
 				trigger::vehicle },
 		};
 
