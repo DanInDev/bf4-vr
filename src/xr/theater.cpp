@@ -2205,6 +2205,10 @@ namespace bfvr::xr
 						log::write("theater: %s eye FOV left %.1f right %.1f up %.1f down %.1f deg", eye == 0 ? "left" : "right",
 							f.angleLeft * degrees, f.angleRight * degrees, f.angleUp * degrees, f.angleDown * degrees);
 					}
+					// #174: canted displays (Pimax) turn each eye outward; each eye is rendered and submitted with its own
+					// rotation, so the angle here is for reading a doubling report, not a correction.
+					log::write("theater: eyes %.1f mm apart, turned %.1f deg to each other", 1000.0f * stereo::eye_math::eye_distance(sample),
+						stereo::eye_math::eye_angle(sample) * degrees);
 					fov_logged = true;
 				}
 			}
