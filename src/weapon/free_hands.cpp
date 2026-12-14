@@ -58,6 +58,8 @@ namespace bfvr::weapon
 			in_off_grip_ = false;
 			dropped_ = true;
 			slung_ = frame.sling && frame.sling_valid;
+			flight_from_ = frame.off_hand;
+			flight_time_ = 0.0f;
 			position_ = { frame.off_hand.x, frame.floor_y + config_.lie_height, frame.off_hand.z };
 			yaw_ = frame.off_yaw;
 			result.in_off_grip = false;
@@ -97,6 +99,8 @@ namespace bfvr::weapon
 			in_off_hand_ = false;
 			dropped_ = true;
 			slung_ = frame.sling && frame.sling_valid;
+			flight_from_ = frame.off_hand;
+			flight_time_ = 0.0f;
 			position_ = { frame.off_hand.x, frame.floor_y + config_.lie_height, frame.off_hand.z };
 			yaw_ = frame.off_yaw;
 			result.in_off_hand = false;
@@ -129,17 +133,34 @@ namespace bfvr::weapon
 			}
 			dropped_ = true;
 			slung_ = frame.sling && frame.sling_valid;
+			flight_from_ = frame.gun_hand;
+			flight_time_ = 0.0f;
 			position_ = { frame.gun_hand.x, frame.floor_y + config_.lie_height, frame.gun_hand.z };
 			yaw_ = frame.hand_yaw;
 			result.event = free_hands_event::dropped;
 		}
+		float flight = 1.0f;
 		if (slung_ && frame.sling_valid)
 		{
-			// On the sling it goes where the body goes.
+			// On the sling it goes where the body goes; #171: it gets there in flight, eased in and out, from where the hand
+			// let it go towards where the sling is now.
 			position_ = frame.sling_at;
 			yaw_ = frame.sling_yaw;
+			if (result.event == free_hands_event::none)
+			{
+				flight_time_ += step;
+			}
+			if (config_.flight_seconds > 0.0f && flight_time_ < config_.flight_seconds)
+			{
+				const float t = flight_time_ / config_.flight_seconds;
+				flight = t * t * (3.0f - 2.0f * t);
+				position_ = { flight_from_.x + (frame.sling_at.x - flight_from_.x) * flight, flight_from_.y + (frame.sling_at.y - flight_from_.y) * flight,
+					flight_from_.z + (frame.sling_at.z - flight_from_.z) * flight };
+			}
 		}
-		const float dx = frame.gun_hand.x - position_.x, dy = frame.gun_hand.y - position_.y, dz = frame.gun_hand.z - position_.z;
+		// Taken where it belongs (the sling or holster, also while it is still flying there) or where it lies.
+		const v3 home = slung_ && frame.sling_valid ? frame.sling_at : position_;
+		const float dx = frame.gun_hand.x - home.x, dy = frame.gun_hand.y - home.y, dz = frame.gun_hand.z - home.z;
 		const bool near = frame.hand_valid && std::sqrt(dx * dx + dy * dy + dz * dz) < (slung_ ? config_.sling_reach : config_.pickup_reach);
 		// #49: off the sling at its holster; the holster saw its own press (a frame earlier), so the grip only has to
 		// be still closed. A gun on the floor is picked up where it lies.
@@ -153,7 +174,7 @@ namespace bfvr::weapon
 			return result;
 		}
 		// The off hand may pick it up too: it holds it by the pistol grip.
-		const float ox = frame.off_hand.x - position_.x, oy = frame.off_hand.y - position_.y, oz = frame.off_hand.z - position_.z;
+		const float ox = frame.off_hand.x - home.x, oy = frame.off_hand.y - home.y, oz = frame.off_hand.z - home.z;
 		const bool off_near = frame.off_valid && std::sqrt(ox * ox + oy * oy + oz * oz) < (slung_ ? config_.sling_reach : config_.pickup_reach);
 		if (result.event == free_hands_event::none && off_pressed && off_near && !frame.off_busy)
 		{
@@ -168,6 +189,7 @@ namespace bfvr::weapon
 		result.off_in_reach = off_near;
 		result.dropped = true;
 		result.slung = slung_;
+		result.flight = slung_ ? flight : 1.0f;
 		result.position = position_;
 		result.yaw = yaw_;
 		result.block_fire = true;
