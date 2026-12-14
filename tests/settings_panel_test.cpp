@@ -422,6 +422,27 @@ int main(int argc, char** argv)
 
 	// Every live setting has a name in the catalog and sits on a named page (none under Other), or is hidden on purpose.
 	settings::load_global();
+	{
+		// #142: the mod's registry gets the Help page right after Controls: a heading and a paragraph per tutorial, no setting
+		// rows, nothing clickable in them.
+		const std::vector<page> pages = default_pages(settings::global());
+		auto controls = std::find_if(pages.begin(), pages.end(), [](const page& p) { return p.title == "Controls"; });
+		expect(controls != pages.end() && controls + 1 != pages.end() && (controls + 1)->title == "Help", "Help comes right after Controls");
+		const page help = help_page();
+		bool all_text = !help.rows.empty();
+		for (std::size_t i = 0; i < help.rows.size(); ++i)
+		{
+			all_text = all_text && help.rows[i].name.empty() && (i % 2 == 0 ? !help.rows[i].heading.empty() : help.rows[i].is_text());
+		}
+		expect(all_text, "Help: heading, paragraph, heading, paragraph ...");
+		settings_panel panel({ help });
+		for (int y = 100; y < 600; y += 20)
+		{
+			const target over = panel.hit(0.5f, y / 768.0f, settings::global());
+			expect(over.kind == target_kind::none || over.kind == target_kind::page || over.kind == target_kind::rows_down || over.kind == target_kind::rows_up,
+				"Help: a paragraph is not a control");
+		}
+	}
 	for (const std::string& name : settings::global().names())
 	{
 		if (!settings::presentation_of(name) && !settings::is_fixed(name) && !settings::is_hidden(name))

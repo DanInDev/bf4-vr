@@ -145,6 +145,7 @@ namespace bfvr::settings
 			{ "mark_tap", kind::boolean, 0, 0, 0, "1", "", "tap both thumbstick clicks briefly to mark a moment for feedback (state and screenshot saved to bfvr_marks)" },
 			{ "panel_opacity", kind::real, 0.2f, 1.0f, 0.05f, "0.6", "", "how solid this panel's backdrop is (1 = opaque); the pointer beam and dot show where it points" },
 			{ "menu_hint", kind::boolean, 0, 0, 0, "1", "", "after a level loads, show how to open this panel for 8 s" },
+			{ "tutorial_popups", kind::boolean, 0, 0, 0, "1", "", "#142: a short how-to pops up once the first time it applies (the first vehicle: how to drive); all of them are on the panel's Help page" },
 			{ "haptics", kind::boolean, 0, 0, 0, "1", "", "controller vibration: the game's rumble (firing, explosions, hits) and taps for grabs and gestures" },
 			{ "haptics_strength", kind::real, 0.0f, 1.0f, 0.05f, "0.8", "", "controller vibration strength" },
 			{ "show_advanced", kind::boolean, 0, 0, 0, "0", "", "the panel's tuning pages (Skeleton, Advanced: hand poses, items on the body, grab zones, the pose editor) for experienced players; off for a new player" },

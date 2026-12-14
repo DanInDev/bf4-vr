@@ -514,6 +514,9 @@ mark_tap = 1
 panel_opacity = 0.6
 # After a level loads, "Hold both sticks: VR settings" shows below the view for 8 s.
 menu_hint = 1
+# #142: a short how-to pops up once the first time it applies (the first vehicle: how to drive). The panel's Help page has
+# all of them; the ones already shown are listed in bfvr_tutorials.txt (delete it to see them again).
+tutorial_popups = 1
 # The panel's tuning pages (Skeleton, Advanced: hand poses, items on the body, grab zones, the pose
 # editor, HUD offsets) for experienced players. Off for a new player; saved like any setting.
 show_advanced = 0
