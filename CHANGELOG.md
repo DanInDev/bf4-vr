@@ -5,15 +5,41 @@ Each release's section is also its GitHub release notes. Headset checks still op
 
 ## Unreleased
 
-- **Armory attachments (#80):** pick each crate gun's scope, flip magnifier and accessory on the panel, only from what
-  that gun has.
-- **Empty hands** turn on all three axes (Body > Hands: wrist turn, turn sideways, tilt); the defaults are the
-  owner's headset-tuned hold.
-- **New defaults** from the owner's headset settings: cutscenes in 3D with your own hands, left-stick driving, a
-  smaller reticle, a lighter comfort vignette, the HUD and hit markers closer, the knife on the chest re-placed,
-  no stream view in the game window, Low-spec vignette off.
-- Foveated rendering is now called **Low-spec vignette** on the panel (the ini key stays `foveation`).
-- README: recommended video settings (no anti-aliasing).
+## 0.3.0 (2026-12-14)
+
+Two weeks since 0.2.0. Most important: **the mod runs on the current BF4 (1.8.2.48785)** and **you can move in the Steam
+version**; both stopped many of you from playing (#167, #175, #176, #183, #184). If 0.2.0 did not work for you, try this one.
+
+### Fixes that let you play
+
+- **The BF4 update of 2026-12** (1.8.2.48785): every hook is now found by its byte pattern, so the mod runs on the
+  current game and on the old one.
+- **Movement with the Steam copy** (#167): the virtual pad reaches the game whoever asks for it.
+- The right eye's light flashes are gone; the right stick no longer looks around after a stance change.
+- The first magnified raise no longer freezes the game.
+
+### New
+
+- **Help page** on the panel, with short how-tos; a tip pops up the first time you need one (e.g. in your first vehicle).
+- **Getting out of a vehicle:** reach a hand out to the side and hold its grip, or hold the left Y (#180).
+- **A gun you let go flies to its sling** (a pistol to its hip) instead of falling (#171).
+- **Armory:** pick each crate gun's scope, flip magnifier, grip and accessory on the panel (#80).
+- **Sound page:** hear each reload sound, the mod's and the gun's own, side by side.
+- **Sight picture tuning** (Weapon page): move and size a magnified sight's picture by hand.
+- Rifle scopes show the real scope with its own crosshair instead of a black card; night vision and thermal only in
+  their own glass (#166); the RX01 red dot is recognised (#143).
+
+### Better handling
+
+- Optics: the picture fades in like a real scope's, sits at the eyepiece, and stays whole with your eye pressed to it.
+- The off hand on a seated magazine holds the gun firmly; it stays on the handguard while sprinting.
+- Thin SMG magazines, the P90's top magazine and short PDWs are held as the real guns are.
+- Grenades: a larger pin zone, and the free hand can take one while the other holds the gun (#182).
+- The knife stays still in the hand through the attack (#76); the REX keeps its frame open until reloaded.
+- Each magazine kind leaves the gun at its own speed (#157).
+- Empty hands turn on all three axes; the owner's headset settings are the new defaults; lens flares are off.
+
+Still open headset checks: [docs/HEADSET-TESTS.md](docs/HEADSET-TESTS.md).
 
 ## 0.2.0 (2026-12-01)
 
