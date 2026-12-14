@@ -47,6 +47,8 @@ namespace bfvr::stereo
 	// a black card (the catalog's zoom_card: the rifle scopes). Any thread.
 	std::uint64_t gun_kit_now();
 	bool optic_zoom_card_now();
+	// #185: the radius around the sight line within which the optic's reticle quad is its glass (weapon::reticle_window_for).
+	float optic_window_now();
 	bool optic_is_magnifier_now();
 	// #166: the held optic's weapon::optic_vision (0 day, 1 night vision, 2 thermal). Any thread.
 	int optic_vision_now();

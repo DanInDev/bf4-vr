@@ -44,6 +44,10 @@ int main()
 	expect(find_optic("U_SRS_IRNV")->zoom_card && find_optic("U_M416_ATN_Thor")->zoom_card && find_optic("U_SRS_VisionKing")->zoom_card
 			&& !find_optic("U_CZ805_ACOG")->zoom_card,
 		"night vision, thermal and rifle scopes draw their hip model");
+	// #185: a red dot's or holo's reticle only through its window (a scope's through its eyepiece: no window here).
+	expect(reticle_window_for(find_optic("U_M416_EOTech")) == 0.014f && reticle_window_for(find_optic("U_M416_RX01")) == 0.012f,
+		"the holo's and the red dot's window");
+	expect(reticle_window_for(find_optic("U_M416_ACOG")) == 0.0f && reticle_window_for(nullptr) == 0.0f, "a scope or none: no window");
 	// The picture's eyepiece (owner 2026-12-14: "placed very much ahead of the scope"): the gun's own where measured, the
 	// optic's when the catalog knows it, else the 14.8 cm stand-in (which fits the M98B's 8x, the SV-98's VisionKing, the IRNV).
 	const eyepiece_place acog = eyepiece_for(find_optic("U_M39EBR_Acog"), "U_M39EBR");

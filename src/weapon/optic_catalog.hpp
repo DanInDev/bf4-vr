@@ -72,4 +72,7 @@ namespace bfvr::weapon
 		bool known{};
 	};
 	eyepiece_place eyepiece_for(const optic_record* record, const char* weapon);
+	// #185: the radius, metres, around the sight line within which the optic's reticle quad is its glass (the opening the
+	// reticle is seen through); 0 = unknown, the whole quad.
+	float reticle_window_for(const optic_record* record);
 }

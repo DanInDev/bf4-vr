@@ -166,6 +166,19 @@ namespace bfvr::weapon
 		};
 	}
 
+	float reticle_window_for(const optic_record* record)
+	{
+		// Measured on the M416 (Shanghai 2026-12-14, rings every 5 mm at the window's plane): the EOTech's window 10 x 13 mm
+		// around the line, the RX01's 10-11 mm. A little more than the window: the housing covers the rest, and the quad's
+		// stray part beside the housing lay beyond 15 mm. A scope's opening is its eyepiece (eye_pass: optic_eyepiece_now).
+		if (!record || record->kind != optic_kind::reflex)
+		{
+			return 0.0f;
+		}
+		const bool holo = std::strcmp(record->key, "eotech") == 0 || std::strcmp(record->key, "holo") == 0;
+		return holo ? 0.014f : 0.012f;
+	}
+
 	eyepiece_place eyepiece_for(const optic_record* record, const char* weapon)
 	{
 		constexpr float stand_in_distance = 0.148f, stand_in_radius = 0.02f;

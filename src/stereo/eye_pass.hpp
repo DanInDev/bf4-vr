@@ -97,6 +97,7 @@ namespace bfvr::stereo
 	// Research (pipe "glassdebug 0|1|2"): 1 the glass mask's lens quads in colour and the sight line's point magenta; 2 the
 	// glass black with its reticle art pure green (the drawn reticle's size).
 	std::string set_glass_debug(int mode);
+	std::string set_reticle_window(float radius, float rings); // research: pipe reticlewindow <radius m> [ring step m]
 	// The picture went into the frame within the last 200 ms (the theater then leaves its quad out).
 	bool scope_drawn_in_frame();
 	// Pipe "scope": the in-frame lens counters.
