@@ -18,7 +18,7 @@ namespace bfvr::weapon
 		bool hand_valid[2]{};
 		v3 hand[2];       // 0 left, 1 right: the controllers' grip points
 		bool grip[2]{};
-		bool button{};    // the left X (the game menu's button on foot): held, it gets out too (owner 2026-12-14)
+		bool button{};    // the left Y (switch weapon on foot): held, it gets out too (owner 2026-12-14; X stays the menu)
 		bool busy{};      // the panel is open
 	};
 
