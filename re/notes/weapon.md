@@ -2447,3 +2447,30 @@ git-ignored): 723 optic takes, 211 grips, 365 accessories.
 - Storm: -1 on the five bolt guns.
 - CantedIronSights: no light, as expected.
 - The picture-change measure failed with the pictures (same relative-folder cause).
+
+## Long scopes: the black screen (2026-12-14, monitor, Release, Shanghai)
+
+Owner: "the longer scopes, the one that generally covers you with a black screen such as the IRNV, 8x". Method: give the
+gun and sight, let the game aim once (`ads_trigger 1`, LT held 3 s; `gunlook` last_eye_from_optic), hold the left eye on
+that point with the fake gun hand and take `eyeshot`s there and 4 / 7 cm nearer the optic. With `ads_trigger 0` and
+`sight_ads 1` (the owner's ini) the game never aimed during any of it (`scope` aiming=0): BF4's flat sniper overlay was
+not the black screen.
+
+- **IRNV and ATN Thor: their zoom model is a black card** round a small hole (CZ-805, M416, SRS alike). The mod drew it
+  (`sight_zoom_mesh`) because the catalog did not mark them `zoom_card`, as it does the rifle scopes; with `sight_zoom_mesh 0`
+  the hip model and the world came back. Now both are `zoom_card` (measured): the hip model is drawn, the vision picture
+  in its glass and the room round it. Their reticle capture fails (`reticle_capture ... failed=`, one 6-index quad read and
+  rejected), so the glass shows no reticle yet; it showed none before either.
+- **The M98B's 8x had a dark glass**: its aim camera sits 18 cm above the scope bone, (0, 0.180, -0.366), outside
+  `ads_eye_behind_optic`'s 16 cm, so the sample was never taken (`ads_sight=0`) and the fallback line missed the scope.
+  The window is now 22 cm (unit test); after it `ads_sight=1` and the glass shows the 5.4x picture and the mil-dots.
+- **Rifle scopes' rear lens** (SRS, from the hip model's outer silhouette at two eye distances): Rifle_Scope ~10.5 cm ahead
+  of the game's eye point (outer radius ~2 cm), VisionKing ~11, Ballistic ~12, PKS-07 ~12, CL6X ~18.5 cm. The game's eye
+  point is thus about a real scope's eye relief behind the rear lens, where the stand-in exit pupil already sits. Nearer
+  than the rear lens the eye is inside the tube: the depth-clamped tube wall is black round a small picture (no real eye
+  gets there; a headset can).
+- The eyepiece finder never runs on these (`dispatches=0`): it hooks the optic's lens draws, and a closed hip model has
+  none on the line (`lens_draws=0`); pipe `depthprobe optic` waits for the same draw and never writes.
+- Open: the M39's IRNV draws no body at the hip (only the green disc over the rail); the SRS and CZ-805 IRNV do.
+- Pitfall: a fake-hand test re-sending `pad ... 0200` while a 4 s LT pad hold is running sometimes drops the gun to the
+  sling; check `eye valid off=` (cm, not 0.000) before reading a shot.

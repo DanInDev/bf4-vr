@@ -98,8 +98,8 @@ diagonal and sideways, `optic` and `eyeshot2` at each step) is the check for a n
 | Hunter (`hunter`) | magnified | 6 (assumed) | - | 0.38 | 5 | 9 | - | - (open) | a black card: the hip model is drawn (assumed) | - |
 | Ballistic_Scope (`ballistic`) | magnified | 14 (assumed) | - | 0.38 | 3 | 9 | - | - (open) | a black card: the hip model is drawn (measured) | reticle: fine crosshair (SRS, Shanghai 2026-11-24) |
 | Rifle_Scope (`scope`) | magnified | 6 (assumed) | 5.45 | 0.38 | 5 | 9 | - | hip model: closed eyepiece, 3 lens draws ahead of it, none on the line (virtual eyepiece) (measured) | a black card: the hip model is drawn (measured) | SRS, Shanghai 2026-11-19 (#138, #139); reticle: mil-dot crosshair (2026-11-24) |
-| IRNV (`irnv`) | magnified, night vision | 1 (measured) | 1 | 0.38 | 8 | 5 | - | a 6-index additive quad (measured) | - | CZ-805, Shanghai (#137, #165): the game's aim turns the whole view green |
-| ATN_Thor (`atnthor`) | magnified, thermal | 2 (assumed) | 1.75 | 0.38 | 8 | 5 | - | - (open) | - | thermal; also spelled ATN-Thor (#165); 2x is BF4's FLIR; zoom data: M416, Prologue 2026-12-04 (#166) |
+| IRNV (`irnv`) | magnified, night vision | 1 (measured) | 1 | 0.38 | 8 | 5 | - | a 6-index additive quad (measured) | a black card: the hip model is drawn (measured) | CZ-805, Shanghai (#137, #165): the game's aim turns the whole view green; zoom card: CZ-805, M416, SRS, Shanghai 2026-12-14 |
+| ATN_Thor (`atnthor`) | magnified, thermal | 2 (assumed) | 1.75 | 0.38 | 8 | 5 | - | - (open) | a black card: the hip model is drawn (measured) | thermal; also spelled ATN-Thor (#165); 2x is BF4's FLIR; zoom data: M416, Prologue 2026-12-04 (#166); zoom card: CZ-805, SRS, Shanghai 2026-12-14 |
 <!-- end of optic catalog -->
 
 ## Findings on the way (2026-12-04, Prologue)
