@@ -2324,8 +2324,25 @@ What the fallback blocks are, and the rules that did **not** separate the flashi
   stage; only inside the first-person draws. Rates 2-7 of 40-50 shots each. Exact equality to the frame's *first*
   first-person block gave 0 of 80 but halves the fallbacks (stray 55-69 of 300).
 - hiding the one full-screen-looking draw (ps 006B8F78) changed nothing (6 of 40).
-Next: find which second-eye draw lights the room in a flash render (`eyeskip` ranges on a flash render, or a GPU capture),
-then fix the stray at its source (where this frame's block went) instead of taking last frame's.
+**Cause found (2026-12-14 night, monitor, Release, research patch outside git).** Every second-eye draw that used a
+fallback block went into one target: a **1296x1296 depth-only** pass (no colour target, one depth-stencil view), never the
+eye's 2160x2160 colour passes (a draw-time swap back to the game's block for depth-only draws switched 106 times, back to
+the fallback 0 times). Skipping every second-eye draw into that 1296 pass lit the room in **every** right-eye shot (80 of 80)
+exactly as the flashes do: the curtain glowing, the floor lit through the window. So that pass is the **shadow map of the
+light through the window**: with it empty or wrong the room is unshadowed, the "lightning". The fallback patched those
+shadow-pass blocks (whose layout carries the first-person camera at 0x140, so they count as first-person views) and broke the
+shadow map. Substituting this frame's own first-person block instead of last frame's still flashed (16 of 160): the shadow
+pass must not get an eye's camera at all. Rules tried that night: colour target bound at the binding (never true: the game
+binds blocks before it sets the targets), draw-time swap (0 of 240 flashes, but it simply undoes every fallback), substitute
+(flashes).
+
+Consequence for #162: the `eyecensus` count it was measured by ("renders with a first-person block left on the first eye's
+camera", 46-79 of 300) is these **shadow-pass draws**: 7,900 of 8,230 such draws went into depth-only 1296/648 targets, about
+220 into the eye's colour target (full-screen passes, one draw each). Leaving a shadow pass on the first eye's blocks is right:
+a shadow map is the same for both eyes. The fallback never touched the gun's colour draws, so it cannot have fixed a visible
+stray; it stays off (and can go). Whether the gun stray of 2025-11-25 (`tools/stray_check.ps1`, Type 88 + PKA) is still seen
+is a headset question (VIEW-23). Do not judge the stray by that census line again; `eyecensus` should count colour-target
+draws only.
 
 ## Off hand and handles on the PDWs and DMRs (2026-12-13, monitor, Release, Shanghai hotel room)
 
