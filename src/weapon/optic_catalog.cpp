@@ -15,7 +15,8 @@ namespace bfvr::weapon
 		// 3-4x combat optic ~8 mm across, a 3x magnifier ~7 mm, a 6-8x rifle scope ~5 mm, a 14x ~3 mm. Reflex sights have
 		// no exit pupil (any eye behind the window sees the dot): 3 cm stands for "the window".
 		// Eye relief (O4) is the real optic's too, where its exit pupil sits behind the eyepiece: an ACOG's 38 mm (TA31, 1.5 in),
-		// a PSO-1's 68 mm, a 3x magnifier's ~70 mm (Aimpoint 3XMag), a rifle scope's ~90 mm; the rest of the combat optics 60-70.
+		// a PSO-1's 68 mm, a 3x magnifier's ~70 mm (Aimpoint 3XMag), a rifle scope's 90-100 mm (100: the SRS 8x's rear lens
+		// 10.5 cm ahead of its aim camera, 2026-12-14); the rest of the combat optics 60-70.
 		// Eyepieces are the census's typical values (the eye render's first-person depth round the line, re/notes/weapon.md
 		// "Eyepiece census"): the distance changes with the gun's mount by up to 4 cm, so the live finder
 		// (stereo/eyepiece_finder) measures each gun's own and these stand only until it has.
@@ -53,14 +54,14 @@ namespace bfvr::weapon
 				"#165: both spellings; eyepiece: census, M39, Prologue 2026-12-04" },
 			{ "pks", "PKS-07", k::magnified, 7.0f, assumed, 0, false, 0.38f, 0.0021f, 0.068f, 0, 0, open, "", open, true, measured,
 				"SV-98, Shanghai 2026-11-25 (#165): chevrons and scale in the eyepiece" },
-			{ "cl6x", "CL6X", k::magnified, 6.0f, assumed, 4.08f, false, 0.38f, 0.0025f, 0.09f, 0.211f, 0.0182f, measured, "", open, true, measured,
+			{ "cl6x", "CL6X", k::magnified, 6.0f, assumed, 4.08f, false, 0.38f, 0.0025f, 0.10f, 0.211f, 0.0182f, measured, "", open, true, measured,
 				"power: SRS, Shanghai 2026-11-19 (#138); eyepiece: the finder on the game's aim line, M40A5, Prologue 2026-12-04; zoom card: M40A5" },
-			{ "visionking", "VisionKing", k::magnified, 8.0f, assumed, 0, false, 0.38f, 0.0025f, 0.09f, 0, 0, open, "", open, true, measured, "" },
-			{ "variablezoom", "VariableZoom", k::magnified, 8.0f, assumed, 0, false, 0.38f, 0.0025f, 0.09f, 0, 0, open, "", open, false, open, "O6: more than one power" },
-			{ "hunter", "Hunter", k::magnified, 6.0f, assumed, 0, false, 0.38f, 0.0025f, 0.09f, 0, 0, open, "", open, true, assumed, "" },
-			{ "ballistic", "Ballistic_Scope", k::magnified, 14.0f, assumed, 0, false, 0.38f, 0.0015f, 0.09f, 0, 0, open, "", open, true, measured,
+			{ "visionking", "VisionKing", k::magnified, 8.0f, assumed, 0, false, 0.38f, 0.0025f, 0.10f, 0, 0, open, "", open, true, measured, "" },
+			{ "variablezoom", "VariableZoom", k::magnified, 8.0f, assumed, 0, false, 0.38f, 0.0025f, 0.10f, 0, 0, open, "", open, false, open, "O6: more than one power" },
+			{ "hunter", "Hunter", k::magnified, 6.0f, assumed, 0, false, 0.38f, 0.0025f, 0.10f, 0, 0, open, "", open, true, assumed, "" },
+			{ "ballistic", "Ballistic_Scope", k::magnified, 14.0f, assumed, 0, false, 0.38f, 0.0015f, 0.10f, 0, 0, open, "", open, true, measured,
 				"reticle: fine crosshair (SRS, Shanghai 2026-11-24)" },
-			{ "scope", "Rifle_Scope", k::magnified, 6.0f, assumed, 5.45f, false, 0.38f, 0.0025f, 0.09f, 0, 0, open,
+			{ "scope", "Rifle_Scope", k::magnified, 6.0f, assumed, 5.45f, false, 0.38f, 0.0025f, 0.10f, 0, 0, open,
 				"hip model: closed eyepiece, 3 lens draws ahead of it, none on the line (virtual eyepiece)", measured, true, measured,
 				"SRS, Shanghai 2026-11-19 (#138, #139); reticle: mil-dot crosshair (2026-11-24)" },
 			// O6 (#166): night vision and thermal in the eyepiece only. Magnified sights to the mod (their picture in their own
@@ -144,6 +145,45 @@ namespace bfvr::weapon
 			}
 		}
 		return found ? found : match(suffix);
+	}
+
+	namespace
+	{
+		// The rear lens of a gun's own optic where it differs from the optic's typical one: the distance belongs to the gun
+		// (where its aim camera sits). Measured by parallax (the eye 1.5 cm beside the line: the picture stays centred in
+		// the housing's ring only at the lens's depth) and the hip model's silhouette from two eye distances.
+		struct gun_eyepiece
+		{
+			const char* weapon;
+			const char* optic_key;
+			float distance;
+			float radius;
+		};
+		constexpr gun_eyepiece gun_eyepieces[] = {
+			// Shanghai 2026-12-14 (owner: "placed very much ahead of the scope"): 10.5 cm ahead of the aim camera, housing
+			// 2.0 cm; the stand-in's 14.8 put the picture 4-5 cm in front of the glass. The M98B's and SV-98's fit the stand-in.
+			{ "U_SRS", "scope", 0.10f, 0.016f },
+		};
+	}
+
+	eyepiece_place eyepiece_for(const optic_record* record, const char* weapon)
+	{
+		constexpr float stand_in_distance = 0.148f, stand_in_radius = 0.02f;
+		if (record && weapon)
+		{
+			for (const gun_eyepiece& g : gun_eyepieces)
+			{
+				if (std::strcmp(g.weapon, weapon) == 0 && std::strcmp(g.optic_key, record->key) == 0)
+				{
+					return { g.distance, g.radius, true };
+				}
+			}
+		}
+		if (record && record->eyepiece_known != known::open && record->eyepiece > 0.0f && record->eyepiece_radius > 0.0f)
+		{
+			return { record->eyepiece, record->eyepiece_radius, true };
+		}
+		return { stand_in_distance, stand_in_radius, false };
 	}
 
 	const optic_record* optic_by_key(const char* key)

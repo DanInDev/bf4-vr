@@ -5,6 +5,8 @@ Each release's section is also its GitHub release notes. Headset checks still op
 
 ## Unreleased
 
+- **The SRS's 8x scope shows its picture in its own glass**, not 4-5 cm in front of it; a closed scope no longer loses its
+  picture when your eye comes a little behind the aim point (it was taken for an open lens).
 - **Night-vision and thermal sights (IRNV, ATN Thor) no longer black out the view**: held to the eye they showed the game's
   aim card, black everywhere but a hole; now the real sight is drawn, the green or white-hot picture in its own glass and
   the world round it as normal.

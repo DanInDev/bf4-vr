@@ -44,6 +44,17 @@ int main()
 	expect(find_optic("U_SRS_IRNV")->zoom_card && find_optic("U_M416_ATN_Thor")->zoom_card && find_optic("U_SRS_VisionKing")->zoom_card
 			&& !find_optic("U_CZ805_ACOG")->zoom_card,
 		"night vision, thermal and rifle scopes draw their hip model");
+	// The picture's eyepiece (owner 2026-12-14: "placed very much ahead of the scope"): the gun's own where measured, the
+	// optic's when the catalog knows it, else the 14.8 cm stand-in (which fits the M98B's 8x, the SV-98's VisionKing, the IRNV).
+	const eyepiece_place acog = eyepiece_for(find_optic("U_M39EBR_Acog"), "U_M39EBR");
+	expect(acog.known && acog.distance == find_optic("U_M39EBR_Acog")->eyepiece, "a catalog eyepiece stays");
+	const eyepiece_place srs = eyepiece_for(find_optic("U_SRS_Rifle_Scope"), "U_SRS");
+	expect(srs.known && srs.distance == 0.10f && srs.radius == 0.016f, "the SRS 8x's own rear lens, 10 cm ahead of its aim camera");
+	const eyepiece_place m98 = eyepiece_for(find_optic("U_M98B_Rifle_Scope"), "U_M98B");
+	expect(!m98.known && m98.distance == 0.148f && m98.radius == 0.02f, "the M98B's 8x: the stand-in");
+	expect(eyepiece_for(find_optic("U_CZ805_IRNV"), "U_CZ805").distance == 0.148f && eyepiece_for(nullptr, "U_SRS").distance == 0.148f
+			&& eyepiece_for(find_optic("U_SRS_Rifle_Scope"), nullptr).distance == 0.148f,
+		"the IRNV, no optic, no gun name: the stand-in");
 	expect(find_optic("U_AK12_Foregrip_Folding") == nullptr && find_optic("U_AK12") == nullptr && find_optic(nullptr) == nullptr && find_optic("") == nullptr,
 		"grips, bare guns and no name are no optic");
 	expect(optic_by_key("magnifier") && optic_by_key("magnifier")->kind == optic_kind::magnifier && optic_by_key("nothing") == nullptr, "by key");

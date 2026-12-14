@@ -2474,3 +2474,26 @@ not the black screen.
 - Open: the M39's IRNV draws no body at the hip (only the green disc over the rail); the SRS and CZ-805 IRNV do.
 - Pitfall: a fake-hand test re-sending `pad ... 0200` while a 4 s LT pad hold is running sometimes drops the gun to the
   sling; check `eye valid off=` (cm, not 0.000) before reading a shot.
+
+## Long scopes: where the picture sits (2026-12-14, monitor, Release, Shanghai)
+
+Owner: the magnified picture "placed very much ahead of the scope". Scopes without a measured eyepiece put their picture
+disc at the 14.8 cm / 2 cm stand-in ahead of the game's aim camera. **Parallax test**: the eye 1.5 cm beside the line, the
+picture compared at two depths (`optic_picture_forward`): only at the lens's depth does it stay centred in the housing's ring.
+
+- **The rear lens belongs to the gun**: SRS 8x 10 cm ahead of its aim camera (silhouette fit 10.5, housing radius 2.0 cm;
+  the picture at 10 cm / 1.6 cm fits); the M98B's 8x, the SV-98's VisionKing and the CZ-805 IRNV fit the 14.8 cm stand-in
+  (at 9-10 cm they float nearer than the ring). A rule from the eye relief (aim camera = exit pupil) fits the SRS only.
+  Now `weapon::eyepiece_for(record, gun)`: a per-gun table (`gun_eyepieces`, the SRS's), then the catalog, then the stand-in.
+  A known eyepiece is drawn as the depth-tested disc (O3), so the housing covers the picture's edge.
+- **Open glass on a closed scope**: with the eye 2-5 cm behind the SRS's aim camera its front-lens draws lie on the line for
+  15 renders, `open_glass` was set for the optic and its picture went dark for the rest of the session (exit 1782/1754).
+  A `zoom_card` optic is never taken for open glass now.
+- **The finder cannot measure closed scopes yet** (tried and reverted): it needs the eye 2-25 cm behind the aim camera;
+  its request made at a lens draw put the eye 5-10 cm off the place the compose sees (pipe `optic` `model eye` vs the
+  request's eye in its frame), and a depth copy kept from the lens draws was always older than 50 ms at the picture's
+  compose, or labelled with the other eye: the hip model's lens draws do not fall inside their eye render's window in the
+  pair rendering. The depth bound at compose time is the HUD's (no gun): 3 readings there found nothing.
+- Pitfall (scratch scripts): PowerShell variables are case-insensitive: `$back` and a parameter `$Back` are one variable;
+  a placement script put the eye 41 cm behind the aim point ("behind=0.413") until renamed. `free_hands 0` / `use_reach 0`
+  live keep the gun from dropping during long fake-hand holds (restore both).

@@ -2637,7 +2637,9 @@ float4 ps_glass(v2p i) : SV_Target
 			}
 			// O2: a magnifier too (its glass not found in the Prologue, 2026-12-04): the disc sits at its catalog eyepiece and is
 			// see-through where no light comes through, so it no longer stands in front of the real optic (#145).
-			const bool closed_eyepiece = optic != 0 && optic != open_glass_optic;
+			// A closed scope by the catalog (zoom_card) stays closed: with the eye a few cm behind the SRS 8x's aim point its
+			// front-lens draws lie on the line for 15 renders, and the flag then switched its picture off for good (2026-12-14).
+			const bool closed_eyepiece = optic != 0 && (optic != open_glass_optic || optic_zoom_card_now());
 			const bool virtual_eyepiece = glass_mode && !masked && !disc && sighting && closed_eyepiece;
 			const bool glass = (glass_mode && (masked || disc)) || virtual_eyepiece || (masked && glass_debug.load(std::memory_order_relaxed) == 1);
 			if (virtual_eyepiece)
