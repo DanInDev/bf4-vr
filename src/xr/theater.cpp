@@ -165,6 +165,14 @@ namespace bfvr::xr
 		bool warned_multisampled{};
 		std::uint64_t presents_seen{};
 		std::uint64_t frames_submitted{};
+		// Owner 2026-12-13: after a while Steam Link showed its own room in and out (a pause and back fixed it). Logged to
+		// find out next time: frames ended without a layer, and gaps between frames the headset got.
+		std::uint64_t frames_empty{};
+		ULONGLONG last_layered_at{};
+		ULONGLONG gap_logged_at{};
+		ULONGLONG gap_worst{};
+		std::uint64_t gaps{};
+		std::uint64_t presents_at_last_layer{};
 
 		ComPtr<ID3D11Device> device;
 		XrInstance instance{ XR_NULL_HANDLE };
@@ -2679,9 +2687,38 @@ namespace bfvr::xr
 
 			frame_errors = 0;
 			rebuilds = 0;
+			const ULONGLONG now_ms = GetTickCount64();
 			if (layer_count)
 			{
 				++frames_submitted;
+				if (last_layered_at && stereo_mode && !menu_shown)
+				{
+					const ULONGLONG gap = now_ms - last_layered_at;
+					if (gap > 120)
+					{
+						++gaps;
+						gap_worst = std::max(gap_worst, gap);
+						if (now_ms - gap_logged_at >= 2000)
+						{
+							log::write("theater: the headset went %llu ms without a frame (%llu such gaps, worst %llu ms; presents meanwhile %llu; empty frames %llu; "
+								"flat no_eyes=%llu copy_failed=%llu; session %s)", gap, gaps, gap_worst, presents_seen - presents_at_last_layer, frames_empty,
+								flat_no_eyes, flat_copy_failed, state_name(session_state));
+							gap_logged_at = now_ms;
+						}
+					}
+				}
+				last_layered_at = now_ms;
+				presents_at_last_layer = presents_seen;
+			}
+			else if (frame.shouldRender)
+			{
+				++frames_empty;
+				if (now_ms - gap_logged_at >= 2000)
+				{
+					log::write("theater: a frame ended with nothing to show (%llu so far; stereo=%d can_copy=%d eyes=%d/%d menu=%d)", frames_empty, stereo_mode ? 1 : 0,
+						can_copy ? 1 : 0, eye_ready[0] ? 1 : 0, eye_ready[1] ? 1 : 0, menu_shown ? 1 : 0);
+					gap_logged_at = now_ms;
+				}
 			}
 		}
 
