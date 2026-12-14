@@ -5,6 +5,12 @@ Each release's section is also its GitHub release notes. Headset checks still op
 
 ## Unreleased
 
+- **Night-vision and thermal sights (IRNV, ATN Thor) no longer black out the view**: held to the eye they showed the game's
+  aim card, black everywhere but a hole; now the real sight is drawn, the green or white-hot picture in its own glass and
+  the world round it as normal.
+- **Scopes whose aim point sits high above the gun (the M98B's 8x)** get their sight line from the game: their glass was
+  dark, now it shows the magnified picture and reticle.
+
 ## 0.3.0 (2026-12-14)
 
 Two weeks since 0.2.0. Most important: **the mod runs on the current BF4 (1.8.2.48785)** and **you can move in the Steam

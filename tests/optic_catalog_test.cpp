@@ -40,6 +40,10 @@ int main()
 	expect(find_optic("U_CZ805_IRNV")->kind == optic_kind::magnified && find_optic("U_CZ805_IRNV")->vision == optic_vision::night, "IRNV: night vision in its glass");
 	expect(find_optic("U_CZ805_ATN-Thor")->kind == optic_kind::magnified && find_optic("U_CZ805_ATN-Thor")->vision == optic_vision::thermal, "ATN Thor: thermal in its glass");
 	expect(find_optic("U_CZ805_ACOG")->vision == optic_vision::day && find_optic("U_SRS_Rifle_Scope")->vision == optic_vision::day, "day optics stay day");
+	// 2026-12-14: their zoom models are black cards round the eyepiece (CZ-805, M416, SRS): the hip model is drawn instead.
+	expect(find_optic("U_SRS_IRNV")->zoom_card && find_optic("U_M416_ATN_Thor")->zoom_card && find_optic("U_SRS_VisionKing")->zoom_card
+			&& !find_optic("U_CZ805_ACOG")->zoom_card,
+		"night vision, thermal and rifle scopes draw their hip model");
 	expect(find_optic("U_AK12_Foregrip_Folding") == nullptr && find_optic("U_AK12") == nullptr && find_optic(nullptr) == nullptr && find_optic("") == nullptr,
 		"grips, bare guns and no name are no optic");
 	expect(optic_by_key("magnifier") && optic_by_key("magnifier")->kind == optic_kind::magnifier && optic_by_key("nothing") == nullptr, "by key");
