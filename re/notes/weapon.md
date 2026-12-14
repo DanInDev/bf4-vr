@@ -2436,6 +2436,9 @@ git-ignored): 723 optic takes, 211 grips, 365 accessories.
 - From the QBS-09 on, the grip checks came back empty (187 grips **not measured** in that run). The `arms` support line had
   gained `sprint=` before `along_now=` (2026-12-13), which the tool's regex did not expect; fixed. The run's relative
   output folder also lost every picture (the pipe's `shot` wrote nothing, with no error back).
+- Rerun with the fixed parser (2026-12-14 06:20, `re/dumps/attachment_survey_grips`): all 187 grips on the 32 guns are held
+  (`on_grip=1 held=1`) with the drawn off hand on the game's own spot, at most 0.1 cm off. Read as vertical 94, stubby
+  62, angled 31 (Ergo and Folding count as vertical, Potato as stubby). So every crate grip (211) passes.
 
 **Accessories (first-person light count given / after the toggle).**
 - These toggle as expected (1 / 0): Flashlight, GreenLaser, TargetPointer, TriBeam.
