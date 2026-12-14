@@ -11,6 +11,7 @@
 #include "input/button_map.hpp"
 #include "weapon/armory.hpp"
 #include "weapon/crate_guns.hpp"
+#include "weapon/sound_test.hpp"
 
 namespace bfvr::settings
 {
@@ -124,6 +125,7 @@ namespace bfvr::settings
 			{ "free_hands_release", kind::real, 0.0f, 0.5f, 0.05f, "0", "", "free hands: the gun hand's grip open this long (seconds) before the gun drops or goes to the off hand; 0 = at once (raise it if a loose grip drops the gun by accident)" },
 			{ "grenade_throw_scale", kind::real, 0.5f, 6.0f, 0.1f, "2.5", "", "physical grenades: launch speed = hand speed times this (owner 2026-11-24: 1.5 threw short)" },
 			{ "reload_sounds", kind::boolean, 0, 0, 0, "1", "", "sounds for magazines, chambering, grenade pouch and pin (a WAV in bfvr_sounds replaces one)" },
+			{ "sound_test", kind::choice, 0, 0, 0, "off", weapon::sound_test_choices, "Sound page (owner 2026-12-14): step to a sound to hear it once, the mod's own (mod_) or the gun in hand's own reload sound (game_), to compare them; not kept between runs in effect" },
 			{ "magazine_reach", kind::real, 0.08f, 0.25f, 0.01f, "0.13", "", "physical reload: the off hand grabs or stows a magazine this close to the zone from the low chest to the off-side hip, metres" },
 			{ "magazine_palming", kind::boolean, 0, 0, 0, "0", "", "AR palming (#40): a new magazine held beside the seated one turns aside in the hand, B catches the old one in the same hand and the new one goes in; 0 (default, owner 2026-11-22): B drops the old one, the hand holds the new one upright" },
 			{ "drop_discards_ammo", kind::boolean, 0, 0, 0, "1", "", "physical reload: a dropped magazine loses its rounds (off: they go back to the reserve)" },

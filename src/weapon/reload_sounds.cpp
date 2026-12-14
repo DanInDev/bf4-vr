@@ -46,6 +46,8 @@ namespace bfvr::weapon
 			case cue::pin: return "pin";
 			case cue::bolt_back: return "bolt_back";
 			case cue::bolt_home: return "bolt_home";
+			case cue::draw: return "draw";
+			case cue::knife: return "knife";
 			case cue::count: break;
 			}
 			return "cloth";
@@ -84,6 +86,35 @@ namespace bfvr::weapon
 				const float envelope = std::sin(pi * t) * (0.7f + 0.3f * std::sin(2.0f * pi * 7.0f * t));
 				low += smoothing * (noise(seed) - low);
 				out[start + i] += gain * envelope * low;
+			}
+		}
+
+		// A blade along its sheath: bright noise (the change of the noise, so high frequencies) rising and cut off.
+		void scrape(std::vector<float>& out, float at, float seconds, float gain, std::uint32_t seed)
+		{
+			const int start = static_cast<int>(at * rate);
+			const int length = static_cast<int>(seconds * rate);
+			float last = 0.0f;
+			for (int i = 0; i < length && start + i < static_cast<int>(out.size()); ++i)
+			{
+				const float t = static_cast<float>(i) / length;
+				const float n = noise(seed);
+				const float bright = n - last;
+				last = n;
+				const float envelope = t * t * (1.0f - std::pow(t, 8.0f));
+				out[start + i] += gain * envelope * bright * (0.8f + 0.2f * std::sin(2.0f * pi * 31.0f * t));
+			}
+		}
+
+		// A thin steel ring.
+		void ring(std::vector<float>& out, float at, float pitch, float gain)
+		{
+			const int start = static_cast<int>(at * rate);
+			const int length = rate / 3;
+			for (int i = 0; i < length && start + i < static_cast<int>(out.size()); ++i)
+			{
+				const float t = static_cast<float>(i) / rate;
+				out[start + i] += gain * std::exp(-t * 14.0f) * (std::sin(2.0f * pi * pitch * t) + 0.4f * std::sin(2.0f * pi * pitch * 2.76f * t));
 			}
 		}
 
@@ -135,7 +166,14 @@ namespace bfvr::weapon
 			tick(back, 0.12f, 1500.0f, 0.5f, 44);
 			std::vector<float> home(static_cast<std::size_t>(rate * 0.12f));
 			tick(home, 0.0f, 2300.0f, 0.85f, 43);
-			const std::vector<float>* sources[cue_count] = { &cloth, &in, &out, &chamber, &pin, &back, &home };
+			std::vector<float> draw(static_cast<std::size_t>(rate * 0.36f));
+			rustle(draw, 0.0f, 0.24f, 0.8f, 0.12f, 51); // leather
+			tick(draw, 0.20f, 900.0f, 0.45f, 52);        // the gun clears the holster
+			tick(draw, 0.27f, 1300.0f, 0.35f, 53);       // and meets the hand
+			std::vector<float> knife(static_cast<std::size_t>(rate * 0.62f));
+			scrape(knife, 0.0f, 0.30f, 0.55f, 61);
+			ring(knife, 0.29f, 3150.0f, 0.18f);
+			const std::vector<float>* sources[cue_count] = { &cloth, &in, &out, &chamber, &pin, &back, &home, &draw, &knife };
 			const std::filesystem::path folder = std::filesystem::path(config::ini_path()).parent_path() / "bfvr_sounds";
 			for (int i = 0; i < cue_count; ++i)
 			{

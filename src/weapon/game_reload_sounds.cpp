@@ -399,6 +399,12 @@ namespace bfvr::weapon
 		}
 	}
 
+	std::string game_reload_sounds_folder()
+	{
+		const std::lock_guard guard(lock);
+		return folder;
+	}
+
 	bool play_game_rear_stop()
 	{
 		const std::lock_guard guard(lock);
@@ -492,6 +498,7 @@ namespace bfvr::weapon
 #else
 	void set_game_reload_sounds(bool) {}
 	void game_reload_sounds_weapon(const char*, const char*) {}
+	std::string game_reload_sounds_folder() { return {}; }
 	bool play_game_reload_sound(reload_event) { return false; }
 	bool play_game_rear_stop() { return false; }
 	void game_reload_sounds_on_game_thread() {}

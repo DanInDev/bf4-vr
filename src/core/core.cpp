@@ -60,6 +60,7 @@
 #include "weapon/two_handed.hpp"
 #include "weapon/weapon_pickup.hpp"
 #include "weapon/ladders.hpp"
+#include "weapon/sound_test_play.hpp"
 #include "weapon/weapon_swap.hpp"
 #include "weapon/zone_book.hpp"
 #include "xr/controller_actions.hpp"
@@ -316,6 +317,18 @@ namespace bfvr::core
 			weapon::set_holsters(true); // grab_debug: apply_zone_editor (also on while tuning a zone)
 			weapon::set_sounds(store.boolean("reload_sounds", true));
 			weapon::set_pin_volume(store.real("pin_volume", 0.35f));
+			{
+				// The Sound page's test row plays a sound when it is stepped to one (not at start-up, not on other changes).
+				static std::string heard;
+				static bool first_apply = true;
+				const std::string choice = store.text("sound_test", "off");
+				if (!first_apply && choice != heard && choice != "off")
+				{
+					weapon::play_sound_test(choice.c_str());
+				}
+				heard = choice;
+				first_apply = false;
+			}
 			hooks::set_physical_pad(store.boolean("physical_pad", true));
 			xr::set_trigger_press(store.real("trigger_press", 0.55f));
 			input::set_game_buttons(store.boolean("grips_to_game", false), store.boolean("ads_trigger", false), store.boolean("x_menu", true));

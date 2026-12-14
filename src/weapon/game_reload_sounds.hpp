@@ -85,6 +85,8 @@ namespace bfvr::weapon
 	bool play_game_reload_sound(reload_event event);
 	// Game thread (view-params copy): sends due cues to the entity.
 	void game_reload_sounds_on_game_thread();
+	// The gun in hand's sound folder ("M416"), empty before one is known.
+	std::string game_reload_sounds_folder();
 	// Pipe "reload" appends this: entity, lookups, cues sent.
 	const char* game_reload_sounds_report();
 }

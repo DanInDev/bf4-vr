@@ -39,8 +39,8 @@ namespace
 		store.add({ "body_calibrate_now", kind::boolean, 0, 0, 0, "1", "", "arms follow the controllers" });
 		store.add({ "shoulder_offset", kind::vec3, -0.5f, 0.5f, 0.0f, "0 0 0", "", "shoulders" });
 		store.add({ "reload", kind::choice, 0, 0, 0, "button", "button|physical", "reload" });
-		for (const char* name : { "drop_discards_ammo", "reload_sounds", "grenade_throw_scale", "physical_reload_all", "revolver_by_hand", "belts_by_hand",
-				 "shells_by_hand", "manual_cycle", "magazine_palming", "trigger_press", "pin_volume", "hip_accuracy", "unlock_all_weapons" })
+		for (const char* name : { "drop_discards_ammo", "grenade_throw_scale", "physical_reload_all", "revolver_by_hand", "belts_by_hand",
+				 "shells_by_hand", "manual_cycle", "magazine_palming", "trigger_press", "hip_accuracy", "unlock_all_weapons" })
 		{
 			store.add({ name, kind::boolean, 0, 0, 0, "0", "", "weapon setting" });
 		}

@@ -216,6 +216,8 @@ add_library(bfvr_runtime STATIC
 	src/weapon/shot_origin.cpp
 	src/weapon/game_reload_sounds.cpp
 	src/weapon/reload_sounds.cpp
+	src/weapon/sound_test.cpp
+	src/weapon/sound_test_play.cpp
 	src/ui/menu_button.cpp
 	src/ui/panel_canvas.cpp
 	src/ui/reticle.cpp
@@ -427,6 +429,8 @@ if(BFVR_BUILD_TESTS)
 	# Use by reaching (the game's interact); exits non-zero on failure.
 	add_executable(bfvr_use_reach_test tests/use_reach_test.cpp src/weapon/use_reach.cpp)
 	target_link_libraries(bfvr_use_reach_test PRIVATE bfvr_common)
+	add_executable(bfvr_sound_test_test tests/sound_test_test.cpp src/weapon/sound_test.cpp)
+	target_link_libraries(bfvr_sound_test_test PRIVATE bfvr_common)
 	add_executable(bfvr_vehicle_exit_test tests/vehicle_exit_test.cpp src/weapon/vehicle_exit.cpp)
 	target_link_libraries(bfvr_vehicle_exit_test PRIVATE bfvr_common)
 	# Ladders by hand (#134): rungs, the game's climb stick, hand over hand, mounting by reach.
@@ -553,6 +557,7 @@ if(BFVR_BUILD_TESTS)
 	add_test(NAME hud_widgets COMMAND bfvr_hud_widgets_test)
 	add_test(NAME melee COMMAND bfvr_melee_test)
 	add_test(NAME use_reach COMMAND bfvr_use_reach_test)
+	add_test(NAME sound_test COMMAND bfvr_sound_test_test)
 	add_test(NAME vehicle_exit COMMAND bfvr_vehicle_exit_test)
 	add_test(NAME ladder_climb COMMAND bfvr_ladder_climb_test)
 	add_test(NAME free_hands COMMAND bfvr_free_hands_test)

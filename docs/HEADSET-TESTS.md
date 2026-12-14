@@ -369,6 +369,7 @@ Shanghai checkpoint "Reach the Hotel": the yellow wall ladder in the alley in fr
 | FEEL-3 | done | Chambering sound | No synthetic first click; the rest as before | #30 |  2026-11-04: works; earlier 2026-11-03: "great", except the start of the chamber sound |
 | FEEL-4 | open | Pull the handle back to the stop, hold, then let go | A tick and slide sound at the rear stop, the bolt's slam on release; riding it forward still chambers | #30 | |
 | FEEL-5 | done | Reload sounds (the game's own) | | #30 | 2026-11-03: "great" |
+| FEEL-6 | ready for your check | Panel > Sound > Try the sounds: step the Play row through each sound with an assault rifle in hand (Mod: ours; Game: the gun's own), then tell which to keep for: gun drawn, knife drawn, pouch rustle, magazine out and in, chambering | Each step plays its sound once; Game sounds come from the gun in your hand (a gun with no game sound for that step plays nothing). Gun drawn and knife drawn are new synthesised sounds, not yet played by the game's draws: your choice decides that | owner 2026-12-14 | 2026-12-14: monitor (Release, Shanghai, UMP-45): each step logged once (`sound test: mod_draw (synthesised)` ... `game_chambered (the game's own, queued)`), the game's cues sent (`sent=3`); unit test sound_test_test. Not heard (no headphones on the monitor run) |
 
 ## Watch list
 
