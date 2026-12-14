@@ -261,6 +261,7 @@ namespace bfvr::weapon
 			input.busy = grenade_in_hand() || (last.held ? reload_engages_off_hand() : reload_owns_off_hand());
 			// #99: a pistol or revolver (the game's own off hand cups it at the grip): the cup grip and a steadied aim.
 			input.pistol = pistol_cup() && !left_grip;
+			input.magazine_hold = off_hand_on_seated_magazine() && !left_grip;
 			std::copy(std::begin(hands.aim[oh].orientation), std::end(hands.aim[oh].orientation), input.off_orientation);
 			input.seconds = seconds;
 			out = grip.update(input);
