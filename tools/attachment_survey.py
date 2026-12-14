@@ -211,7 +211,7 @@ def support():
         return [float(m.group(k)) for k in (1, 2, 3)] if m else None
 
     drawn, game = vec('solved_wrist_in_gun'), vec('game_hand_in_gun')
-    line = re.search(r'support along_now=.*', a)
+    line = re.search(r'support .*along_now=.*', a)  # 'support sprint=0 along_now=...' since 2026-12-13
     line = line.group(0) if line else ''
     if not drawn or not game or ' held=1 ' not in line:
         return None, line

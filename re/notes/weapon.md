@@ -2433,9 +2433,9 @@ git-ignored): 723 optic takes, 211 grips, 365 accessories.
 **Grips.**
 - Measured only on the CBJ-MS through the M1014 (24 grips): every grip read as its kind, the off hand on the game's spot
   (0.0 cm), `on_grip=1`.
-- From the QBS-09 on, the run was started with a relative output folder. The pipe's `shot` wrote nothing (no folder there,
-  no error back), and the `arms` reading came back empty, so those 187 grips are **not measured**. Rerun them with an
-  absolute folder (`--parts grips`).
+- From the QBS-09 on, the grip checks came back empty (187 grips **not measured** in that run). The `arms` support line had
+  gained `sprint=` before `along_now=` (2026-12-13), which the tool's regex did not expect; fixed. The run's relative
+  output folder also lost every picture (the pipe's `shot` wrote nothing, with no error back).
 
 **Accessories (first-person light count given / after the toggle).**
 - These toggle as expected (1 / 0): Flashlight, GreenLaser, TargetPointer, TriBeam.

@@ -293,7 +293,8 @@ branch; green branches are collected on `night/<date>`; three failed attempts pa
   `exposure` shows the game's luminance chain per render and the view's exposure state (`clamped free`); Shanghai's night
   scenes sit at the exposure clamp, so judge exposure by the free value, not the picture (`re/notes/stereo-rendering.md`).
 - 2026-12-14 (attachment survey): give `tools/attachment_survey.py` an **absolute** output folder. With a relative one the
-  pipe's `shot` (the game's own working folder) wrote nothing and said nothing, and the grip checks' `arms` came back empty:
-  a 4-hour run lost every picture and 187 grip measurements.
+  pipe's `shot` (the game's own working folder) wrote nothing and said nothing: a 4-hour run lost every picture. A tool that
+  parses a pipe report breaks silently when a field is added to it: the `arms` support line's new `sprint=` (2026-12-13) left
+  187 grip checks empty. After changing a report line, grep `tools/` for its regexes.
 - Repo Python tools run as `python -E -P tools\<tool>.py`; disassembly of the in-memory image:
   `python -E tools\disasm.py <dump.exe> <address> --full` (the dump stays outside git).
