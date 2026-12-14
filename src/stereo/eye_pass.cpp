@@ -2469,7 +2469,68 @@ float4 ps_glass(v2p i) : SV_Target
 		// O3: the held optic's eyepiece in this eye's view (along: the sight line there, a unit vector): its centre and radius,
 		// square to the line. The finder's measurement of this gun's (2), else the catalog's (1), else the stand-in (0); -1
 		// without the gun's eye point.
+		// Owner 2026-12-14: the picture's disc moved and sized by hand for the sight in hand (Weapon > Sight picture), metres
+		// along the gun's right, up and barrel; size times the radius. Read in the optic report to be put in the catalog.
+		std::atomic<float> picture_tune_right{}, picture_tune_up{}, picture_tune_forward{}, picture_tune_size{ 1.0f };
+
+		void tune_eyepiece(const pose& eye, const body::weapon_points& points, const float (&along)[3], float (&centre)[3], float& radius)
+		{
+			radius *= picture_tune_size.load(std::memory_order_relaxed);
+			const float right_m = picture_tune_right.load(std::memory_order_relaxed), up_m = picture_tune_up.load(std::memory_order_relaxed),
+				forward_m = picture_tune_forward.load(std::memory_order_relaxed);
+			if (right_m == 0.0f && up_m == 0.0f && forward_m == 0.0f)
+			{
+				return;
+			}
+			// The gun's up (+y of Wep_Root) in this eye's view, square to the line; right = along x up.
+			float up[3]{ 0.0f, 1.0f, 0.0f };
+			if (points.has_root)
+			{
+				float world_up[3]{}, tip[3]{}, base[3]{};
+				const float unit_y[3]{ 0.0f, 1.0f, 0.0f };
+				rotate_by(points.root_rotation, unit_y, world_up);
+				const float top[3]{ points.root[0] + world_up[0], points.root[1] + world_up[1], points.root[2] + world_up[2] };
+				to_view(eye, top, tip);
+				to_view(eye, points.root, base);
+				for (int i = 0; i < 3; ++i)
+				{
+					up[i] = tip[i] - base[i];
+				}
+			}
+			const float lean = up[0] * along[0] + up[1] * along[1] + up[2] * along[2];
+			for (int i = 0; i < 3; ++i)
+			{
+				up[i] -= along[i] * lean;
+			}
+			const float length = std::sqrt(up[0] * up[0] + up[1] * up[1] + up[2] * up[2]);
+			if (length < 1e-4f)
+			{
+				return;
+			}
+			for (float& v : up)
+			{
+				v /= length;
+			}
+			const float right[3]{ along[1] * up[2] - along[2] * up[1], along[2] * up[0] - along[0] * up[2], along[0] * up[1] - along[1] * up[0] };
+			for (int i = 0; i < 3; ++i)
+			{
+				centre[i] += right[i] * right_m + up[i] * up_m + along[i] * forward_m;
+			}
+		}
+
+		int eyepiece_in_view_found(const pose& eye, float eye_shift, const body::weapon_points& points, const float (&along)[3], float (&centre)[3], float& radius);
+
 		int eyepiece_in_view(const pose& eye, float eye_shift, const body::weapon_points& points, const float (&along)[3], float (&centre)[3], float& radius)
+		{
+			const int source = eyepiece_in_view_found(eye, eye_shift, points, along, centre, radius);
+			if (source >= 0)
+			{
+				tune_eyepiece(eye, points, along, centre, radius);
+			}
+			return source;
+		}
+
+		int eyepiece_in_view_found(const pose& eye, float eye_shift, const body::weapon_points& points, const float (&along)[3], float (&centre)[3], float& radius)
 		{
 			float distance = 0.0f;
 			const bool known = optic_eyepiece_now(distance, radius);
@@ -5513,6 +5574,14 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 		std::memcpy(lens_up, up, sizeof(lens_up));
 	}
 
+	void set_optic_picture_tune(float right, float up, float forward, float size)
+	{
+		picture_tune_right = right;
+		picture_tune_up = up;
+		picture_tune_forward = forward;
+		picture_tune_size = size > 0.05f ? size : 1.0f;
+	}
+
 	void set_scope_eye_box(float metres)
 	{
 		scope_eye_box_m = std::isfinite(metres) ? std::fmax(0.005f, std::fmin(0.05f, metres)) : glass_eye_box;
@@ -5631,6 +5700,10 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 				gun_depth_clamp_on.load() ? 1 : 0, static_cast<unsigned long long>(gun_depth_clamped.load()), eyepiece_glass_on.load() ? 1 : 0, static_cast<unsigned long long>(eyepiece_discs.load()), static_cast<unsigned long long>(eyepiece_disc_glass.load()),
 				eyepiece_disc_source.load(), eyepiece_disc_exit.load());
 			report += disc_text;
+			char tune_text[160];
+			std::snprintf(tune_text, sizeof(tune_text), "\n  picture_tune right=%.1fcm up=%.1fcm forward=%.1fcm size=%.2f",
+				100.0f * picture_tune_right.load(), 100.0f * picture_tune_up.load(), 100.0f * picture_tune_forward.load(), picture_tune_size.load());
+			report += tune_text;
 			int cached = 0;
 			for (const cached_scope_art& entry : scope_art_cache)
 			{

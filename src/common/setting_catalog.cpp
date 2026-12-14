@@ -95,6 +95,11 @@ namespace bfvr::settings
 			{ "magazine_reach", "Weapon", "Reloading", "Magazine pouch reach", "Metres around the belly and the off-side hip", "", true },
 			{ "grenade_throw_scale", "Weapon", "Grenades and gadgets", "Throw strength", "Launch speed times your hand speed", "" },
 			{ "pin_volume", "Sound", "Weapon sounds", "Pin pull volume", "0 silent, 1 full", "" },
+			// Owner 2026-12-14: the magnified picture's disc placed by hand on the sight in hand; the numbers go into the catalog.
+			{ "optic_picture_right", "Weapon", "Sight picture (tuning)", "Picture right", "cm; - left. For the magnified sight in hand", "" },
+			{ "optic_picture_up", "Weapon", "Sight picture (tuning)", "Picture up", "cm; - down", "" },
+			{ "optic_picture_forward", "Weapon", "Sight picture (tuning)", "Picture forward", "cm along the barrel; - towards you", "" },
+			{ "optic_picture_size", "Weapon", "Sight picture (tuning)", "Picture size", "Times its radius; 1 = as measured", "" },
 			// Owner 2026-12-14: hear each sound to compare the mod's with the game's own (the gun in hand's); stepping plays it.
 			{ "sound_test", "Sound", "Try the sounds", "Play", "Step to a sound to hear it; Mod: ours, Game: the gun's own",
 				"off=Pick one|mod_draw=Mod: gun drawn|mod_knife=Mod: knife drawn|mod_cloth=Mod: pouch rustle|mod_pin=Mod: grenade pin|mod_magazine_out=Mod: magazine out|mod_magazine_in=Mod: magazine in|mod_chamber=Mod: chambering|mod_bolt_back=Mod: bolt back|mod_bolt_home=Mod: bolt home|game_magazine_out=Game: magazine out|game_magazine_in=Game: magazine in|game_chambered=Game: chambering|game_shell=Game: shell in|game_lid_open=Game: feed cover open|game_lid_close=Game: feed cover shut" },
