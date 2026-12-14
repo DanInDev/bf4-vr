@@ -209,6 +209,10 @@ namespace bfvr::body
 		bool gun_on_floor{};
 		ik::vec3 floor_gun_position;               // OpenXR LOCAL
 		float floor_gun_yaw{};
+		float floor_gun_flight{ 1.0f };            // #171: 0 at the release .. 1 at the sling
+		ik::vec3 release_xr_position;              // #171: the gun as last drawn in the hand (OpenXR LOCAL), where its flight starts
+		ik::quat release_xr_rotation;
+		bool has_release_pose{};
 		bool floor_gun_hanging{}; // #38: on the sling (barrel down at the body), not lying on the floor
 		std::atomic<bool> gun_on_ray{ true };     // live setting gun_pose (aim / animated)
 		std::atomic<bool> gun_in_hand{ true };    // a primary or secondary gun is drawn (weapon_swap)
@@ -1933,12 +1937,14 @@ namespace bfvr::body
 						ik::vec3 floor_position;
 						float floor_yaw{};
 						bool hanging{};
+						float flight = 1.0f;
 						{
 							const std::lock_guard dropped(dropped_lock);
 							on_floor = gun_on_floor && gun_in_hand.load(std::memory_order_relaxed);
 							floor_position = floor_gun_position;
 							floor_yaw = floor_gun_yaw;
 							hanging = floor_gun_hanging;
+							flight = floor_gun_flight;
 						}
 						if (on_floor)
 						{
@@ -1959,6 +1965,13 @@ namespace bfvr::body
 								if (geometry.valid)
 								{
 									lying.position = lying.position - ik::rotate(lying.rotation, geometry.hand[1].position);
+								}
+								if (flight < 1.0f && has_release_pose)
+								{
+									// #171: on its way from the hand that let it go, turning as it flies.
+									const ik::vec3 from = origin + ik::rotate(frame, release_xr_position);
+									lying.position = from + (lying.position - from) * flight;
+									lying.rotation = nlerp(ik::normalize(frame * release_xr_rotation), lying.rotation, flight);
 								}
 							}
 							ik::set_model_transform(local, rig.parents, rig.weapon, lying);
@@ -1981,6 +1994,10 @@ namespace bfvr::body
 									ik::compose(ik::model_of(local, rig.parents, bones.hand), weapon_in_hand));
 							}
 							gun_placed = true;
+							const ik::bone_transform placed = ik::model_of(local, rig.parents, rig.weapon);
+							release_xr_position = ik::rotate(ik::conjugate(frame), placed.position - origin);
+							release_xr_rotation = ik::normalize(ik::conjugate(frame) * placed.rotation);
+							has_release_pose = true;
 						}
 					}
 				}
@@ -4307,9 +4324,10 @@ namespace bfvr::body
 		body_turn_on = on;
 	}
 
-	void set_dropped_gun(bool active, const float (&position)[3], float yaw, bool hanging)
+	void set_dropped_gun(bool active, const float (&position)[3], float yaw, bool hanging, float flight)
 	{
 		const std::lock_guard dropped(dropped_lock);
+		floor_gun_flight = flight;
 		gun_on_floor = active;
 		gun_on_floor_now = active;
 		floor_gun_hanging = hanging;

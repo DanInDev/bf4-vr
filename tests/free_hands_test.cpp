@@ -274,7 +274,14 @@ void test_sling()
 	{
 		r = hands.update(f);
 	}
-	expect(r.dropped && r.slung && near(r.position.y, -0.5f) && near(r.position.x, 0.1f), "let go: it hangs on the sling, not on the floor");
+	// #171: it flies there from the hand in flight_seconds: at the release it is at the hand, then on its way, then at the sling.
+	expect(r.dropped && r.slung && near(r.flight, 0.0f) && near(r.position.x, f.gun_hand.x) && near(r.position.y, f.gun_hand.y), "let go: the flight starts at the hand");
+	free_hands_frame half = f;
+	half.seconds = hands.config().flight_seconds * 0.5f;
+	r = hands.update(half);
+	expect(r.slung && near(r.flight, 0.5f) && r.position.y < f.gun_hand.y && r.position.y > -0.5f, "half way through the flight: between the hand and the sling");
+	r = hands.update(half);
+	expect(r.dropped && r.slung && near(r.flight, 1.0f) && near(r.position.y, -0.5f) && near(r.position.x, 0.1f), "let go: it hangs on the sling, not on the floor");
 	f.sling_at = { 0.6f, -0.4f, 0.3f }; // the player walked and turned
 	f.sling_yaw = 1.0f;
 	r = hands.update(f);

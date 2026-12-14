@@ -173,7 +173,8 @@ namespace bfvr::body
 	// Free hands (#35): the drawn gun lies at this OpenXR LOCAL point on its side, barrel along yaw
 	// (atan2(-forward.x, -forward.z)), instead of in the gun hand; active = false puts it back.
 	// hanging (#38): on the sling at position (the body point), barrel down, facing yaw; else lying on the floor.
-	void set_dropped_gun(bool active, const float (&position)[3], float yaw, bool hanging = false);
+	// #171: flight 0..1, a slung gun on its way from the hand to the sling (1: there).
+	void set_dropped_gun(bool active, const float (&position)[3], float yaw, bool hanging = false, float flight = 1.0f);
 
 	// Where to draw the magazine: with the gun (detached = false), in the drawn off hand's fist
 	// (in_hand), or at a pose in OpenXR LOCAL.

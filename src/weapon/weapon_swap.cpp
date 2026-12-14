@@ -832,7 +832,8 @@ namespace bfvr::weapon
 			drop.grip_point = { points.grip[0], points.grip[1], points.grip[2] };
 			drop.sling = sling_on.load(std::memory_order_relaxed);
 			drop.off_busy = grenade_in_hand() || reload_owns_off_hand() || off_grip_claimed.load() || ui::vr_panel_view().open;
-			drop.sling_valid = body_rig_point(sling_point, drop.sling_at) && body_yaw(drop.sling_yaw);
+			// #171: a let-go pistol goes to its own holster at the hip, a rifle to the sling.
+			drop.sling_valid = body_rig_point(gun.current == 1 ? holster_config{}.zones[1].offset : sling_point, drop.sling_at) && body_yaw(drop.sling_yaw);
 			const float* q = points.hand_rotation[1];
 			drop.hand_yaw = std::atan2(2.0f * (q[0] * q[2] + q[1] * q[3]), 1.0f - 2.0f * (q[0] * q[0] + q[1] * q[1]));
 			dropper.set_release_seconds(free_hands_release.load(std::memory_order_relaxed));
@@ -872,10 +873,12 @@ namespace bfvr::weapon
 			gun_hand_full = drop.gun_in_hand && !dropped.dropped && !dropped.in_off_hand && !dropped.in_off_grip;
 			body::set_gun_in_off_hand(dropped.in_off_hand || dropped.in_off_grip, dropped.in_off_grip);
 			const float lying[3]{ dropped.position.x, dropped.position.y, dropped.position.z };
-			body::set_dropped_gun(dropped.dropped, lying, dropped.yaw, dropped.slung);
+			body::set_dropped_gun(dropped.dropped, lying, dropped.yaw, dropped.slung, dropped.flight);
 			if (dropped.dropped)
 			{
-				publish_grab_zone(grab_slot::dropped_gun, lying, dropped.slung ? dropper.config().sling_reach : dropper.config().pickup_reach, dropped.in_reach || dropped.off_in_reach);
+				const float home[3]{ drop.sling_at.x, drop.sling_at.y, drop.sling_at.z };
+				publish_grab_zone(grab_slot::dropped_gun, dropped.slung ? home : lying, dropped.slung ? dropper.config().sling_reach : dropper.config().pickup_reach,
+					dropped.in_reach || dropped.off_in_reach);
 			}
 			else if (dropped.in_off_hand && drop.has_grip_point)
 			{
