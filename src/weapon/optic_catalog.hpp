@@ -61,4 +61,15 @@ namespace bfvr::weapon
 	const optic_record* find_optic(const char* unlock_name);
 	// The record by its key ("magnifier"), exact.
 	const optic_record* optic_by_key(const char* key);
+
+	// The eyepiece the picture is placed at, metres ahead of the game's eye point along the sight line, and its radius:
+	// this gun's own when measured (weapon: the gun's name, U_SRS), else the optic's, else the 14.8 cm / 2 cm stand-in.
+	// known: measured or from the catalog (the exit pupil then sits the optic's eye relief behind it).
+	struct eyepiece_place
+	{
+		float distance{};
+		float radius{};
+		bool known{};
+	};
+	eyepiece_place eyepiece_for(const optic_record* record, const char* weapon);
 }

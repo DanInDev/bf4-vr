@@ -207,10 +207,10 @@ namespace bfvr::stereo
 			optic_zoom_card = record && record->zoom_card;
 		}
 		optic_eye_relief = record ? record->eye_relief : 0.0f;
-		const bool eyepiece_known = record && record->eyepiece_known != weapon::known::open && record->eyepiece > 0.0f && record->eyepiece_radius > 0.0f;
-		optic_eyepiece = eyepiece_known ? record->eyepiece : default_eyepiece;
-		optic_eyepiece_radius = eyepiece_known ? record->eyepiece_radius : default_eyepiece_radius;
-		optic_eyepiece_known = eyepiece_known;
+		const weapon::eyepiece_place eyepiece = weapon::eyepiece_for(record, sight.valid ? sight.weapon : nullptr);
+		optic_eyepiece = eyepiece.distance;
+		optic_eyepiece_radius = eyepiece.radius;
+		optic_eyepiece_known = eyepiece.known;
 		last_record = record;
 		last_place_valid = false;
 		// #166: a night-vision or thermal sight shows its picture in its glass at any power, 1x included.
