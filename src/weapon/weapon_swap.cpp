@@ -587,7 +587,11 @@ namespace bfvr::weapon
 			frame.attempts = em::item_capture_attempts(em::captured::primary);
 			v3 at{};
 			float yaw{};
-			frame.sling_valid = body_rig_point(sling_point, at) && body_yaw(yaw);
+			// #75 (owner 2026-11-16): the belly holds the last gun held. When the gun out (a rifle in the second slot) hangs
+			// there itself (free hands let it go, #171), the primary's copy moves to the gun-side thigh: two guns drawn at
+			// one sling point was the "merged" AK and SCAR.
+			const bool belly_taken = dropped_now.load() && last_slung && held.valid && held.current != 0 && !held_is_pistol();
+			frame.sling_valid = body_rig_point(belly_taken ? holster_config{}.zones[1].offset : sling_point, at) && body_yaw(yaw);
 			frame.test_show = sling_test_show;
 			const sling_primary_result result = sling_copy.update(frame);
 			if (result.forget)
@@ -877,7 +881,9 @@ namespace bfvr::weapon
 			drop.sling = sling_on.load(std::memory_order_relaxed);
 			drop.off_busy = grenade_in_hand() || reload_owns_off_hand() || off_grip_claimed.load() || ui::vr_panel_view().open;
 			// #171: a let-go pistol goes to its own holster at the hip, a rifle to the sling.
-			drop.sling_valid = body_rig_point(gun.current == 1 ? holster_config{}.zones[1].offset : sling_point, drop.sling_at) && body_yaw(drop.sling_yaw);
+			// A handgun goes to its hip holster; a rifle in the second slot (Shanghai's AK) to the sling like the primary.
+			drop.sling_valid = body_rig_point(gun.current == 1 && held_is_pistol() ? holster_config{}.zones[1].offset : sling_point, drop.sling_at)
+				&& body_yaw(drop.sling_yaw);
 			const float* q = points.hand_rotation[1];
 			drop.hand_yaw = std::atan2(2.0f * (q[0] * q[2] + q[1] * q[3]), 1.0f - 2.0f * (q[0] * q[0] + q[1] * q[1]));
 			dropper.set_release_seconds(free_hands_release.load(std::memory_order_relaxed));
