@@ -97,6 +97,8 @@ namespace bfvr::weapon
 		v3 feed_tray;
 		v3 belt_end;
 		float lid_degrees{ 102.6f };
+		// #157: this gun's magazine eject speed (weapon/gun_traits magazine_eject_speed); 0: hand_config's eject_speed.
+		float eject_speed{};
 		// #69: this gun's own handle zones (weapon/profiles rack_zones_for), else hand_config's.
 		bool has_rack_shape{};
 		rack_zone_shape rack_shape;

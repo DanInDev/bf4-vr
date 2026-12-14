@@ -56,6 +56,11 @@ namespace bfvr::weapon
 	// family G, and the pump of a box-fed gun; tube pumps wait for family F).
 	bool cycles_by_hand(const gun_traits& traits);
 
+	// #157: how fast a magazine freed by its release leaves the well (m/s, before the gun's own motion): a light handgun
+	// magazine drops clear quickly, a rifle box at the reference speed (1.0; 1.5 felt too fast, headset 2026-11-14), a
+	// heavy drum or box slides out slowly.
+	float magazine_eject_speed(const gun_traits& traits, bool handgun);
+
 	// #136: the game's "no weapon" item (U_WeaponUnarmed, sections where the game takes the weapons away). It sits in a gun
 	// slot with a magazine, but it is no gun: no reload, no gun hold, no slot captures.
 	bool is_unarmed(std::string_view unlock_name);
