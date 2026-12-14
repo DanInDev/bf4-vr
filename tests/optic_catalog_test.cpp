@@ -34,6 +34,7 @@ int main()
 	expect(find_optic("U_CZ805_ACOG") == find_optic("U_SteyrAug_ACOG") && is("U_M16A4_ACOG", "acog"), "every gun's ACOG is the one record");
 	expect(is("U_AK12_PK-AS", "pkas") && is("U_Type88_PKA", "pka"), "PK-AS (red dot) and PKA (3.4x) are different records");
 	expect(is("U_CS-LR4_Ballistic_Scope", "ballistic") && is("U_SRS_Rifle_Scope", "scope") && is("U_M200_RIfle_Scope", "scope"), "scopes by the part before _Scope");
+	expect(is("U_A91_RX_01", "rx01") && is("U_G36C_RX_01", "rx01") && is("U_UMP45_RX01", "rx01"), "RX01 in both spellings (survey 2026-12-14)");
 	expect(is("U_CZ805_ATN_Thor", "atnthor") && is("U_CZ805_ATN-Thor", "atnthor") && is("U_CZ805_IRNV", "irnv"), "night vision and thermal have records");
 	// #166: their picture in their own glass (no game aim), with its look; every other optic shows the day picture.
 	expect(find_optic("U_CZ805_IRNV")->kind == optic_kind::magnified && find_optic("U_CZ805_IRNV")->vision == optic_vision::night, "IRNV: night vision in its glass");
