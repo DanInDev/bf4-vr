@@ -2497,3 +2497,20 @@ picture compared at two depths (`optic_picture_forward`): only at the lens's dep
 - Pitfall (scratch scripts): PowerShell variables are case-insensitive: `$back` and a parameter `$Back` are one variable;
   a placement script put the eye 41 cm behind the aim point ("behind=0.413") until renamed. `free_hands 0` / `use_reach 0`
   live keep the gun from dropping during long fake-hand holds (restore both).
+
+## The reticle beside the housing (#185, 2026-12-14, monitor, Release, Shanghai, M416)
+
+The game's reticle quad (the lens quad the mod's `lens_reticle` shader draws the reticle on) **is not on the glass**: it lies
+farther down the gun and lines up with the window only as seen from the game's own camera. From an eye a few cm beside the
+sight line it shifts toward the barrel's end and partly past the housing (ACOG, EOTech, RX01: `glassdebug 3` paints the quads
+magenta, `eyeshot` from 3-4 cm aside). The shader draws the reticle wherever the sight line's direction falls on the quad, so
+it showed outside the housing near the muzzle: the owner's report.
+
+Fix: a pixel counts only where its ray passes through the optic's opening, a disc around the sight line (the game's eye
+point, `points.sight_eye`) at the opening's plane: a scope's eyepiece (`optic_eyepiece_now`, known only), else a reflex
+sight's window at the optic bone (Wep_Scope1, 20 cm ahead of the M416's eye point for the RX01) with
+`weapon::reticle_window_for`. Measured with rings every 5 mm at that plane (pipe `reticlewindow <radius> <ring step>` with
+`glassdebug 3`; `reticlewindow -1` turns the limit off for comparison): EOTech window 10 x 13 mm, RX01 10-11 mm; the
+stray part beside the housing lay beyond 15 mm. Radii 14 mm (holo) and 12 mm (red dots); the housing covers the margin.
+The glass mask (`mask`) is limited the same way, so a magnified optic's picture never spreads past its eyepiece.
+Not limited: scopes without a known eyepiece (rifle scopes, IRNV, Thor) and red dots without an optic bone.

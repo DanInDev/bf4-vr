@@ -5,6 +5,8 @@ Each release's section is also its GitHub release notes. Headset checks still op
 
 ## Unreleased
 
+- **Reticles stay in their sight's glass** (#185): looking along the side of the gun, a red dot's, holo's or scope's reticle
+  no longer shows beside the housing toward the barrel's end; it is seen only through the window or the eyepiece.
 - **The SRS's 8x scope shows its picture in its own glass**, not 4-5 cm in front of it; a closed scope no longer loses its
   picture when your eye comes a little behind the aim point (it was taken for an open lens).
 - **Night-vision and thermal sights (IRNV, ATN Thor) no longer black out the view**: held to the eye they showed the game's

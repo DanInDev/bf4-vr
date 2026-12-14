@@ -55,6 +55,7 @@ namespace bfvr::stereo
 		std::atomic<std::uint64_t> optic_key{}; // O1: the gun, its optic and the level (the eyepiece finder's memory)
 		std::atomic<std::uint64_t> gun_kit{};
 		std::atomic<bool> optic_zoom_card{};
+		std::atomic<float> optic_window{};
 		std::atomic<bool> optic_magnifier{};
 		std::atomic<int> optic_vision{}; // weapon::optic_vision of the held optic (#166)
 		std::atomic<float> optic_field{ 0.38f };
@@ -205,6 +206,7 @@ namespace bfvr::stereo
 		{
 			weapon::set_zoom_mesh_card(record && record->zoom_card); // kept through a frame the sight state drops out
 			optic_zoom_card = record && record->zoom_card;
+			optic_window = weapon::reticle_window_for(record);
 		}
 		optic_eye_relief = record ? record->eye_relief : 0.0f;
 		const weapon::eyepiece_place eyepiece = weapon::eyepiece_for(record, sight.valid ? sight.weapon : nullptr);
@@ -309,6 +311,11 @@ namespace bfvr::stereo
 	std::uint64_t gun_kit_now()
 	{
 		return gun_kit.load(std::memory_order_relaxed);
+	}
+
+	float optic_window_now()
+	{
+		return optic_window.load(std::memory_order_relaxed);
 	}
 
 	bool optic_zoom_card_now()

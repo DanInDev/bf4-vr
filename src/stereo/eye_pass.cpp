@@ -2520,6 +2520,60 @@ float4 ps_glass(v2p i) : SV_Target
 
 		int eyepiece_in_view_found(const pose& eye, float eye_shift, const body::weapon_points& points, const float (&along)[3], float (&centre)[3], float& radius);
 
+		// #185: the game's eye point (the sight line's point) in this eye's view space, as the eyepiece disc places it.
+		std::atomic<float> reticle_window_override{}; // research (pipe reticlewindow <m> [ring step]): the opening's radius; -1 none
+		std::atomic<float> reticle_window_rings{};
+		// The opening the reticle is seen through: a scope's eyepiece (the catalog's or the gun's own), else the sight's window
+		// at the optic bone (Wep_Scope1) with the catalog's radius. False: none known, the whole quad stays.
+		bool reticle_window(int which, const float (&along)[3], float (&origin)[3], float& distance, float& radius)
+		{
+			const body::weapon_points points = body::latest_weapon_points();
+			if (!points.has_sight)
+			{
+				return false;
+			}
+			pose eye;
+			{
+				const std::lock_guard guard(lens_eye_lock);
+				if (!lens_eye_valid)
+				{
+					return false;
+				}
+				eye = lens_eye;
+			}
+			const int ring = which == 1 ? 1 : 0;
+			const float eye_shift = (which == 1 ? block_shift() : 0.0f) - lens_extra_dx[ring].load(std::memory_order_relaxed);
+			to_view(eye, points.sight_eye, origin);
+			origin[0] -= eye_shift;
+			const float override_radius = reticle_window_override.load(std::memory_order_relaxed);
+			if (override_radius < 0.0f) // research: the whole quad, as before #185
+			{
+				return false;
+			}
+			float eyepiece_distance = 0.0f, eyepiece_radius = 0.0f;
+			if (optic_eyepiece_now(eyepiece_distance, eyepiece_radius) && eyepiece_distance > 0.0f && eyepiece_radius > 0.0f)
+			{
+				distance = eyepiece_distance;
+				radius = override_radius > 0.0f ? override_radius : eyepiece_radius;
+				return true;
+			}
+			radius = override_radius > 0.0f ? override_radius : optic_window_now();
+			if (radius <= 0.0f || !points.has_optic)
+			{
+				return false;
+			}
+			const float length = std::sqrt(along[0] * along[0] + along[1] * along[1] + along[2] * along[2]);
+			if (length < 1e-4f)
+			{
+				return false;
+			}
+			float optic[3]{};
+			to_view(eye, points.optic, optic);
+			optic[0] -= eye_shift;
+			distance = ((optic[0] - origin[0]) * along[0] + (optic[1] - origin[1]) * along[1] + (optic[2] - origin[2]) * along[2]) / length;
+			return distance > 0.02f;
+		}
+
 		int eyepiece_in_view(const pose& eye, float eye_shift, const body::weapon_points& points, const float (&along)[3], float (&centre)[3], float& radius)
 		{
 			const int source = eyepiece_in_view_found(eye, eye_shift, points, along, centre, radius);
@@ -3065,7 +3119,27 @@ cbuffer lens : register(b13)
 	float4 along;
 	float4 colour;
 	float4 place; // the art's point on the sight line (uv), its aspect (width / height) (lens_math::reticle_art_uv); w: 1 = research, the whole quad magenta
+	float4 window; // #185: the sight line's point (the game's eye point) in view space; w: the optic's opening radius (0 = whole quad)
+	float4 plane;  // x: the opening's distance ahead of that point along the sight line; z: research ring step (pipe reticlewindow)
 };
+// #185: the game's reticle quad is not on the glass: it lies farther down the gun and matches the window only from the
+// game's own camera, so from an eye beside the line it reached past the housing (the owner: the reticle near the barrel's
+// end). A pixel counts only where its ray passes through the optic's opening: a disc on the sight line, plane.x ahead.
+bool in_window(float4 position, out float off)
+{
+	off = 0.0;
+	if (window.w <= 0.0)
+		return true;
+	float2 ndc = float2((position.x - view.x) / view.z * 2.0 - 1.0, 1.0 - (position.y - view.y) / view.w * 2.0);
+	float3 ray = float3(ndc.x / proj.x, ndc.y / proj.y, -1.0);
+	float3 axis = normalize(along.xyz);
+	float facing = dot(ray, axis);
+	if (facing <= 1e-4)
+		return false;
+	float3 hit = ray * ((plane.x + dot(window.xyz, axis)) / facing);
+	off = length(hit - window.xyz - axis * plane.x);
+	return off <= window.w;
+}
 Texture2D art : register(t3);
 SamplerState linear_clamp : register(s15);
 float4 art_at(float4 position, out bool ahead)
@@ -3084,9 +3158,15 @@ float4 ps(float4 position : SV_Position) : SV_Target
 {
 	bool ahead;
 	float4 a = art_at(position, ahead);
+	float off;
+	const bool inside = in_window(position, off);
 	if (place.w > 0.5)
-		return a.a > 0.0 ? float4(0.0, 1.0, 0.0, 1.0) : float4(1.0, 0.0, 1.0, 1.0);
-	if (a.a <= 0.0)
+	{
+		if (plane.z > 0.0) // research: rings every plane.z metres from the sight line at the opening, outside it blue
+			return !inside ? float4(0.0, 0.0, 1.0, 1.0) : (frac(off / plane.z) < 0.15 ? float4(1.0, 1.0, 0.0, 1.0) : float4(1.0, 0.0, 1.0, 1.0));
+		return !inside ? float4(0.0, 0.0, 1.0, 1.0) : a.a > 0.0 ? float4(0.0, 1.0, 0.0, 1.0) : float4(1.0, 0.0, 1.0, 1.0);
+	}
+	if (!inside || a.a <= 0.0)
 		discard;
 	return float4(a.rgb * colour.rgb * a.a * proj.w, a.a);
 }
@@ -3096,7 +3176,8 @@ float4 mask(float4 position : SV_Position) : SV_Target
 	float mark = art_at(position, ahead).a;
 	if (up.w > 0.5) // a lens draw without the reticle art (the glass of a scope)
 		mark = 0.0;
-	if (!ahead)
+	float off;
+	if (!ahead || !in_window(position, off))
 		discard;
 	return float4(exp2(colour.w) / 255.0, 0.0, 0.0, mark); // r: this quad's bit (blend add), a: the reticle (blend max)
 }
@@ -3737,6 +3818,12 @@ float4 ps(float4 position : SV_Position) : SV_Target { return float4(0.0, 1.0, 0
 			{
 				return false;
 			}
+			// #185: the optic's opening around the sight line (none known: the whole quad, as before).
+			float window_origin[3]{}, window_distance = 0.0f, window_radius = 0.0f;
+			if (!reticle_window(glass_eye, along, window_origin, window_distance, window_radius))
+			{
+				window_radius = 0.0f;
+			}
 			// #139: a magnifying level with a fresh scope picture: this quad only marks the glass (draw_glass_mask).
 			const float power = optic_power_now();
 			glass_power_seen = power;
@@ -3782,6 +3869,8 @@ float4 ps(float4 position : SV_Position) : SV_Target { return float4(0.0, 1.0, 0
 				{ along[0], along[1], along[2], 0.0f },
 				{ 1.0f, 0.12f, 0.06f, glass ? static_cast<float>(glass_quads) : 1.0f }, // w: the mask bit of this quad
 				{ material_art.anchor[0], material_art.anchor[1], material_art.aspect, glass_debug.load(std::memory_order_relaxed) == 3 ? 1.0f : 0.0f },
+				{ window_origin[0], window_origin[1], window_origin[2], window_radius },
+				{ window_distance, 0.0f, reticle_window_rings.load(std::memory_order_relaxed), 0.0f },
 			};
 			// The optic's own reticle art, for the glass's picture (draw_lens_picture samples it by the same slope).
 			if (art && material_art.known && glass_power(power))
@@ -5633,6 +5722,15 @@ float4 ps(float4 position : SV_Position) : SV_Target { return picture.Load(int3(
 	bool scope_glass_shown()
 	{
 		return GetTickCount64() - glass_shown_at.load(std::memory_order_relaxed) < 300;
+	}
+
+	std::string set_reticle_window(float radius, float rings)
+	{
+		reticle_window_override = radius;
+		reticle_window_rings = rings;
+		char text[160];
+		std::snprintf(text, sizeof(text), "reticlewindow: radius %.4f (0 = the optic's own: %.4f), rings %.4f (glassdebug 3)", radius, optic_window_now(), rings);
+		return text;
 	}
 
 	std::string set_glass_debug(int debug_mode)
