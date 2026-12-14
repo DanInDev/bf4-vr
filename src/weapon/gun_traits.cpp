@@ -115,6 +115,23 @@ namespace bfvr::weapon
 		return unlock_name.find("Unarmed") != std::string_view::npos;
 	}
 
+	float magazine_eject_speed(const gun_traits& traits, bool handgun)
+	{
+		if (handgun)
+		{
+			return 1.25f;
+		}
+		switch (traits.feed)
+		{
+		case feed::drum:
+			return 0.6f;
+		case feed::belt:
+			return 0.7f;
+		default:
+			return 1.0f;
+		}
+	}
+
 	bool cycles_by_hand(const gun_traits& traits)
 	{
 		return traits.cycle == cycle::bolt || traits.cycle == cycle::pump;

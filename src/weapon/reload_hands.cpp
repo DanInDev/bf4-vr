@@ -504,7 +504,8 @@ namespace bfvr::weapon
 			{
 				// Released from the gun: pushed out of the well along its way out, with the gun's motion
 				// (a flick throws it further; headset 2026-11-14: it dropped straight down).
-				start_fall(frame.magwell, frame.magazine_rotation, magwell_velocity_ + rail_down * config_.eject_speed, frame);
+				const float speed = frame.eject_speed > 0.0f ? frame.eject_speed : config_.eject_speed;
+				start_fall(frame.magwell, frame.magazine_rotation, magwell_velocity_ + rail_down * speed, frame);
 			}
 			emit(result, event);
 		}

@@ -1162,6 +1162,7 @@ namespace bfvr::weapon
 			}
 			frame.pump = gun.profile().manual_cycle && traits_for(weapon.name).cycle == cycle::pump;
 			frame.cup_grip = pistol_cup(); // #99
+			frame.eject_speed = magazine_eject_speed(traits_for(weapon.name), frame.cup_grip); // #157
 			// #94: the hand pumps it, so the game's stroke after every shot is not drawn (keyed by the gun's ammo object).
 			{
 				// #96: a turn bolt worked in its four steps; its bolt is drawn from the hand, never the game's own cycle.
