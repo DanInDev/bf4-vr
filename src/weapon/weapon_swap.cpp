@@ -882,8 +882,10 @@ namespace bfvr::weapon
 			drop.off_busy = grenade_in_hand() || reload_owns_off_hand() || off_grip_claimed.load() || ui::vr_panel_view().open;
 			// #171: a let-go pistol goes to its own holster at the hip, a rifle to the sling.
 			// A handgun goes to its hip holster; a rifle in the second slot (Shanghai's AK) to the sling like the primary.
-			drop.sling_valid = body_rig_point(gun.current == 1 && held_is_pistol() ? holster_config{}.zones[1].offset : sling_point, drop.sling_at)
-				&& body_yaw(drop.sling_yaw);
+			// The head's yaw stands in until the body's is known (monitor 2026-12-14: right after a load the first let-go
+			// found no body yaw, and the gun fell to the floor for good with the sling on).
+			drop.sling_valid = body_rig_point(gun.current == 1 && held_is_pistol() ? holster_config{}.zones[1].offset : sling_point, drop.sling_at,
+				drop.sling_yaw);
 			const float* q = points.hand_rotation[1];
 			drop.hand_yaw = std::atan2(2.0f * (q[0] * q[2] + q[1] * q[3]), 1.0f - 2.0f * (q[0] * q[0] + q[1] * q[1]));
 			dropper.set_release_seconds(free_hands_release.load(std::memory_order_relaxed));
